@@ -27,7 +27,7 @@ The panel SHALL let the user enter a request and choose a component and a stack,
 
 #### Scenario: Only supported components are offered
 - **WHEN** the controller reports `button` as the only supported component
-- **THEN** the dropdown contains only "Save button" and it is selected
+- **THEN** the dropdown contains only "Button" and it is selected
 
 #### Scenario: Components cannot be loaded
 - **WHEN** the supported components cannot be read from the controller
@@ -67,3 +67,25 @@ The panel SHALL show a distinct message for `handed-to-human`, `environment-erro
 #### Scenario: Environment error
 - **WHEN** the run ends with `environment-error`
 - **THEN** the panel states the checker could not run and that this is not a detected defect
+
+### Requirement: Component parameters on the order
+When the chosen component declares parameters, the panel SHALL let the user set them: for `button` a text, a background colour, a text colour and a size, the colours chosen from the palette the controller reports. The controls SHALL be pre-filled with the component's defaults. The chosen params SHALL be part of the card shown for approval.
+
+#### Scenario: Parameters are offered
+- **WHEN** `button` is chosen
+- **THEN** the panel shows a text field, two colour pickers offering exactly the palette the controller reported, and a size choice offering `small`, `normal` and `xl`
+
+#### Scenario: Params are part of the card
+- **WHEN** the user sets text "Pay", a navy background, white text and size `xl` and drafts the card
+- **THEN** the card shown for approval contains those params
+
+### Requirement: Low-contrast warning
+When the chosen background and text colours have a contrast ratio below 4.5:1, the panel SHALL show a warning next to the pickers, SHALL NOT prevent creating or approving the run, and SHALL state that the checker decides whether the pair is acceptable.
+
+#### Scenario: Yellow on white
+- **WHEN** the user picks a yellow background and white text
+- **THEN** the panel shows a low-contrast warning and the order can still be submitted
+
+#### Scenario: Readable pair
+- **WHEN** the user picks a dark background and white text
+- **THEN** no warning is shown
