@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFixtureRepo } from '../isolation/fixture.ts';
 import { buttonComponent } from './testButton.ts';
-import { assertSupportedComponent, describeParams, effectiveParams, validateCardParams, ComponentError, listComponentsAtHead, listComponentsInDir, parseComponent } from './registry.ts';
+import { assertSupportedComponent, describeParams, effectiveParams, resolveDemoParams, validateCardParams, ComponentError, listComponentsAtHead, listComponentsInDir, parseComponent } from './registry.ts';
 
 const checks = "export const CHECKS = [{ id: 'one', title: 't', async run() {} }];";
 const meta = (id: string) => JSON.stringify({ id, label: `Label ${id}` });
@@ -119,5 +119,15 @@ describe('component parameters', () => {
     expect(() => validateCardParams(undefined, plain)).not.toThrow();
     expect(() => validateCardParams({ text: 'x' }, plain)).toThrow('has no parameters');
     expect(describeParams(undefined, plain)).toEqual([]);
+  });
+
+  it('resolves palette ids to CSS colours, keeps the size id and takes defaults for omitted params', () => {
+    expect(resolveDemoParams({ text: 'Pay', background: 'red', color: 'yellow', size: 'small' }, button)).toEqual({ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' });
+    expect(resolveDemoParams({ background: 'red' }, button)).toEqual({ text: 'Зберегти', background: '#b00020', color: '#ffffff', size: 'normal' });
+    expect(resolveDemoParams(undefined, button)).toEqual({ text: 'Зберегти', background: '#1d3557', color: '#ffffff', size: 'normal' });
+  });
+
+  it('gives an empty object for a component without params', () => {
+    expect(resolveDemoParams({}, { id: 'plain', label: 'Plain', declaration: { params: {}, palettes: {}, sizes: [] } })).toEqual({});
   });
 });

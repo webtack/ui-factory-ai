@@ -33,6 +33,8 @@ The demo page renders the ordered parameters. The build reads them from the envi
 VITE_BUTTON_PARAMS='{"text":"Pay","background":"#b00020","color":"#ffffff","size":"xl"}' npm run build
 ```
 
+Nothing in the factory sets `VITE_BUTTON_PARAMS` during the check: the checker builds the page with a plain `npm run build` and compares the rendered styles with the ordered values. So the executor must put the ordered params into the page, for example by editing `DEFAULT_PARAMS` in `demo/params.ts`. The default `stub` executor does exactly that with the card params; an executor that ignores the order fails the `param-*` checks.
+
 Both demo buttons show the ordered text and size; the ordered colours apply to the enabled button, the disabled one keeps its grey look.
 
 ## States

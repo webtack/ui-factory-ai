@@ -404,6 +404,23 @@ describe('component params', () => {
     expect(readFileSync(join(controller.store.dir(id), 'attempts', '1', 'task.md'), 'utf8')).toContain('- Text: "Зберегти"');
   });
 
+  it('hands the resolved params to the executor and a default stub run applies them', async () => {
+    const seen: Record<string, string>[] = [];
+    const controller = new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), {
+      checker: fakeChecker([0]),
+      executorFor: () => { const stub = new StubExecutor(); const run = stub.run.bind(stub); stub.run = (input) => (seen.push(input.params), run(input)); return stub; },
+    });
+    const ordered = { text: 'Pay', background: 'red', color: 'yellow', size: 'small' };
+    const run = await controller.createRun({ order: 'x', card: { ...card, params: ordered }, checkerDigest: snap.manifest.rootHash });
+    controller.submit(run.id);
+    controller.approve(run.id, run.cardHash);
+    await controller.start(run.id);
+    expect(seen).toEqual([{ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' }]);
+    const sha = controller.store.read(run.id).attempts[0].sha;
+    const committed = execFileSync('git', ['show', `${sha}:demo/params.ts`], { cwd: repo.dir, encoding: 'utf8' });
+    expect(committed).toContain("{ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' }");
+  });
+
   it('refuses to start when the params are not valid for the pinned snapshot, and starts no executor', async () => {
     let executors = 0;
     const controller = new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), { checker: fakeChecker([0]), executorFor: () => (executors++, new StubExecutor()) });

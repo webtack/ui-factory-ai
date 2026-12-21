@@ -50,7 +50,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 ## Executors
 
-- `stub` (default): deterministic, calls no model, and leaves the workspace unchanged, so the base commit is verified as it is. Used for tests and demos.
+- `stub` (default): deterministic, calls no model. It applies the card params: the controller resolves them (palette ids become CSS colours, the size id stays) and the stub rewrites the `DEFAULT_PARAMS` literal of `demo/params.ts` in the workspace, the file a real executor edits. For a card without `params`, or with params equal to the defaults, the file stays byte-identical, so the base commit is verified as it is. If `demo/params.ts` or the declaration is missing, the run ends as `environment-error`. The checker still builds and verifies the result independently. Used for tests and demos.
 - `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). The executor must not commit; the controller does.
 
 If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is only logged: the workspace is still committed and the checker decides.
@@ -123,7 +123,7 @@ The controller validates `params` against the declaration wherever it validates 
 
 ## Running a stub run (no model call)
 
-The stub executor leaves the workspace unchanged, so this verifies the committed project with the real checker. `factory/examples/card.json` is a ready card:
+The stub executor applies the card params to `demo/params.ts` (a card with default params leaves the workspace unchanged), then the real checker verifies the result. `factory/examples/card.json` is a ready card:
 
 ```
 npm run factory -- run \
@@ -132,6 +132,19 @@ npm run factory -- run \
   --budget 5 \
   --yes
 ```
+
+A card with non-default params passes the `param-*` checks on the first attempt, because the stub writes them into the demo page. Save this as `pay-card.json` and run it the same way:
+
+```json
+{
+  "title": "Pay button",
+  "component": "button",
+  "requirements": ["Is a native <button> element with an accessible name"],
+  "params": { "text": "Pay", "background": "red", "color": "yellow", "size": "small" }
+}
+```
+
+The attempt commit then changes `demo/params.ts` (visible in the run's `diff.patch`).
 
 The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component; with `--card` it must equal the card's component.
 

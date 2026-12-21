@@ -201,3 +201,23 @@ export function describeParams(params: Record<string, string> | undefined, compo
     return `- ${label}: ${entry.id}${entry.value ? ` (${entry.value})` : ''}${entry.fontSize ? ` (font size ${entry.fontSize})` : ''}`;
   });
 }
+
+/**
+ * The effective params of a card resolved to the concrete values the demo page takes: a palette id becomes
+ * its CSS colour, an option id (a size) stays its id, free text stays as it is. A component without
+ * parameters gives `{}`.
+ *
+ * @example
+ * resolveDemoParams({ background: 'red', size: 'small' }, button);
+ * // { text: 'Зберегти', background: '#b00020', color: '#ffffff', size: 'small' }
+ */
+export function resolveDemoParams(params: Record<string, string> | undefined, component: ComponentInfo): Record<string, string> {
+  const effective = effectiveParams(params, component);
+  return Object.fromEntries(
+    Object.entries(effective).map(([name, value]) => {
+      const spec = component.declaration.params[name];
+      const entry = spec.palette ? optionsOf(component.declaration, name)?.find((o) => o.id === value) : undefined;
+      return [name, entry?.value ?? value];
+    }),
+  );
+}

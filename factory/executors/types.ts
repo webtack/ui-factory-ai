@@ -16,6 +16,15 @@ export interface ExecutorInput {
   task: string;
   /** Path of the task text file. */
   taskFile: string;
+  /**
+   * The card's effective params resolved to the concrete values the demo page takes (palette ids become CSS
+   * colours, a size stays its id). Built by the controller from the approved card and the component
+   * declaration; `{}` for a component without params. The executor never reads the card itself.
+   *
+   * @example
+   * { text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' }
+   */
+  params: Record<string, string>;
   /** Feedback from the previous failed report (failing check ids and reasons only), or `null` on attempt 1. */
   feedback: string | null;
   /** Path of the feedback file, or `null`. */

@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-/** A throw-away git repository that holds a copy of the real checker. */
+/** A throw-away git repository that holds a copy of the real checker and the demo params file. */
 export interface FixtureRepo {
   dir: string;
   sha: string;
@@ -22,6 +22,8 @@ export function createFixtureRepo(): FixtureRepo {
   const source = resolve(import.meta.dirname, '..', '..');
   const dir = mkdtempSync(join(tmpdir(), 'isolation-fixture-'));
   cpSync(join(source, 'checker'), join(dir, 'checker'), { recursive: true });
+  mkdirSync(join(dir, 'demo'));
+  cpSync(join(source, 'demo', 'params.ts'), join(dir, 'demo', 'params.ts'));
   for (const file of ['package.json', 'package-lock.json']) cpSync(join(source, file), join(dir, file));
   symlinkSync(join(source, 'node_modules'), join(dir, 'node_modules'));
   const run = (...args: string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

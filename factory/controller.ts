@@ -7,7 +7,7 @@ import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/c
 import { commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
-import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir, validateCardParams } from './core/registry.ts';
+import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir, resolveDemoParams, validateCardParams } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
@@ -318,6 +318,7 @@ export class FactoryController {
           this.store.log(id, 'executor-started', { attempt: number, executor: executor.name });
           const result = await executor.run({
             attempt: number, workspaceDir, task, taskFile, feedback, feedbackFile,
+            params: resolveDemoParams(this.store.read(id).card.params, ctx.component),
             logFile: join(dir, 'executor.log'), processes, budgetUsd: this.attemptBudget(),
           });
           attempt.executorExitCode = result.exitCode;
