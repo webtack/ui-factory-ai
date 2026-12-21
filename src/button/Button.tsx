@@ -1,33 +1,20 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { HTMLAttributes } from 'react';
 import './button.css';
 
-/** Props of {@link Button}: every native `<button>` attribute is forwarded. */
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+/** Props of the seeded-defect {@link Button}. */
+export type ButtonProps = HTMLAttributes<HTMLDivElement> & { disabled?: boolean; type?: string };
 
 /**
- * Accessible button built on the native `<button>` element.
- *
- * Using the native element gives, without extra code: the `button` role,
- * focus through `Tab`, activation by `Enter` and `Space`, and the native
- * `disabled` behaviour (skipped by `Tab`, never fires `onClick`).
- *
- * `type` defaults to `"button"` so the button does not submit a surrounding
- * `<form>` unless the caller passes `type="submit"`.
- *
- * The component carries its label: without content it shows "Зберегти".
- *
- * @example
- * ```tsx
- * <Button onClick={() => save()} />
- * <Button disabled />
- * <Button type="submit">Надіслати</Button>
- * ```
+ * SEEDED DEFECT (demo only, never for production): looks like a button and reacts to the mouse,
+ * but is a plain `div`: it has no `button` role, cannot be focused with `Tab` and ignores
+ * `Enter` and `Space`. It exists to show that the factory rejects a good-looking but broken result.
+ * Without content it shows "Зберегти", like the correct button.
  */
-export function Button({ type = 'button', className, children = 'Зберегти', ...rest }: ButtonProps) {
+export function Button({ type: _type, disabled, className, onClick, children = 'Зберегти', ...rest }: ButtonProps) {
   const classes = className ? `ui-button ${className}` : 'ui-button';
   return (
-    <button type={type} className={classes} {...rest}>
+    <div className={classes} onClick={disabled ? undefined : onClick} {...rest}>
       {children}
-    </button>
+    </div>
   );
 }
