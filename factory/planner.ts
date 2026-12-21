@@ -1,5 +1,5 @@
 import { type Card, CardSchema } from './core/card.ts';
-import type { ComponentInfo } from './core/registry.ts';
+import { type ComponentInfo, ComponentError, validateCardParams } from './core/registry.ts';
 
 /** Thrown when the planner's output is not a valid card. The human then edits the card manually. */
 export class PlannerError extends Error {
@@ -19,13 +19,23 @@ export type Generate = (prompt: string) => Promise<string>;
  * Builds the planner prompt for a free-text order. The component comes from the registry, so the prompt
  * names its label and its id and never a component the checker does not support.
  *
+ * When the component declares parameters, the prompt lists them with their allowed values so the card may
+ * contain `params` within the declaration.
+ *
  * @example
- * plannerPrompt('A Save button', { id: 'button', label: 'Save button' });
+ * plannerPrompt('A red Pay button', buttonComponent);
  */
 export function plannerPrompt(order: string, component: ComponentInfo): string {
+  const decl = component.declaration;
+  const paramLines = Object.entries(decl.params).map(([name, spec]) => {
+    const list = spec.palette ? decl.palettes[spec.palette] : spec.options ? (decl as unknown as Record<string, { id: string }[]>)[spec.options] : null;
+    const allowed = list ? `one of ${list.map((o) => o.id).join(', ')}` : `text of ${spec.minLength ?? 1} to ${spec.maxLength ?? 'any number of'} characters`;
+    return `  - ${name}: ${allowed} (default ${JSON.stringify(spec.default)})`;
+  });
   return [
     `Turn the order below into a requirement card for one UI component (${component.label}).`,
-    `Answer with JSON only: {"title": string, "component": "${component.id}", "requirements": string[], "notes"?: string}.`,
+    `Answer with JSON only: {"title": string, "component": "${component.id}", "requirements": string[], "notes"?: string${paramLines.length ? ', "params"?: object' : ''}}.`,
+    ...(paramLines.length ? ['"params" may only contain these parameters; leave out one the order does not mention:', ...paramLines] : []),
     'Requirements must be concrete and checkable (keyboard behaviour, disabled state, visible focus, accessible name).',
     '',
     `Order: ${order}`,
@@ -46,7 +56,7 @@ function extractJson(text: string): unknown {
  *
  * @throws {PlannerError} when the output is not valid JSON or does not match the card schema.
  * @example
- * const card = await planCard('A Save button that works with the keyboard', generate, { id: 'button', label: 'Save button' });
+ * const card = await planCard('A Save button that works with the keyboard', generate, buttonComponent);
  */
 export async function planCard(order: string, generate: Generate, component: ComponentInfo): Promise<Card> {
   const raw = await generate(plannerPrompt(order, component));
@@ -59,6 +69,12 @@ export async function planCard(order: string, generate: Generate, component: Com
   const parsed = CardSchema.safeParse(data);
   if (!parsed.success) {
     throw new PlannerError(`Planner output is not a valid card: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'card'}: ${i.message}`).join('; ')}`, raw);
+  }
+  try {
+    validateCardParams(parsed.data.params, component);
+  } catch (error) {
+    if (error instanceof ComponentError) throw new PlannerError(`Planner output is not a valid card: ${error.message}`, raw);
+    throw error;
   }
   return parsed.data;
 }

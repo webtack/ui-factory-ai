@@ -1,12 +1,27 @@
-/* Primary style of the Save button. */
+/* Primary style of the Button. The default look (navy background, white text,
+   16px) equals the defaults the checker declares for the `button` component.
+   The colours come from custom properties so a page can order other colours
+   without touching the disabled style. */
 .ui-button {
-  padding: 0.5rem 1.25rem;
-  border: 1px solid #1d4ed8;
+  padding: 0.5em 1.25em;
+  border: 1px solid var(--ui-button-bg, #1d3557);
   border-radius: 6px;
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--ui-button-bg, #1d3557);
+  color: var(--ui-button-fg, #ffffff);
   font: inherit;
+  font-size: 16px;
   cursor: pointer;
+}
+
+/* Size modifiers set the font size; padding is in `em`, so the button scales with it. */
+.ui-button--small {
+  font-size: 14px;
+}
+.ui-button--normal {
+  font-size: 16px;
+}
+.ui-button--xl {
+  font-size: 24px;
 }
 
 /* Keyboard focus indicator: a 2px outline with an offset.

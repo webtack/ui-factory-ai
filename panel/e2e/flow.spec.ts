@@ -12,13 +12,32 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
 
   // Screen 1: order with a hand-written card. The component comes from the controller's list.
   await expect(page.getByLabel('Component')).toHaveValue('button');
-  await expect(page.getByLabel('Component').locator('option')).toHaveText(['Save button']);
+  await expect(page.getByLabel('Component').locator('option')).toHaveText(['Button']);
   await page.getByLabel('What should be built?').fill('An accessible Save button');
   await page.getByLabel(/I write the requirement card myself/).check();
   await page.getByLabel('Card title').fill('Accessible Save button');
   await page.getByLabel(/Behaviour, constraints/).fill('Is a native button\nReachable with Tab');
+
+  // The parameters are pre-filled with the defaults; this order sets a text and colours, and a low-contrast pair warns.
+  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Зберегти');
+  await expect(page.getByLabel('Background colour').locator('option')).toHaveText(['White', 'Navy', 'Red', 'Yellow']);
+  await expect(page.getByLabel('Size').locator('option')).toHaveText(['Small', 'Normal', 'Extra large']);
+  await page.getByLabel('Text', { exact: true }).fill('Pay');
+  await page.getByLabel('Background colour').selectOption('yellow');
+  await expect(page.getByTestId('contrast-warning')).toContainText('the checker decides');
+  await expect(page.getByRole('button', { name: 'Create run with this card' })).toBeEnabled();
+  await page.getByLabel('Background colour').selectOption('red');
+  await expect(page.getByTestId('contrast-warning')).toHaveCount(0);
+  await page.getByLabel('Size').selectOption('xl');
   await page.getByRole('button', { name: 'Create run with this card' }).click();
   await expect(page.getByText('Not approved')).toBeVisible();
+  // The card shown for approval carries the ordered params.
+  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Pay');
+  await expect(page.getByLabel('Background colour')).toHaveValue('red');
+  await expect(page.getByLabel('Size')).toHaveValue('xl');
+  const runId = new URL(page.url()).hash.slice('#run='.length);
+  const created = (await (await page.request.get(`/runs/${runId}`)).json()) as { card: { params: Record<string, string> } };
+  expect(created.card.params).toEqual({ text: 'Pay', background: 'red', color: 'white', size: 'xl' });
   await expect(page.getByTestId('card-component')).toContainText('button');
   await expect(page.getByTestId('checker-digest')).toContainText(digest.slice(0, 12));
   await expect(page.getByTestId('checker-digest')).toContainText('automatic');

@@ -354,6 +354,66 @@ describe('component registry', () => {
     const controller = setup(fakeChecker([0]));
     writeFileSync(join(repo.dir, 'untracked.txt'), 'x');
     writeFileSync(join(repo.dir, 'checker', 'components', 'button', 'component.json'), '{}');
-    expect(controller.listComponents()).toEqual([{ id: 'button', label: 'Save button' }]);
+    expect(controller.listComponents()[0].label).toBe('Button');
+    expect(controller.listComponents().map((c) => c.id)).toEqual(['button']);
   });
 });
+
+describe('component params', () => {
+  const params = { text: 'Pay', background: 'navy', color: 'white', size: 'xl' };
+
+  it('rejects a card with params outside the declaration at creation and creates no run', async () => {
+    const controller = setup(fakeChecker([0]));
+    const error = await controller.createRun({ order: 'x', card: { ...card, params: { background: 'hotpink' } }, checkerDigest: 'd' }).catch((e) => e);
+    expect(error).toBeInstanceOf(ComponentError);
+    expect(error.message).toContain('background: "hotpink" is not allowed; use one of: white, navy, red, yellow');
+    expect(controller.store.list()).toHaveLength(0);
+  });
+
+  it('rejects an invalid edit and leaves the run unchanged; a changed colour voids the approval', async () => {
+    const controller = setup(fakeChecker([0]));
+    const run = await controller.createRun({ order: 'x', card: { ...card, params }, checkerDigest: snap.manifest.rootHash });
+    controller.submit(run.id);
+    controller.approve(run.id, run.cardHash);
+    const before = controller.store.read(run.id);
+    expect(() => controller.edit(run.id, { ...before.card, params: { ...params, size: 'huge' } })).toThrow(/size: "huge"/);
+    expect(controller.store.read(run.id)).toEqual(before);
+    expect(controller.edit(run.id, { ...before.card, params: { ...params, background: 'red' } }).status).toBe('awaiting-approval');
+  });
+
+  it('passes exactly the approved params to the checker and states them in the task', async () => {
+    const seen: (Record<string, string> | undefined)[] = [];
+    const inner = fakeChecker([0]);
+    const controller = setup(async (input) => (seen.push(input.params), inner(input)));
+    const run = await controller.createRun({ order: 'x', card: { ...card, params }, checkerDigest: snap.manifest.rootHash });
+    controller.submit(run.id);
+    controller.approve(run.id, run.cardHash);
+    await controller.start(run.id);
+    expect(seen).toEqual([params]);
+    expect(readFileSync(join(controller.store.dir(run.id), 'attempts', '1', 'task.md'), 'utf8')).toContain('- Size: xl (font size 24px)');
+    expect(controller.store.events(run.id).find((e) => e.type === 'run-started')?.data.params).toEqual(params);
+  });
+
+  it('passes no params for a card without them and states the defaults in the task', async () => {
+    const seen: unknown[] = [];
+    const inner = fakeChecker([0]);
+    const controller = setup(async (input) => (seen.push(input.params), inner(input)));
+    const id = await approved(controller);
+    await controller.start(id);
+    expect(seen).toEqual([undefined]);
+    expect(readFileSync(join(controller.store.dir(id), 'attempts', '1', 'task.md'), 'utf8')).toContain('- Text: "Зберегти"');
+  });
+
+  it('refuses to start when the params are not valid for the pinned snapshot, and starts no executor', async () => {
+    let executors = 0;
+    const controller = new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), { checker: fakeChecker([0]), executorFor: () => (executors++, new StubExecutor()) });
+    const id = await approved(controller);
+    const run = controller.store.read(id);
+    run.card = { ...run.card, params: { color: 'pink' } };
+    controller.store.save(run);
+    await expect(controller.start(id)).rejects.toThrow(/color: "pink"/);
+    expect(executors).toBe(0);
+    expect(controller.store.read(id).status).toBe('approved');
+  });
+});
+

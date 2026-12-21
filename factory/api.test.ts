@@ -86,7 +86,13 @@ describe('local API', () => {
 
   it('lists the supported components, also on a dirty tree', async () => {
     writeFileSync(join(repo.dir, 'untracked.txt'), 'x');
-    expect(await call('GET', '/components')).toEqual({ status: 200, body: { components: [{ id: 'button', label: 'Save button' }] } });
+    const listed = await call('GET', '/components');
+    expect(listed.status).toBe(200);
+    const [button] = listed.body.components;
+    expect(button).toMatchObject({ id: 'button', label: 'Button' });
+    expect(Object.keys(button.declaration.params)).toEqual(['text', 'background', 'color', 'size']);
+    expect(button.declaration.palettes.colors.map((c: { id: string }) => c.id)).toEqual(['white', 'navy', 'red', 'yellow']);
+    expect(button.declaration.sizes.map((z: { id: string }) => z.id)).toEqual(['small', 'normal', 'xl']);
     expect((await call('POST', '/components', {})).status).toBe(405);
   });
 

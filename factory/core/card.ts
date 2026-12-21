@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { type ComponentInfo, describeParams } from './registry.ts';
 
 /** Free-text component value that cards used before the component registry; read as `button`. */
 const LEGACY_BUTTON = 'Save button';
@@ -21,6 +22,13 @@ export const CardSchema = z.object({
   requirements: z.array(z.string().min(1)).min(1),
   /** Optional free-text notes for the executor. */
   notes: z.string().optional(),
+  /**
+   * Optional values for the parameters the component declares (for `button`: `text`, `background`, `color`,
+   * `size`; colours and sizes are ids from the checker's palette). Shape only here; the controller validates
+   * them against the declaration. An omitted parameter takes its declared default. The params are part of the
+   * card hash, so a human approves them with the rest of the card.
+   */
+  params: z.record(z.string(), z.string()).optional(),
 });
 export type Card = z.infer<typeof CardSchema>;
 
@@ -63,13 +71,21 @@ export function parseCard(data: unknown): Card {
   return parsed.data;
 }
 
-/** Renders a card as the task text given to the executor. */
-export function renderTask(card: Card): string {
+/**
+ * Renders a card as the task text given to the executor. With the component's declaration the effective
+ * params (given ones plus defaults) are stated by name and concrete value.
+ *
+ * @example
+ * renderTask(card, button); // "...Parameters:\n- Text: \"Pay\"\n- Background colour: navy (#1d3557)..."
+ */
+export function renderTask(card: Card, component?: ComponentInfo): string {
+  const params = component ? describeParams(card.params, component) : [];
   return [
     `# ${card.title}`,
     '',
     `Component: ${card.component}`,
     '',
+    ...(params.length ? ['Parameters (the page must render exactly these):', ...params, ''] : []),
     'Requirements:',
     ...card.requirements.map((r) => `- ${r}`),
     ...(card.notes ? ['', `Notes: ${card.notes}`] : []),

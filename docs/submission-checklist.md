@@ -11,7 +11,7 @@ What the course asks for in the homework submission, and where each item lives i
 | 3 | A requirement and criteria recorded before the run. | [project-card.md](project-card.md) (the task card, Ukrainian) and `evidence/card.json`, `evidence/approval.json` (the approved card of the recorded run). | Present |
 | 4 | Restricted executor permissions and a stop condition. | [isolation.md](isolation.md) (policy), [factory.md](factory.md) (attempt limit, budget, stop). | Present |
 | 5 | An independent check the executor cannot rewrite. | `checker/` ([checker.md](checker.md)) and its read-only snapshot ([isolation.md](isolation.md)). | Present |
-| 6 | A working result. | `src/button/`, `demo/` ([button.md](button.md)). | Present |
+| 6 | A working result. | `src/button/`, `demo/` ([button.md](button.md)): a button whose text, colours and size are order parameters verified by the checker ([checker.md](checker.md#parameters)). | Present |
 | 7 | Two outcomes under identical rules: a known defect is rejected for the expected reason, the fixed version passes the same check. | [demo.md](demo.md); `evidence/defective/` and `evidence/corrected/`. | Present |
 | 8 | ID or SHA of both versions, the commands and the results. | `evidence/INDEX.md` (SHA to verdict), `evidence/*/sha.txt`, `evidence/*/command.txt`, `evidence/*/report/`. | Present |
 | 9 | A note that an environment failure is not a rejection by the rule. | `environment-error` status ([factory.md](factory.md)); the demo fails if a check ended as an environment error ([demo.md](demo.md)). | Present |

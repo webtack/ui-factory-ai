@@ -1,6 +1,6 @@
 # Factory self-assessment
 
-**Project:** UI Component Factory. **Class of changes:** one UI component, an accessible "Save" button.
+**Project:** UI Component Factory. **Class of changes:** one UI component, an accessible Button (its text, colours and size are structured order parameters that the checker verifies, including colour contrast).
 **Scale:** `0` no mechanism, `1` works partially, `2` a failure was observed on a control defect, `н/з` not applicable. Scores are not averaged; a missing critical boundary is not offset by the rest.
 
 ## Summary

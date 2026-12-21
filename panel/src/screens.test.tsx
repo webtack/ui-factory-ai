@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Check, RunEvent, Status } from './api.ts';
 import { App } from './App.tsx';
-import { attempt, fakeClient, fakeServer, type FakeServer } from './fake.ts';
+import { attempt, BUTTON_COMPONENT, fakeClient, fakeServer, type FakeServer } from './fake.ts';
 import { RunStore, type EventSourceLike } from './store.ts';
 
 const noStream = (): EventSourceLike => ({ addEventListener: () => {}, close: () => {} });
@@ -78,14 +78,14 @@ describe('order screen', () => {
     const server = fakeServer('draft');
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
-    const select = (await screen.findByRole('option', { name: 'Save button' })).closest('select') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.text)).toEqual(['Save button']);
+    const select = (await screen.findByRole('option', { name: 'Button' })).closest('select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['Button']);
     expect(select.value).toBe('button');
     expect(screen.queryByLabelText('Card title')).toBeNull();
   });
 
   it('asks to choose when several components are supported and sends the choice', async () => {
-    const server = fakeServer('draft', { components: [{ id: 'button', label: 'Save button' }, { id: 'toggle', label: 'Toggle switch' }] });
+    const server = fakeServer('draft', { components: [BUTTON_COMPONENT, { id: 'toggle', label: 'Toggle switch', declaration: { params: {}, palettes: {}, sizes: [] } }] });
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await screen.findByRole('option', { name: 'Toggle switch' });
@@ -95,6 +95,64 @@ describe('order screen', () => {
     await userEvent.selectOptions(screen.getByLabelText('Component'), 'toggle');
     await userEvent.click(create);
     await waitFor(() => expect(server.calls.at(-1)).toContain('"component":"toggle"'));
+  });
+
+  it('offers the declared parameters pre-filled with the defaults and puts them on the created card', async () => {
+    const server = fakeServer('draft');
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    const text = (await screen.findByLabelText('Text')) as HTMLInputElement;
+    expect(text.value).toBe('Зберегти');
+    const options = (name: string) => [...(screen.getByLabelText(name) as HTMLSelectElement).options].map((o) => o.value);
+    expect(options('Background colour')).toEqual(['white', 'navy', 'red', 'yellow']);
+    expect(options('Text colour')).toEqual(['white', 'navy', 'red', 'yellow']);
+    expect(options('Size')).toEqual(['small', 'normal', 'xl']);
+    expect((screen.getByLabelText('Background colour') as HTMLSelectElement).value).toBe('navy');
+    expect((screen.getByLabelText('Text colour') as HTMLSelectElement).value).toBe('white');
+    expect((screen.getByLabelText('Size') as HTMLSelectElement).value).toBe('normal');
+
+    await userEvent.type(screen.getByLabelText('What should be built?'), 'A pay button');
+    await userEvent.clear(text);
+    await userEvent.type(text, 'Pay');
+    await userEvent.selectOptions(screen.getByLabelText('Size'), 'xl');
+    await userEvent.click(screen.getByRole('button', { name: 'Draft the card' }));
+    await waitFor(() => expect(server.calls[0]).toContain('createRun'));
+    expect(JSON.parse(server.calls[0].slice('createRun '.length)).params).toEqual({ text: 'Pay', background: 'navy', color: 'white', size: 'xl' });
+  });
+
+  it('warns about a low-contrast pair without blocking the order, and not about a readable one', async () => {
+    const server = fakeServer('draft');
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await screen.findByLabelText('Text');
+    expect(screen.queryByTestId('contrast-warning')).toBeNull();
+    await userEvent.type(screen.getByLabelText('What should be built?'), 'A button');
+    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'yellow');
+    const warning = screen.getByTestId('contrast-warning');
+    expect(warning.textContent).toMatch(/Low contrast.*1\.\d:1.*the checker decides/);
+    expect((screen.getByRole('button', { name: 'Draft the card' }) as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'red');
+    expect(screen.queryByTestId('contrast-warning')).toBeNull();
+  });
+
+  it('shows the params of the card and editing them voids the approval', async () => {
+    const params = { text: 'Pay', background: 'navy', color: 'white', size: 'xl' };
+    const server = fakeServer('approved', { run: { card: { title: 'Pay', component: 'button', requirements: ['r'], params }, approval: { cardHash: 'a'.repeat(64), approvedAt: 'x' } } });
+    await open(server);
+    expect((await screen.findByLabelText('Text') as HTMLInputElement).value).toBe('Pay');
+    expect((screen.getByLabelText('Size') as HTMLSelectElement).value).toBe('xl');
+    expect(screen.getByText('Approved')).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'red');
+    expect((screen.getByRole('button', { name: 'Approve and run' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Save card changes' }));
+    expect(await screen.findByText('Not approved')).toBeTruthy();
+    expect(server.run.card.params).toEqual({ ...params, background: 'red' });
+  });
+
+  it('a card without params is not dirty: the controls show the defaults', async () => {
+    await open(fakeServer('awaiting-approval'));
+    expect(((await screen.findByLabelText('Text')) as HTMLInputElement).value).toBe('Зберегти');
+    expect((screen.getByRole('button', { name: 'Save card changes' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error and blocks creating a run when the components cannot be loaded', async () => {

@@ -4,7 +4,9 @@
  * A component is supported when `checker/components/<id>/` holds a valid
  * `component.json` (`id` equal to the folder name, a non-empty `label`) and a
  * `checks.mjs` that exports at least one check as `CHECKS`. The folder layout
- * is the only list; there is no second registry to keep in sync.
+ * is the only list; there is no second registry to keep in sync. The optional
+ * `params`, `palettes` and `sizes` keys of `component.json` declare the component's
+ * parameters (see `params.mjs`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +23,7 @@ export const COMPONENT_ID = /^[a-z][a-z0-9-]*$/;
  *
  * @param {string} id Component id, the folder name under `components/`.
  * @param {string} [componentsDir] Folder holding the components (override for tests).
- * @returns {Promise<{id: string, label: string, checks: import('./checks.mjs').BrowserCheck[]}>}
+ * @returns {Promise<{id: string, label: string, declaration: import('./params.mjs').ParamDeclaration, checks: import('./checks.mjs').BrowserCheck[]}>}
  * @throws {Error} When the component is unknown or unsupported (unusable id, missing or
  *   invalid `component.json`, id different from the folder name, no checks). The runner
  *   maps this to an environment error (exit code 2).
@@ -51,5 +53,6 @@ export async function loadComponent(id, componentsDir = COMPONENTS_DIR) {
   if (!Array.isArray(CHECKS) || CHECKS.length === 0) {
     throw new Error(`Component "${id}" is unsupported: checks.mjs exports no checks`);
   }
-  return { id, label: meta.label, checks: CHECKS };
+  const declaration = { params: meta.params ?? {}, palettes: meta.palettes ?? {}, sizes: meta.sizes ?? [] };
+  return { id, label: meta.label, declaration, checks: CHECKS };
 }

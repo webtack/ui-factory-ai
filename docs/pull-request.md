@@ -10,7 +10,7 @@ Draft text for the course pull request. Copy it into the pull request template o
 
 ## What was built
 
-**UI Component Factory**: a controlled pipeline that creates one UI component, an accessible **Save button**, and independently proves it can be accepted. *A good-looking component is not yet a correct one.*
+**UI Component Factory**: a controlled pipeline that creates one UI component, an accessible **Button** (text, colours and size are verified order parameters), and independently proves it can be accepted. *A good-looking component is not yet a correct one.*
 
 - A requirement card that a human approves by its hash; editing the card voids the approval.
 - A controller (state machine) that runs an executor, commits each attempt itself and records the SHA. The attempt limit is the first attempt plus two fixes, and a run has a budget. The executor saying "done" changes nothing.

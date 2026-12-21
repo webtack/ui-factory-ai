@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title>Fixture: good-button</title>
     <style>
-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
       button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
       button.ui:disabled { background: #d1d5db; color: #4b5563; }
     </style>
@@ -13,15 +13,32 @@
     <main>
       <h1>Fixture: good-button</h1>
       <section>
-        <button class="ui" type="button" data-testid="save-button">Save</button>
+        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
         <p>Saved: <span data-testid="save-counter">0</span></p>
       </section>
       <section>
-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
+        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
         <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
       </section>
     </main>
     <script>
+      // The fixture renders the ordered params: the test harness may place a params.json next to this
+      // page ({ text, background, color, fontSize } with concrete values). Without it the defaults stay.
+      (function () {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', 'params.json', false);
+        try { xhr.send(); } catch (e) { return; }
+        if (xhr.status !== 200) return;
+        var p = JSON.parse(xhr.responseText);
+        document.querySelectorAll('button.ui').forEach(function (b) {
+          if (b.disabled) return;
+          b.textContent = p.text;
+          b.style.background = p.background;
+          b.style.borderColor = p.background;
+          b.style.color = p.color;
+          b.style.fontSize = p.fontSize;
+        });
+      })();
       // Each activation of an element increments its counter, as in the demo page contract.
       const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
       document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));

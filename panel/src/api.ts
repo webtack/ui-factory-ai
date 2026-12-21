@@ -15,14 +15,46 @@ export interface Card {
   component: string;
   requirements: string[];
   notes?: string;
+  /** Values for the component's declared parameters (palette and size ids); an omitted one takes its default. */
+  params?: Record<string, string>;
+}
+
+/** One parameter a component declares (text, a palette colour or one of a list of options). */
+export interface ParamSpec {
+  type: 'text' | 'palette' | 'options';
+  label?: string;
+  /** Name of the entry list under `palettes` (type `palette`). */
+  palette?: string;
+  /** Name of the entry list on the declaration, `sizes` (type `options`). */
+  options?: string;
+  minLength?: number;
+  maxLength?: number;
+  default: string;
+}
+
+/** A palette colour (`value`) or a size (`fontSize`). */
+export interface ParamOption {
+  id: string;
+  label: string;
+  value?: string;
+  fontSize?: string;
+}
+
+/** The parameters a component declares; owned by the checker, shown by the panel. */
+export interface ParamDeclaration {
+  params: Record<string, ParamSpec>;
+  palettes: Record<string, ParamOption[]>;
+  sizes: ParamOption[];
 }
 
 /** A component the checker supports (`GET /components`). */
 export interface Component {
   /** Registry key sent in the card, for example `button`. */
   id: string;
-  /** Name shown to the user, for example "Save button". */
+  /** Name shown to the user, for example "Button". */
   label: string;
+  /** The parameters the component declares; empty `params` means none. */
+  declaration: ParamDeclaration;
 }
 
 /** Evidence of one attempt as stored in `run.json`. */
@@ -107,8 +139,8 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 export interface Client {
   /** The components the controller supports; the Order screen offers exactly these. */
   getComponents(): Promise<Component[]>;
-  /** Creates a run. `component` names the component to plan for; a given `card` must name the same one. */
-  createRun(input: { order: string; component?: string; card?: Card }): Promise<Run>;
+  /** Creates a run. `component` names the component to plan for; a given `card` must name the same one. `params` go on a planned card. */
+  createRun(input: { order: string; component?: string; params?: Record<string, string>; card?: Card }): Promise<Run>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;

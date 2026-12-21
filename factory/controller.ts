@@ -7,7 +7,7 @@ import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/c
 import { commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
-import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
+import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir, validateCardParams } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
@@ -42,6 +42,11 @@ export interface CreateRunInput {
    * card's component. The planner is told to plan for this component.
    */
   component?: string;
+  /**
+   * Params chosen on the order for a card the planner drafts (they replace any `params` the planner proposed).
+   * A hand-written `card` carries its own params, so this is ignored for it. Validated against the component.
+   */
+  params?: Record<string, string>;
   /**
    * Root hash of the checker snapshot a human approved. When omitted, the controller computes it from the
    * snapshot of `HEAD` (source `auto`); that records which checker was used but is not a human review.
@@ -101,6 +106,7 @@ export class FactoryController {
       throw new ComponentError(`Component "${input.component}" differs from the card's component "${input.card.component}".`);
     }
     const requested = assertSupportedComponent(input.card?.component ?? input.component ?? 'button', supported);
+    validateCardParams(input.card ? input.card.params : input.params, requested);
     let digest = input.checkerDigest;
     let source: DigestSource = 'supplied';
     if (digest === undefined) {
@@ -116,9 +122,11 @@ export class FactoryController {
     if (!card) {
       if (!this.deps.generate) throw new Error('No planner is configured; provide a card.');
       card = await planCard(input.order, this.deps.generate, requested);
+      if (input.params) card = { ...card, params: input.params };
     }
     // A planned card could name another component than the one asked for; it is checked like a hand-written one.
     assertSupportedComponent(card.component, supported);
+    validateCardParams(card.params, requested);
     if (card.component !== requested.id) throw new ComponentError(`The planned card names component "${card.component}", not the requested "${requested.id}".`);
     return this.store.create({
       order: input.order,
@@ -151,7 +159,7 @@ export class FactoryController {
    */
   edit(id: string, card: Card): RunRecord {
     const parsed = parseCard(card);
-    assertSupportedComponent(parsed.component, this.listComponents());
+    validateCardParams(parsed.params, assertSupportedComponent(parsed.component, this.listComponents()));
     return editCard(this.store, id, parsed);
   }
 
@@ -219,8 +227,10 @@ export class FactoryController {
     }
 
     // The pinned snapshot is the authority on supported components (the card may have been checked against a different HEAD).
+    let component: ComponentInfo;
     try {
-      assertSupportedComponent(run.card.component, listComponentsInDir(snapshotDir));
+      component = assertSupportedComponent(run.card.component, listComponentsInDir(snapshotDir));
+      validateCardParams(run.card.params, component);
     } catch (error) {
       return refuse(`Refused: ${(error as Error).message} (checker snapshot ${baseSha.slice(0, 12)})`);
     }
@@ -235,10 +245,10 @@ export class FactoryController {
       started.baseSha = baseSha;
       started.branch = branch;
       this.store.save(started);
-      this.store.log(id, 'run-started', { baseSha, branch, checkerManifestHash: manifest.rootHash });
+      this.store.log(id, 'run-started', { baseSha, branch, checkerManifestHash: manifest.rootHash, params: run.card.params ?? null });
       createWorkspace({ repoRoot: repo, sha: baseSha, workspaceDir });
       prepareWorkspace(workspaceDir, repo, branch);
-      await this.attempts({ id, runDir, workspaceDir, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes });
+      await this.attempts({ id, runDir, workspaceDir, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, component });
     } finally {
       this.active = null;
       try {
@@ -260,9 +270,10 @@ export class FactoryController {
     manifest: import('./isolation/manifest.ts').Manifest;
     baseSha: string;
     processes: ProcessTracker;
+    component: ComponentInfo;
   }): Promise<void> {
     const { id, runDir, workspaceDir, processes } = ctx;
-    const task = renderTask(this.store.read(id).card);
+    const task = renderTask(this.store.read(id).card, ctx.component);
     let feedback: string | null = null;
     let previousSha = ctx.baseSha;
     let counted = 0;
@@ -322,7 +333,7 @@ export class FactoryController {
           this.store.apply(id, 'executor-done', { attempt: number, sha: attempt.sha });
           const reportDir = join(dir, 'report');
           const run = await (this.deps.checker ?? runSnapshotChecker)({
-            snapshotDir: ctx.snapshotDir, component: this.store.read(id).card.component, workspaceDir, reportDir, logFile: join(dir, 'checker.log'), processes,
+            snapshotDir: ctx.snapshotDir, component: this.store.read(id).card.component, params: this.store.read(id).card.params, workspaceDir, reportDir, logFile: join(dir, 'checker.log'), processes,
           });
           if (run.stopped) return;
           checkerExit = run.exitCode;

@@ -1,0 +1,11 @@
+{
+  "minRatio": 4.5,
+  "pairs": [
+    { "fg": "#ffffff", "bg": "#1d3557", "ok": true },
+    { "fg": "#ffffff", "bg": "#b00020", "ok": true },
+    { "fg": "#1d3557", "bg": "#ffd60a", "ok": true },
+    { "fg": "#ffffff", "bg": "#ffd60a", "ok": false },
+    { "fg": "#1d3557", "bg": "#b00020", "ok": false },
+    { "fg": "#ffffff", "bg": "#ffffff", "ok": false }
+  ]
+}

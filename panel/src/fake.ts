@@ -1,4 +1,30 @@
-import type { Attempt, Card, Check, Client, Component, Results, Run, RunEvent, Status } from './api.ts';
+import type { Attempt, Card, Check, Client, Component, ParamDeclaration, Results, Run, RunEvent, Status } from './api.ts';
+
+/** The declaration of the `button` component as the checker owns it (same ids, values and defaults). */
+export const BUTTON_DECLARATION: ParamDeclaration = {
+  params: {
+    text: { type: 'text', label: 'Text', minLength: 1, maxLength: 40, default: 'Зберегти' },
+    background: { type: 'palette', palette: 'colors', label: 'Background colour', default: 'navy' },
+    color: { type: 'palette', palette: 'colors', label: 'Text colour', default: 'white' },
+    size: { type: 'options', options: 'sizes', label: 'Size', default: 'normal' },
+  },
+  palettes: {
+    colors: [
+      { id: 'white', label: 'White', value: '#ffffff' },
+      { id: 'navy', label: 'Navy', value: '#1d3557' },
+      { id: 'red', label: 'Red', value: '#b00020' },
+      { id: 'yellow', label: 'Yellow', value: '#ffd60a' },
+    ],
+  },
+  sizes: [
+    { id: 'small', label: 'Small', fontSize: '14px' },
+    { id: 'normal', label: 'Normal', fontSize: '16px' },
+    { id: 'xl', label: 'Extra large', fontSize: '24px' },
+  ],
+};
+
+/** The fake controller's default component list: `button` with its parameters. */
+export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', declaration: BUTTON_DECLARATION };
 
 /** In-memory stand-in for the controller, used by component tests. State changes only when a test or an action says so. */
 export interface FakeServer {
@@ -73,5 +99,5 @@ export function fakeClient(server: FakeServer): Client {
 export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run">> & { run?: Partial<Run> } = {}): FakeServer {
   const { run, ...rest } = patch;
   return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, calls: [],
-    components: [{ id: 'button', label: 'Save button' }], componentsError: null, ...rest };
+    components: [BUTTON_COMPONENT], componentsError: null, ...rest };
 }

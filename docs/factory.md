@@ -102,9 +102,24 @@ Changing `checker/`, `package.json` or the lockfile changes the digest. A suppli
 
 ## Cards and components
 
-A requirement card has `title`, `component`, `requirements` and an optional `notes`. `component` is a registry key, not free text: the id of a component folder in `checker/components/` (today only `button`, the Save button; see [checker.md](checker.md)). A card that omits it gets `button`, and the legacy value `Save button` of older cards is read as `button`.
+A requirement card has `title`, `component`, `requirements` and an optional `notes` and `params`. `component` is a registry key, not free text: the id of a component folder in `checker/components/` (today only `button`, labelled "Button"; see [checker.md](checker.md)). A card that omits it gets `button`, and the legacy value `Save button` of older cards is read as `button`.
 
 The controller refuses a card for a component the checker does not support, whether the card was drafted by the planner, written by hand, sent to the API, passed to the CLI or edited: the message names the value and the supported ids (`Unsupported component "modal". Supported components: button.`) and no run is created. At creation and in `GET /components` the list is read from the checker committed at `HEAD` (no clean tree needed); when a run starts, the card is checked again against the pinned checker snapshot and the start is refused, with the reason recorded, if it is not supported there. The approved card's component is passed to the checker as `--component`, so the checker never reads card text. Adding a component is a change of the checker (a new folder), not of the card.
+
+### Parameters
+
+`params` holds the values chosen for the parameters the component declares in the checker (`component.json`; see [checker.md](checker.md#parameters)). For `button`: `text` (1 to 40 characters), `background` and `color` (ids from the palette `white`, `navy`, `red`, `yellow`) and `size` (`small`, `normal`, `xl`). Every parameter has a default (text `Зберегти`, `navy` on `white`, `normal`); a card without `params`, or without some parameter, gets the defaults, and the defaults are not stored in the card, so existing cards and their hashes do not change. The params are part of the card version hash: changing a colour after approval voids the approval like any other edit.
+
+```json
+{
+  "title": "Pay button",
+  "component": "button",
+  "requirements": ["Is a native <button> element with an accessible name"],
+  "params": { "text": "Pay", "background": "red", "color": "white", "size": "xl" }
+}
+```
+
+The controller validates `params` against the declaration wherever it validates the component (creation, edit, and again at start against the pinned snapshot). A bad value is refused with a message that names the parameter and the allowed values, for example `Invalid params: background: "hotpink" is not allowed; use one of: white, navy, red, yellow`, and no run is created. The task text given to the executor states the effective params (given values plus defaults) by name and concrete value, for example `Background colour: red (#b00020)` and `Size: xl (font size 24px)`. The approved params are passed to the checker as `--params '<json>'` next to `--component`; a card without params passes none and the checker applies the defaults itself. The run's `run-started` event records the params. A readable colour pair is not enforced by the controller: an unreadable pair is accepted into the run and fails `param-contrast` in the checker.
 
 ## Running a stub run (no model call)
 
@@ -144,8 +159,8 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /components` | The supported components, `{components: [{id, label}]}`, read from the checker at `HEAD`; works on a dirty tree. |
-| `POST /runs` `{order, card?, component?, checkerDigest?}` | Create a run; `component` defaults to `button` and must equal the card's component; an unsupported component is rejected with `400` and no run is created. Without `card` the planner drafts it for that component (`422` with the raw text on invalid output). Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
+| `GET /components` | The supported components, `{components: [{id, label, declaration}]}`, read from the checker at `HEAD`; works on a dirty tree. `declaration` holds `params` (each with its `default`), `palettes.colors` (`id`, `label`, `value`) and `sizes` (`id`, `label`, `fontSize`); it is empty (`params: {}`) for a component without parameters. |
+| `POST /runs` `{order, card?, component?, params?, checkerDigest?}` | Create a run; `component` defaults to `button` and must equal the card's component; `params` are put on the card the planner drafts (a hand-written `card` carries its own) and must match the declaration (`400` otherwise); an unsupported component is rejected with `400` and no run is created. Without `card` the planner drafts it for that component (`422` with the raw text on invalid output). Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List, read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
 | `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
@@ -163,7 +178,7 @@ curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
   -d '{"order":"Save button","card":{"title":"Save","component":"button","requirements":["Is a native button"]}}'
 
 curl -s localhost:4177/components
-# {"components":[{"id":"button","label":"Save button"}]}
+# {"components":[{"id":"button","label":"Button","declaration":{"params":{"text":{...},"background":{...},...},"palettes":{...},"sizes":[...]}}]}
 ```
 
 ## Limits of what is proven

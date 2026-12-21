@@ -2,13 +2,13 @@
 
 A crash-course project about "software factories": a controlled pipeline that creates a UI component and independently proves that it can be accepted. *A good-looking component is not yet a correct one.*
 
-The first component is an accessible **Save button** (component id `button`). The factory accepts a requirement card only for a component the checker has checks for ([checker.md](checker.md)). The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
+The first component is an accessible **Button** (component id `button`; text, background and text colour from a fixed palette, and size are order parameters that the checker verifies). The factory accepts a requirement card only for a component the checker has checks for ([checker.md](checker.md)). The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
 
 ## Documents
 
 - [goal.md](goal.md): the original goal of the assignment (Ukrainian, a seed input).
 - [project-card.md](project-card.md): the project card (Ukrainian, a seed input).
-- [button.md](button.md): the Save button: props, states, keyboard behaviour, demo page contract.
+- [button.md](button.md): the Button: props, states, keyboard behaviour, demo page contract.
 - [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
 - [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
