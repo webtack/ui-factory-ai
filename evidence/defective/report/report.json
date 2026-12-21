@@ -1,0 +1,59 @@
+{
+  "verdict": "failed",
+  "exitCode": 1,
+  "commit": {
+    "sha": "851d2dedc8367fe929378d6c2f944aeb328fd559",
+    "dirty": false
+  },
+  "command": "node checker/run.mjs --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-lkQ34a/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/1/report",
+  "startedAt": "2026-12-21T19:11:57.582Z",
+  "finishedAt": "2026-12-21T19:11:58.926Z",
+  "checks": [
+    {
+      "id": "build",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "focus-reachable",
+      "status": "failed",
+      "reason": "Save button was not reachable by Tab within 20 presses"
+    },
+    {
+      "id": "focus-visible",
+      "status": "failed",
+      "reason": "Save button was not reachable by Tab, so its focus style cannot be compared"
+    },
+    {
+      "id": "activate-enter",
+      "status": "failed",
+      "reason": "Cannot press Enter: the button is not reachable by Tab"
+    },
+    {
+      "id": "activate-space",
+      "status": "failed",
+      "reason": "Cannot press Space: the button is not reachable by Tab"
+    },
+    {
+      "id": "disabled-inert",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "no-form-submit",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "a11y-scan",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "visual-reference",
+      "status": "not-run",
+      "reason": "No visual reference image was provided"
+    }
+  ],
+  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\"."
+}

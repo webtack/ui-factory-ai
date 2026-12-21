@@ -1,0 +1,104 @@
+{
+  "id": "run-20261221-191157-96ee9c",
+  "order": "Seeded defect demo: Save button",
+  "status": "passed-awaiting-human",
+  "card": {
+    "title": "Accessible Save button",
+    "component": "Save button",
+    "requirements": [
+      "Is a native <button> element with an accessible name",
+      "Can be reached with Tab and activated once by Enter and by Space",
+      "Shows a visible focus indicator",
+      "A disabled button ignores clicks and is skipped by Tab",
+      "Does not submit a surrounding form by accident"
+    ]
+  },
+  "cardHash": "cec2efcc383a2be2cd0904808041bc7260ea275793307d70402346e63962087b",
+  "approval": {
+    "cardHash": "cec2efcc383a2be2cd0904808041bc7260ea275793307d70402346e63962087b",
+    "approvedAt": "2026-12-21T19:11:57.087Z"
+  },
+  "limits": {
+    "maxFixAttempts": 2,
+    "budgetUsd": 5
+  },
+  "checkerDigest": "c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd",
+  "baseSha": "bcabe2767d2551d308d34f5e6ff078760f7eb84e",
+  "branch": "factory/run-20261221-191157-96ee9c",
+  "attempts": [
+    {
+      "number": 1,
+      "sha": "851d2dedc8367fe929378d6c2f944aeb328fd559",
+      "reportSha": "851d2dedc8367fe929378d6c2f944aeb328fd559",
+      "invalid": false,
+      "checkerCommand": "node checker/run.mjs --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/1/report",
+      "checkerExitCode": 1,
+      "checkerManifestHash": "c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd",
+      "executorExitCode": 0,
+      "verdict": "failed",
+      "startedAt": "2026-12-21T19:11:57.222Z",
+      "finishedAt": "2026-12-21T19:11:58.934Z"
+    },
+    {
+      "number": 2,
+      "sha": "db5f14efd9ecdfceb5b3a46d5e45e14254b52635",
+      "reportSha": "db5f14efd9ecdfceb5b3a46d5e45e14254b52635",
+      "invalid": false,
+      "checkerCommand": "node checker/run.mjs --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/2/report",
+      "checkerExitCode": 0,
+      "checkerManifestHash": "c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd",
+      "executorExitCode": 0,
+      "verdict": "passed",
+      "startedAt": "2026-12-21T19:11:58.936Z",
+      "finishedAt": "2026-12-21T19:12:00.255Z"
+    }
+  ],
+  "history": [
+    {
+      "status": "draft",
+      "event": "create",
+      "at": "2026-12-21T19:11:57.085Z"
+    },
+    {
+      "status": "awaiting-approval",
+      "event": "submit",
+      "at": "2026-12-21T19:11:57.086Z"
+    },
+    {
+      "status": "approved",
+      "event": "approve",
+      "at": "2026-12-21T19:11:57.087Z"
+    },
+    {
+      "status": "executing",
+      "event": "start",
+      "at": "2026-12-21T19:11:57.221Z"
+    },
+    {
+      "status": "checking",
+      "event": "executor-done",
+      "at": "2026-12-21T19:11:57.353Z"
+    },
+    {
+      "status": "rejected",
+      "event": "check-failed",
+      "at": "2026-12-21T19:11:58.934Z"
+    },
+    {
+      "status": "executing",
+      "event": "retry",
+      "at": "2026-12-21T19:11:58.935Z"
+    },
+    {
+      "status": "checking",
+      "event": "executor-done",
+      "at": "2026-12-21T19:11:59.055Z"
+    },
+    {
+      "status": "passed-awaiting-human",
+      "event": "check-passed",
+      "at": "2026-12-21T19:12:00.256Z"
+    }
+  ],
+  "note": null
+}

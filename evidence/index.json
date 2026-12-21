@@ -1,0 +1,45 @@
+{
+  "runId": "run-20261221-191157-96ee9c",
+  "runStatus": "passed-awaiting-human",
+  "baseSha": "bcabe2767d2551d308d34f5e6ff078760f7eb84e",
+  "demoCommand": "npm run demo",
+  "attempts": [
+    {
+      "label": "defective",
+      "title": "Defective version (div button)",
+      "number": 1,
+      "attemptSha": "851d2dedc8367fe929378d6c2f944aeb328fd559",
+      "sourceSha": "9ac812660cc20245068be956b8b71c0b31c03148",
+      "sourceName": "demo/defect",
+      "checkerCommand": "node checker/run.mjs --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/1/report",
+      "checkerExitCode": 1,
+      "verdict": "failed",
+      "checkerManifestHash": "c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd",
+      "failedChecks": [
+        "focus-reachable",
+        "focus-visible",
+        "activate-enter",
+        "activate-space"
+      ],
+      "notRunChecks": [
+        "visual-reference"
+      ]
+    },
+    {
+      "label": "corrected",
+      "title": "Corrected version (native button)",
+      "number": 2,
+      "attemptSha": "db5f14efd9ecdfceb5b3a46d5e45e14254b52635",
+      "sourceSha": "bcabe2767d2551d308d34f5e6ff078760f7eb84e",
+      "sourceName": "HEAD",
+      "checkerCommand": "node checker/run.mjs --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/2/report",
+      "checkerExitCode": 0,
+      "verdict": "passed",
+      "checkerManifestHash": "c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd",
+      "failedChecks": [],
+      "notRunChecks": [
+        "visual-reference"
+      ]
+    }
+  ]
+}

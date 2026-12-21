@@ -1,0 +1,4 @@
+- focus-reachable: Save button was not reachable by Tab within 20 presses
+- focus-visible: Save button was not reachable by Tab, so its focus style cannot be compared
+- activate-enter: Cannot press Enter: the button is not reachable by Tab
+- activate-space: Cannot press Space: the button is not reachable by Tab

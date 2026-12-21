@@ -1,0 +1,1 @@
+node checker/run.mjs --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/2/report

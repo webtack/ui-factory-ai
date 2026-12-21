@@ -1,0 +1,1102 @@
+diff --git a/checker/fixtures/div-button/index.html b/checker/fixtures/div-button/index.html
+deleted file mode 100644
+index 4d9a6e2..0000000
+--- a/checker/fixtures/div-button/index.html
++++ /dev/null
+@@ -1,28 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: div-button</title>
+-    <style>
+-      .fake { display: inline-block; padding: .5rem 1.25rem; background: #2563eb; color: #fff; cursor: pointer; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: div-button</h1>
+-      <section>
+-        <div class="fake" data-testid="save-button">Save</div>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <div class="fake" data-testid="save-button-disabled" style="background:#d1d5db">Save</div>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/fixtures/fake-disabled/index.html b/checker/fixtures/fake-disabled/index.html
+deleted file mode 100644
+index 5e7489e..0000000
+--- a/checker/fixtures/fake-disabled/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: fake-disabled</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: fake-disabled</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" aria-disabled="true" data-testid="save-button-disabled">Save</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/fixtures/good-button/index.html b/checker/fixtures/good-button/index.html
+deleted file mode 100644
+index d3502f7..0000000
+--- a/checker/fixtures/good-button/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: good-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: good-button</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/fixtures/no-focus-style/index.html b/checker/fixtures/no-focus-style/index.html
+deleted file mode 100644
+index a75cd1a..0000000
+--- a/checker/fixtures/no-focus-style/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: no-focus-style</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+-      button.ui:focus, button.ui:focus-visible { outline: none; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: no-focus-style</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/fixtures/submit-button/index.html b/checker/fixtures/submit-button/index.html
+deleted file mode 100644
+index beacf44..0000000
+--- a/checker/fixtures/submit-button/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: submit-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: submit-button</h1>
+-      <section>
+-        <button class="ui" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/fixtures/unnamed-button/index.html b/checker/fixtures/unnamed-button/index.html
+deleted file mode 100644
+index 3f76d48..0000000
+--- a/checker/fixtures/unnamed-button/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: unnamed-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: unnamed-button</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled"></button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/lib/args.mjs b/checker/lib/args.mjs
+deleted file mode 100644
+index 56d7cea..0000000
+--- a/checker/lib/args.mjs
++++ /dev/null
+@@ -1,50 +0,0 @@
+-/**
+- * Command-line parsing for the acceptance checker.
+- */
+-
+-/** Usage text printed by `--help` and after an argument error. */
+-export const USAGE = `Usage: node checker/run.mjs [options]
+-
+-Builds the target project, serves its static output and runs the independent
+-acceptance checks in a real Chromium browser.
+-
+-Options:
+-  --target <dir>        Project to verify (default: current directory).
+-  --dist <dir>          Serve this prebuilt directory and skip the build.
+-  --out <dir>           Directory for report.json and report.md
+-                        (default: ./acceptance-report).
+-  --browser-path <file> Chromium executable to use instead of Playwright's own.
+-  -h, --help            Show this help.
+-
+-Exit codes:
+-  0  every executed check passed
+-  1  at least one check failed
+-  2  the checker itself could not run (environment error)
+-`;
+-
+-/**
+- * Parses command-line arguments.
+- *
+- * @param {string[]} argv Arguments without the node and script paths.
+- * @returns {{help: boolean, target: string|null, dist: string|null, out: string|null, browserPath: string|null}}
+- * @throws {Error} On an unknown option or a missing option value.
+- * @example
+- * parseArgs(['--target', 'app', '--dist', 'app/dist']);
+- */
+-export function parseArgs(argv) {
+-  const opts = { help: false, target: null, dist: null, out: null, browserPath: null };
+-  const valueFlags = { '--target': 'target', '--dist': 'dist', '--out': 'out', '--browser-path': 'browserPath' };
+-  for (let i = 0; i < argv.length; i++) {
+-    const arg = argv[i];
+-    if (arg === '-h' || arg === '--help') {
+-      opts.help = true;
+-    } else if (arg in valueFlags) {
+-      const value = argv[++i];
+-      if (value === undefined || value.startsWith('--')) throw new Error(`Option ${arg} needs a value`);
+-      opts[valueFlags[arg]] = value;
+-    } else {
+-      throw new Error(`Unknown option: ${arg}`);
+-    }
+-  }
+-  return opts;
+-}
+diff --git a/checker/lib/checks.mjs b/checker/lib/checks.mjs
+deleted file mode 100644
+index de8f884..0000000
+--- a/checker/lib/checks.mjs
++++ /dev/null
+@@ -1,191 +0,0 @@
+-/**
+- * The browser checks of the acceptance checker.
+- *
+- * Every check receives a context and returns `{ status, reason }` or throws.
+- * A thrown {@link CheckFailure} (or a Playwright timeout) means the check
+- * `failed`; the runner turns any other error into an environment error.
+- */
+-import AxeBuilder from '@axe-core/playwright';
+-
+-/** Test ids of the demo page contract (see `docs/button.md`). */
+-export const IDS = {
+-  button: 'save-button',
+-  counter: 'save-counter',
+-  disabledButton: 'save-button-disabled',
+-  disabledCounter: 'disabled-counter',
+-};
+-
+-/** Upper bound of `Tab` presses while looking for an element. */
+-const MAX_TABS = 20;
+-
+-/** Thrown by a check body when the behaviour under test is wrong. */
+-export class CheckFailure extends Error {}
+-
+-const sel = (id) => `[data-testid="${id}"]`;
+-const pass = () => ({ status: 'passed', reason: null });
+-
+-/** Whether the element with this test id is `document.activeElement`. */
+-const isActive = (page, id) => page.evaluate((s) => document.activeElement === document.querySelector(s), sel(id));
+-
+-/**
+- * Presses `Tab` until the element is the active element.
+- *
+- * @param {import('@playwright/test').Page} page
+- * @param {string} id Test id of the element to reach.
+- * @returns {Promise<boolean>} Whether it became active within {@link MAX_TABS} presses.
+- */
+-async function tabTo(page, id) {
+-  for (let i = 0; i < MAX_TABS; i++) {
+-    await page.keyboard.press('Tab');
+-    if (await isActive(page, id)) return true;
+-  }
+-  return false;
+-}
+-
+-/** Reads the integer shown by a counter element. */
+-async function readCounter(page, id) {
+-  const text = await page.locator(sel(id)).textContent({ timeout: 2000 });
+-  const value = Number(text?.trim());
+-  if (!Number.isInteger(value)) throw new CheckFailure(`Counter "${id}" does not hold an integer: "${text}"`);
+-  return value;
+-}
+-
+-/** Style properties whose change shows keyboard focus. */
+-const FOCUS_PROPS = [
+-  'outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow',
+-  'borderTopWidth', 'borderTopColor', 'borderTopStyle',
+-];
+-
+-/** Snapshot of the focus-indicating computed style of an element. */
+-const styleSnapshot = (page, id) =>
+-  page.evaluate(
+-    ([s, props]) => {
+-      const cs = getComputedStyle(document.querySelector(s));
+-      return Object.fromEntries(props.map((p) => [p, cs[p]]));
+-    },
+-    [sel(id), FOCUS_PROPS],
+-  );
+-
+-/** Presses `key` on the focused save button and expects the counter to grow by exactly one. */
+-async function expectActivation(page, key) {
+-  if (!(await tabTo(page, IDS.button))) {
+-    throw new CheckFailure(`Cannot press ${key}: the button is not reachable by Tab`);
+-  }
+-  const before = await readCounter(page, IDS.counter);
+-  await page.keyboard.press(key);
+-  const after = await readCounter(page, IDS.counter);
+-  if (after !== before + 1) {
+-    throw new CheckFailure(`One ${key} press changed the counter from ${before} to ${after}, expected ${before + 1}`);
+-  }
+-}
+-
+-/**
+- * Check definitions in report order. `run(ctx)` gets `{ page }` where `page`
+- * is a fresh page already opened on the demo URL.
+- *
+- * @type {{id: string, title: string, run: (ctx: {page: import('@playwright/test').Page}) => Promise<{status: string, reason: string|null}>}[]}
+- */
+-export const BROWSER_CHECKS = [
+-  {
+-    id: 'focus-reachable',
+-    title: 'Save button can be reached with Tab',
+-    async run({ page }) {
+-      if (!(await tabTo(page, IDS.button))) {
+-        throw new CheckFailure(`Save button was not reachable by Tab within ${MAX_TABS} presses`);
+-      }
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'focus-visible',
+-    title: 'Keyboard focus is visible',
+-    async run({ page }) {
+-      const before = await styleSnapshot(page, IDS.button);
+-      if (!(await tabTo(page, IDS.button))) {
+-        throw new CheckFailure('Save button was not reachable by Tab, so its focus style cannot be compared');
+-      }
+-      const after = await styleSnapshot(page, IDS.button);
+-      const changed = FOCUS_PROPS.filter((p) => before[p] !== after[p]);
+-      if (changed.length === 0) {
+-        throw new CheckFailure('Keyboard focus changed no outline, box-shadow or border property');
+-      }
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'activate-enter',
+-    title: 'Enter activates the button once',
+-    async run({ page }) {
+-      await expectActivation(page, 'Enter');
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'activate-space',
+-    title: 'Space activates the button once',
+-    async run({ page }) {
+-      await expectActivation(page, 'Space');
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'disabled-inert',
+-    title: 'Disabled button ignores clicks and Tab',
+-    async run({ page }) {
+-      const box = await page.locator(sel(IDS.disabledButton)).boundingBox({ timeout: 2000 });
+-      if (!box) throw new CheckFailure('Disabled button has no layout box');
+-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+-      const clicks = await readCounter(page, IDS.disabledCounter);
+-      if (clicks !== 0) throw new CheckFailure(`A click on the disabled button changed its counter to ${clicks}`);
+-      await page.evaluate(() => document.activeElement?.blur());
+-      for (let i = 0; i < MAX_TABS; i++) {
+-        await page.keyboard.press('Tab');
+-        if (await isActive(page, IDS.disabledButton)) {
+-          throw new CheckFailure('The disabled button received focus through Tab');
+-        }
+-      }
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'no-form-submit',
+-    title: 'Button without explicit type does not submit a form',
+-    async run({ page }) {
+-      // The demo page has no form, so wrap the real button in one on the fly
+-      // and count submit events (their default action is cancelled).
+-      await page.evaluate((s) => {
+-        const button = document.querySelector(s);
+-        const form = document.createElement('form');
+-        window.__submits = 0;
+-        form.addEventListener('submit', (event) => {
+-          event.preventDefault();
+-          window.__submits++;
+-        });
+-        button.before(form);
+-        form.append(button);
+-      }, sel(IDS.button));
+-      const box = await page.locator(sel(IDS.button)).boundingBox({ timeout: 2000 });
+-      if (!box) throw new CheckFailure('Save button has no layout box');
+-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+-      if (await isActive(page, IDS.button)) await page.keyboard.press('Enter');
+-      const submits = await page.evaluate(() => window.__submits);
+-      if (submits !== 0) throw new CheckFailure(`Activating the button inside a form submitted it ${submits} time(s)`);
+-      return pass();
+-    },
+-  },
+-  {
+-    id: 'a11y-scan',
+-    title: 'axe-core finds no serious or critical violations',
+-    async run({ page }) {
+-      const { violations } = await new AxeBuilder({ page }).analyze();
+-      const blocking = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+-      if (blocking.length > 0) {
+-        throw new CheckFailure(`axe-core violations: ${blocking.map((v) => `${v.id} (${v.impact})`).join(', ')}`);
+-      }
+-      return pass();
+-    },
+-  },
+-];
+-
+-/** Ids of every check in report order, including those not driven by the browser. */
+-export const CHECK_IDS = ['build', ...BROWSER_CHECKS.map((c) => c.id), 'visual-reference'];
+diff --git a/checker/lib/main.mjs b/checker/lib/main.mjs
+deleted file mode 100644
+index 5185d54..0000000
+--- a/checker/lib/main.mjs
++++ /dev/null
+@@ -1,114 +0,0 @@
+-import path from 'node:path';
+-import fs from 'node:fs';
+-import { chromium } from '@playwright/test';
+-import config from '../playwright.config.mjs';
+-import { serveDirectory, runBuild } from './server.mjs';
+-import { BROWSER_CHECKS, CHECK_IDS, CheckFailure } from './checks.mjs';
+-import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
+-
+-/**
+- * Runs one browser check on a fresh page so failures cannot cascade.
+- *
+- * @returns {Promise<{id: string, status: string, reason: string|null}>}
+- * @throws {Error} Anything that is not a check failure (browser crash, ...); the caller maps it to exit code 2.
+- */
+-async function runBrowserCheck(browser, url, check) {
+-  const context = await browser.newContext({ viewport: config.use.viewport });
+-  context.setDefaultTimeout(config.actionTimeout);
+-  try {
+-    const page = await context.newPage();
+-    await page.goto(url);
+-    const result = await check.run({ page });
+-    return { id: check.id, ...result };
+-  } catch (error) {
+-    if (error instanceof CheckFailure || error?.name === 'TimeoutError') {
+-      return { id: check.id, status: 'failed', reason: error.message.split('\n')[0] };
+-    }
+-    throw error;
+-  } finally {
+-    await context.close().catch(() => {});
+-  }
+-}
+-
+-/**
+- * Runs the whole acceptance procedure and writes the reports.
+- *
+- * @param {{target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
+- * @param {string[]} argv Raw arguments, recorded as the command in the report.
+- * @returns {Promise<0|1|2>} The process exit code.
+- */
+-export async function main(options, argv) {
+-  const startedAt = new Date().toISOString();
+-  const target = path.resolve(options.target ?? '.');
+-  const outDir = path.resolve(options.out ?? 'acceptance-report');
+-  const commit = readGitState(target);
+-  const results = new Map();
+-  let environmentError = null;
+-  let server = null;
+-  let browser = null;
+-
+-  try {
+-    if (!fs.existsSync(target)) throw new Error(`Target directory does not exist: ${target}`);
+-
+-    let distDir;
+-    if (options.dist) {
+-      distDir = path.resolve(options.dist);
+-      results.set('build', { id: 'build', status: 'not-run', reason: 'A prebuilt --dist was given; the build step was skipped' });
+-    } else {
+-      const build = await runBuild(target);
+-      distDir = path.join(target, 'dist');
+-      if (build.ok) {
+-        results.set('build', { id: 'build', status: 'passed', reason: null });
+-      } else {
+-        results.set('build', { id: 'build', status: 'failed', reason: `npm run build exited with code ${build.code}: ${build.output.trim().split('\n').pop()}` });
+-      }
+-    }
+-
+-    const buildFailed = results.get('build').status === 'failed';
+-    if (buildFailed) {
+-      for (const check of BROWSER_CHECKS) {
+-        results.set(check.id, { id: check.id, status: 'not-run', reason: 'The build failed' });
+-      }
+-    } else {
+-      if (!fs.existsSync(path.join(distDir, 'index.html'))) throw new Error(`No index.html in ${distDir}`);
+-      server = await serveDirectory(distDir);
+-      browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
+-      for (const check of BROWSER_CHECKS) {
+-        results.set(check.id, await runBrowserCheck(browser, server.url, check));
+-      }
+-    }
+-    results.set('visual-reference', { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' });
+-  } catch (error) {
+-    environmentError = error;
+-  } finally {
+-    await browser?.close().catch(() => {});
+-    await server?.close().catch(() => {});
+-  }
+-
+-  // After an environment error nothing is a verdict on the target: no check may stay "failed".
+-  const checks = CHECK_IDS.map((id) =>
+-    !environmentError && results.has(id)
+-      ? results.get(id)
+-      : { id, status: 'not-run', reason: environmentError ? `Checker error: ${environmentError.message.split('\n')[0]}` : 'Not executed' },
+-  );
+-  const { verdict, exitCode } = decide(checks, Boolean(environmentError));
+-  const report = {
+-    verdict,
+-    exitCode,
+-    commit,
+-    command: `node checker/run.mjs ${argv.join(' ')}`.trim(),
+-    startedAt,
+-    finishedAt: new Date().toISOString(),
+-    checks,
+-    limits: LIMITS_STATEMENT,
+-  };
+-  try {
+-    await writeReports(outDir, report);
+-  } catch (error) {
+-    console.error(`Cannot write the report to ${outDir}: ${error.message}`);
+-    return 2;
+-  }
+-  console.log(`${verdict.toUpperCase()} (exit ${exitCode}); report: ${path.join(outDir, 'report.md')}`);
+-  for (const c of checks) console.log(`  ${c.status.padEnd(7)} ${c.id}${c.reason ? ` - ${c.reason}` : ''}`);
+-  return exitCode;
+-}
+diff --git a/checker/lib/report.mjs b/checker/lib/report.mjs
+deleted file mode 100644
+index 56f72a5..0000000
+--- a/checker/lib/report.mjs
++++ /dev/null
+@@ -1,88 +0,0 @@
+-import fs from 'node:fs/promises';
+-import path from 'node:path';
+-import { execFileSync } from 'node:child_process';
+-
+-/** Statement of what the automated checks do not prove; included in every report. */
+-export const LIMITS_STATEMENT =
+-  'Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove ' +
+-  'full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is ' +
+-  'not a pass. Passing checks mean "awaiting human acceptance", never "published".';
+-
+-/**
+- * Reads the commit under verification.
+- *
+- * @param {string} dir Target directory.
+- * @returns {{sha: string|null, dirty: boolean|null}} `null` values when `dir` is not in a git work tree.
+- */
+-export function readGitState(dir) {
+-  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+-  try {
+-    return { sha: git('rev-parse', 'HEAD').trim(), dirty: git('status', '--porcelain').trim().length > 0 };
+-  } catch {
+-    return { sha: null, dirty: null };
+-  }
+-}
+-
+-/**
+- * Maps the check results to the overall verdict and exit code.
+- *
+- * @param {{status: string}[]} checks
+- * @param {boolean} environmentError
+- * @returns {{verdict: 'passed'|'failed'|'error', exitCode: 0|1|2}}
+- */
+-export function decide(checks, environmentError) {
+-  if (environmentError) return { verdict: 'error', exitCode: 2 };
+-  if (checks.some((c) => c.status === 'failed')) return { verdict: 'failed', exitCode: 1 };
+-  return { verdict: 'passed', exitCode: 0 };
+-}
+-
+-/**
+- * Renders the human-readable report.
+- *
+- * @param {object} report The object written as `report.json`.
+- * @returns {string} Markdown.
+- */
+-export function renderMarkdown(report) {
+-  const verdictLine = {
+-    passed: 'Checks passed — awaiting human acceptance.',
+-    failed: 'Checks failed — rejected, back to the executor.',
+-    error: 'The checker could not run — no verdict on the target.',
+-  }[report.verdict];
+-  const rows = report.checks.map((c) => `| \`${c.id}\` | ${c.status} | ${c.reason ?? ''} |`.replace(/\n/g, ' '));
+-  return [
+-    '# Acceptance report',
+-    '',
+-    `**Verdict:** ${report.verdict} (exit code ${report.exitCode})`,
+-    '',
+-    verdictLine,
+-    '',
+-    `- Commit: ${report.commit.sha ?? 'unknown'}${report.commit.dirty ? ' (working tree dirty)' : ''}`,
+-    `- Command: \`${report.command}\``,
+-    `- Started: ${report.startedAt}`,
+-    `- Finished: ${report.finishedAt}`,
+-    '',
+-    '## Checks',
+-    '',
+-    '| Check | Status | Reason |',
+-    '| --- | --- | --- |',
+-    ...rows,
+-    '',
+-    '## Limits',
+-    '',
+-    report.limits,
+-    '',
+-  ].join('\n');
+-}
+-
+-/**
+- * Writes `report.json` and `report.md` into `outDir` (created if missing).
+- *
+- * @param {string} outDir
+- * @param {object} report
+- * @returns {Promise<void>}
+- */
+-export async function writeReports(outDir, report) {
+-  await fs.mkdir(outDir, { recursive: true });
+-  await fs.writeFile(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+-  await fs.writeFile(path.join(outDir, 'report.md'), renderMarkdown(report));
+-}
+diff --git a/checker/lib/server.mjs b/checker/lib/server.mjs
+deleted file mode 100644
+index d5a85d8..0000000
+--- a/checker/lib/server.mjs
++++ /dev/null
+@@ -1,79 +0,0 @@
+-import http from 'node:http';
+-import fs from 'node:fs/promises';
+-import path from 'node:path';
+-import { spawn } from 'node:child_process';
+-
+-const TYPES = {
+-  '.html': 'text/html; charset=utf-8',
+-  '.js': 'text/javascript; charset=utf-8',
+-  '.mjs': 'text/javascript; charset=utf-8',
+-  '.css': 'text/css; charset=utf-8',
+-  '.json': 'application/json; charset=utf-8',
+-  '.svg': 'image/svg+xml',
+-  '.png': 'image/png',
+-  '.ico': 'image/x-icon',
+-};
+-
+-/**
+- * Serves a directory over HTTP on a random free port (127.0.0.1 only).
+- * `/` resolves to `index.html`; paths outside the directory are rejected.
+- *
+- * @param {string} dir Directory with the static output.
+- * @returns {Promise<{url: string, close: () => Promise<void>}>}
+- * @example
+- * const { url, close } = await serveDirectory('dist');
+- * await fetch(url); // the contents of dist/index.html
+- * await close();
+- */
+-export async function serveDirectory(dir) {
+-  const root = path.resolve(dir);
+-  const server = http.createServer(async (req, res) => {
+-    try {
+-      const pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+-      let file = path.join(root, pathname);
+-      if (file !== root && !file.startsWith(root + path.sep)) {
+-        res.writeHead(403).end('Forbidden');
+-        return;
+-      }
+-      if ((await fs.stat(file)).isDirectory()) file = path.join(file, 'index.html');
+-      const body = await fs.readFile(file);
+-      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+-      res.end(body);
+-    } catch {
+-      res.writeHead(404).end('Not found');
+-    }
+-  });
+-  await new Promise((resolve, reject) => {
+-    server.once('error', reject);
+-    server.listen(0, '127.0.0.1', resolve);
+-  });
+-  const { port } = server.address();
+-  return {
+-    url: `http://127.0.0.1:${port}/`,
+-    close: () => new Promise((resolve) => (server.closeAllConnections(), server.close(() => resolve()))),
+-  };
+-}
+-
+-/**
+- * Runs `npm run build` in the target project.
+- *
+- * Never rejects for a failing build: the exit code and the tail of the output
+- * are returned so the caller can report the `build` check as failed.
+- *
+- * @param {string} targetDir Project directory.
+- * @returns {Promise<{ok: boolean, code: number|null, output: string}>}
+- * @throws {Error} When npm cannot be started at all (environment error).
+- * @example
+- * const { ok, output } = await runBuild('.');
+- */
+-export function runBuild(targetDir) {
+-  return new Promise((resolve, reject) => {
+-    const child = spawn('npm', ['run', 'build'], { cwd: targetDir, stdio: ['ignore', 'pipe', 'pipe'] });
+-    let output = '';
+-    const collect = (chunk) => (output = (output + chunk).slice(-4000));
+-    child.stdout.on('data', collect);
+-    child.stderr.on('data', collect);
+-    child.on('error', reject);
+-    child.on('close', (code) => resolve({ ok: code === 0, code, output }));
+-  });
+-}
+diff --git a/checker/playwright.config.mjs b/checker/playwright.config.mjs
+deleted file mode 100644
+index a25b29b..0000000
+--- a/checker/playwright.config.mjs
++++ /dev/null
+@@ -1,16 +0,0 @@
+-/**
+- * Playwright settings shared by every browser check.
+- *
+- * The checker drives Chromium through the Playwright library from
+- * `run.mjs`; this file is the single place where browser settings live, and it
+- * is also a valid Playwright config for ad-hoc debugging.
+- */
+-export default {
+-  use: {
+-    browserName: 'chromium',
+-    headless: true,
+-    viewport: { width: 800, height: 600 },
+-  },
+-  /** Per-action timeout (ms) for locators and key presses inside a check. */
+-  actionTimeout: 5000,
+-};
+diff --git a/checker/run.mjs b/checker/run.mjs
+deleted file mode 100644
+index 346e786..0000000
+--- a/checker/run.mjs
++++ /dev/null
+@@ -1,27 +0,0 @@
+-#!/usr/bin/env node
+-/**
+- * Entry point of the independent acceptance checker.
+- *
+- * @example
+- * node checker/run.mjs --target . --out acceptance-report
+- */
+-import { parseArgs, USAGE } from './lib/args.mjs';
+-
+-/** Exit code when the checker could not run. */
+-const EXIT_ENVIRONMENT_ERROR = 2;
+-
+-let options;
+-try {
+-  options = parseArgs(process.argv.slice(2));
+-} catch (error) {
+-  console.error(`${error.message}\n\n${USAGE}`);
+-  process.exit(EXIT_ENVIRONMENT_ERROR);
+-}
+-
+-if (options.help) {
+-  process.stdout.write(USAGE);
+-  process.exit(0);
+-}
+-
+-const { main } = await import('./lib/main.mjs');
+-process.exit(await main(options, process.argv.slice(2)));
+diff --git a/checker/test/checks.test.mjs b/checker/test/checks.test.mjs
+deleted file mode 100644
+index 0418e60..0000000
+--- a/checker/test/checks.test.mjs
++++ /dev/null
+@@ -1,64 +0,0 @@
+-import test from 'node:test';
+-import assert from 'node:assert/strict';
+-import { runFixture, statuses } from './helpers.mjs';
+-
+-const BROWSER = ['focus-reachable', 'focus-visible', 'activate-enter', 'activate-space', 'disabled-inert', 'no-form-submit', 'a11y-scan'];
+-
+-test('good fixture passes every browser check and exits 0', () => {
+-  const { status, report } = runFixture('good-button');
+-  assert.equal(status, 0, JSON.stringify(report.checks));
+-  for (const id of BROWSER) assert.equal(statuses(report)[id], 'passed', id);
+-  assert.equal(report.verdict, 'passed');
+-});
+-
+-test('div imitating a button fails focus-reachable with the Tab reason and exits 1', () => {
+-  const { status, report } = runFixture('div-button');
+-  assert.equal(status, 1);
+-  const check = report.checks.find((c) => c.id === 'focus-reachable');
+-  assert.equal(check.status, 'failed');
+-  assert.match(check.reason, /not reachable by Tab/);
+-  // Independent checks still run and are reported (both failures are listed).
+-  assert.equal(statuses(report)['activate-enter'], 'failed');
+-});
+-
+-// Each broken fixture must fail exactly the check built for it, and nothing in the focus/activation group.
+-const BROKEN = {
+-  'no-focus-style': 'focus-visible',
+-  'fake-disabled': 'disabled-inert',
+-  'submit-button': 'no-form-submit',
+-  'unnamed-button': 'a11y-scan',
+-};
+-for (const [name, failing] of Object.entries(BROKEN)) {
+-  test(`${name} fails ${failing} only`, () => {
+-    const { status, report } = runFixture(name);
+-    assert.equal(status, 1);
+-    const failed = report.checks.filter((c) => c.status === 'failed').map((c) => c.id);
+-    assert.deepEqual(failed, [failing]);
+-  });
+-}
+-
+-test('visual-reference is not-run without a reference and does not affect the exit code', () => {
+-  const { status, report } = runFixture('good-button');
+-  assert.equal(statuses(report)['visual-reference'], 'not-run');
+-  assert.equal(status, 0);
+-});
+-
+-test('fixtures open in a browser and the counter responds to the mouse', async () => {
+-  const { chromium } = await import('@playwright/test');
+-  const { serveDirectory } = await import('../lib/server.mjs');
+-  const { fixture } = await import('./helpers.mjs');
+-  const browser = await chromium.launch();
+-  try {
+-    for (const name of ['good-button', 'div-button']) {
+-      const server = await serveDirectory(fixture(name));
+-      const page = await browser.newPage();
+-      await page.goto(server.url);
+-      await page.click('[data-testid="save-button"]');
+-      assert.equal(await page.textContent('[data-testid="save-counter"]'), '1', name);
+-      await page.close();
+-      await server.close();
+-    }
+-  } finally {
+-    await browser.close();
+-  }
+-});
+diff --git a/checker/test/helpers.mjs b/checker/test/helpers.mjs
+deleted file mode 100644
+index f027635..0000000
+--- a/checker/test/helpers.mjs
++++ /dev/null
+@@ -1,32 +0,0 @@
+-import { spawnSync } from 'node:child_process';
+-import fs from 'node:fs';
+-import os from 'node:os';
+-import path from 'node:path';
+-import { fileURLToPath } from 'node:url';
+-
+-export const CHECKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+-export const fixture = (name) => path.join(CHECKER_DIR, 'fixtures', name);
+-
+-/** Creates an empty temporary directory. */
+-export const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'checker-test-'));
+-
+-/**
+- * Runs the checker CLI and reads the report it wrote.
+- *
+- * @param {string[]} args CLI arguments (`--out` is added when missing).
+- * @returns {{status: number, stdout: string, report: any, outDir: string}}
+- */
+-export function runChecker(args) {
+-  const outDir = args.includes('--out') ? args[args.indexOf('--out') + 1] : tmpDir();
+-  const full = args.includes('--out') ? args : [...args, '--out', outDir];
+-  const result = spawnSync('node', [path.join(CHECKER_DIR, 'run.mjs'), ...full], { encoding: 'utf8' });
+-  const jsonPath = path.join(outDir, 'report.json');
+-  const report = fs.existsSync(jsonPath) ? JSON.parse(fs.readFileSync(jsonPath, 'utf8')) : null;
+-  return { status: result.status, stdout: result.stdout + result.stderr, report, outDir };
+-}
+-
+-/** Runs a fixture as both target and prebuilt dist. */
+-export const runFixture = (name, extra = []) => runChecker(['--target', fixture(name), '--dist', fixture(name), ...extra]);
+-
+-/** Map of check id to status. */
+-export const statuses = (report) => Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
+diff --git a/checker/test/report.test.mjs b/checker/test/report.test.mjs
+deleted file mode 100644
+index 592c438..0000000
+--- a/checker/test/report.test.mjs
++++ /dev/null
+@@ -1,80 +0,0 @@
+-import test from 'node:test';
+-import assert from 'node:assert/strict';
+-import fs from 'node:fs';
+-import path from 'node:path';
+-import { execFileSync } from 'node:child_process';
+-import { runChecker, runFixture, fixture, tmpDir, statuses } from './helpers.mjs';
+-import { CHECK_IDS } from '../lib/checks.mjs';
+-
+-const STATUSES = ['passed', 'failed', 'not-run'];
+-
+-/** Minimal structural validation of report.json. */
+-function assertReportShape(report) {
+-  assert.ok(['passed', 'failed', 'error'].includes(report.verdict));
+-  assert.ok([0, 1, 2].includes(report.exitCode));
+-  assert.ok(report.commit && 'sha' in report.commit && 'dirty' in report.commit);
+-  assert.equal(typeof report.command, 'string');
+-  assert.ok(!Number.isNaN(Date.parse(report.startedAt)) && !Number.isNaN(Date.parse(report.finishedAt)));
+-  assert.deepEqual(report.checks.map((c) => c.id), CHECK_IDS);
+-  for (const c of report.checks) {
+-    assert.ok(STATUSES.includes(c.status), c.id);
+-    assert.ok(c.reason === null || typeof c.reason === 'string');
+-  }
+-  assert.match(report.limits, /do not prove full accessibility/);
+-}
+-
+-test('report.json is valid, report.md mentions limits, verdict matches exit code', () => {
+-  const { status, report, outDir } = runFixture('good-button', ['--out', path.join(tmpDir(), 'nested', 'out')]);
+-  assertReportShape(report);
+-  assert.equal(report.exitCode, status);
+-  assert.match(report.commit.sha, /^[0-9a-f]{40}$/);
+-  assert.equal(typeof report.commit.dirty, 'boolean');
+-  const md = fs.readFileSync(path.join(outDir, 'report.md'), 'utf8');
+-  assert.match(md, /do not prove full accessibility/);
+-  assert.match(md, /awaiting human acceptance/);
+-});
+-
+-test('exit 2 for an unreachable browser, no check failed, report still written', () => {
+-  const { status, report } = runFixture('good-button', ['--browser-path', '/nonexistent/chromium']);
+-  assert.equal(status, 2);
+-  assertReportShape(report);
+-  assert.equal(report.verdict, 'error');
+-  assert.ok(!report.checks.some((c) => c.status === 'failed'));
+-});
+-
+-test('exit 2 for a target that cannot be served', () => {
+-  const { status, report } = runChecker(['--target', tmpDir(), '--dist', path.join(tmpDir(), 'missing')]);
+-  assert.equal(status, 2);
+-  assert.ok(!report.checks.some((c) => c.status === 'failed'));
+-});
+-
+-/** Creates a target project whose build script is `script`. */
+-function makeTarget(script) {
+-  const dir = tmpDir();
+-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 't', scripts: { build: script } }));
+-  fs.writeFileSync(path.join(dir, 'source.txt'), 'original\n');
+-  execFileSync('git', ['init', '-q'], { cwd: dir });
+-  execFileSync('git', ['add', '.'], { cwd: dir });
+-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'], { cwd: dir });
+-  return dir;
+-}
+-
+-test('failing build: build failed, browser checks not-run, exit 1', () => {
+-  const { status, report } = runChecker(['--target', makeTarget('exit 3')]);
+-  assert.equal(status, 1);
+-  const s = statuses(report);
+-  assert.equal(s.build, 'failed');
+-  for (const id of CHECK_IDS.filter((i) => i !== 'build')) assert.equal(s[id], 'not-run', id);
+-});
+-
+-test('successful build is served and checked; the target source is not modified', () => {
+-  const dir = makeTarget(`cp -r ${fixture('good-button')} dist`);
+-  const before = fs.readFileSync(path.join(dir, 'source.txt'));
+-  const { status, report } = runChecker(['--target', dir]);
+-  assert.equal(status, 0, JSON.stringify(report.checks));
+-  assert.equal(statuses(report).build, 'passed');
+-  assert.deepEqual(fs.readFileSync(path.join(dir, 'source.txt')), before);
+-  // dist/ is build output; no tracked or source file changed.
+-  const tracked = execFileSync('git', ['diff', '--stat'], { cwd: dir, encoding: 'utf8' });
+-  assert.equal(tracked.trim(), '');
+-});
+diff --git a/checker/test/server.test.mjs b/checker/test/server.test.mjs
+deleted file mode 100644
+index 28d728f..0000000
+--- a/checker/test/server.test.mjs
++++ /dev/null
+@@ -1,36 +0,0 @@
+-import test from 'node:test';
+-import assert from 'node:assert/strict';
+-import { serveDirectory } from '../lib/server.mjs';
+-import { parseArgs } from '../lib/args.mjs';
+-import { fixture } from './helpers.mjs';
+-
+-test('serves index.html at / and rejects path traversal', async () => {
+-  const { url, close } = await serveDirectory(fixture('good-button'));
+-  try {
+-    const res = await fetch(url);
+-    assert.equal(res.status, 200);
+-    assert.match(res.headers.get('content-type'), /text\/html/);
+-    assert.match(await res.text(), /data-testid="save-button"/);
+-    assert.equal((await fetch(new URL('/missing.js', url))).status, 404);
+-    // Raw socket request: fetch would normalise the dot segments away.
+-    const net = await import('node:net');
+-    const status = await new Promise((resolve) => {
+-      const socket = net.connect(new URL(url).port, '127.0.0.1', () => socket.write('GET /../package.json HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+-      let data = '';
+-      socket.on('data', (d) => (data += d));
+-      socket.on('close', () => resolve(data.split(' ')[1]));
+-    });
+-    assert.notEqual(status, '200');
+-  } finally {
+-    await close();
+-  }
+-});
+-
+-test('parseArgs reads options and rejects unknown ones', () => {
+-  assert.deepEqual(parseArgs(['--target', 'a', '--dist', 'b', '--out', 'c']), {
+-    help: false, target: 'a', dist: 'b', out: 'c', browserPath: null,
+-  });
+-  assert.equal(parseArgs(['--help']).help, true);
+-  assert.throws(() => parseArgs(['--nope']), /Unknown option/);
+-  assert.throws(() => parseArgs(['--target']), /needs a value/);
+-});
+diff --git a/src/button/Button.tsx b/src/button/Button.tsx
+index 0d74e0f..c0f190d 100644
+--- a/src/button/Button.tsx
++++ b/src/button/Button.tsx
+@@ -1,27 +1,15 @@
+-import type { ButtonHTMLAttributes } from 'react';
++import type { HTMLAttributes } from 'react';
+ import './button.css';
+ 
+-/** Props of {@link Button}: every native `<button>` attribute is forwarded. */
+-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
++/** Props of the seeded-defect {@link Button}. */
++export type ButtonProps = HTMLAttributes<HTMLDivElement> & { disabled?: boolean; type?: string };
+ 
+ /**
+- * Accessible button built on the native `<button>` element.
+- *
+- * Using the native element gives, without extra code: the `button` role,
+- * focus through `Tab`, activation by `Enter` and `Space`, and the native
+- * `disabled` behaviour (skipped by `Tab`, never fires `onClick`).
+- *
+- * `type` defaults to `"button"` so the button does not submit a surrounding
+- * `<form>` unless the caller passes `type="submit"`.
+- *
+- * @example
+- * ```tsx
+- * <Button onClick={() => save()}>Зберегти</Button>
+- * <Button disabled>Зберегти</Button>
+- * <Button type="submit">Зберегти</Button>
+- * ```
++ * SEEDED DEFECT (demo only, never for production): looks like a button and reacts to the mouse,
++ * but is a plain `div`: it has no `button` role, cannot be focused with `Tab` and ignores
++ * `Enter` and `Space`. It exists to show that the factory rejects a good-looking but broken result.
+  */
+-export function Button({ type = 'button', className, ...rest }: ButtonProps) {
++export function Button({ type: _type, disabled, className, onClick, ...rest }: ButtonProps) {
+   const classes = className ? `ui-button ${className}` : 'ui-button';
+-  return <button type={type} className={classes} {...rest} />;
++  return <div className={classes} onClick={disabled ? undefined : onClick} {...rest} />;
+ }
