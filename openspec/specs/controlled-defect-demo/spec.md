@@ -32,7 +32,7 @@ Running the factory on the corrected version SHALL end with the checker exiting 
 
 #### Scenario: Fix passes
 - **WHEN** the demo runs the checker on the corrected SHA
-- **THEN** all executed checks are `passed` and `visual-reference` is `not-run`
+- **THEN** every check in the report is `passed` and the report contains no `visual-reference` check
 
 ### Requirement: Evidence bundle
 The demo SHALL export for both runs the SHA, the exact command, the report files, the isolation record and the manifest hash into `evidence/`, in a layout that names which run is defective and which is corrected.

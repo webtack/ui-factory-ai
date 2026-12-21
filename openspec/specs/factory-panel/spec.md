@@ -7,19 +7,23 @@ Defines the web panel through which a person orders a component, supervises a fa
 ## Requirements
 
 ### Requirement: Order screen
-The panel SHALL let the user enter a request and choose a component and a stack, without entering a checker digest. The component SHALL be chosen from a dropdown that lists only the components the controller reports as supported, preselected when there is one. The panel SHALL show the generated requirement card with its behaviour, constraints and acceptance criteria, allow editing it, show the run's checker digest and its source read-only once the run exists, and offer an "Approve and run" action for the shown card version.
+The panel SHALL let the user choose a component from a dropdown of the supported components (preselected when there is one) and set its parameters, without a checker digest, a free-text request or a stack. It SHALL show the card (component and params), allow changing the params, show the checker digest and its source read-only once the run exists, and offer "Approve and run" for the shown card version.
 
 #### Scenario: Approve a card
 - **WHEN** the user presses "Approve and run" on card version V
 - **THEN** the panel sends approval for version V and moves to the run screen
 
 #### Scenario: Edit invalidates approval
-- **WHEN** the user edits an approved card before the run starts
+- **WHEN** the user changes a parameter of an approved card before the run starts
 - **THEN** the panel shows the card as not approved and disables running until it is approved again
 
 #### Scenario: No digest to enter
 - **WHEN** the user opens the Order screen
-- **THEN** the panel has no checker digest input and the order can be submitted with a request, a component and a stack only
+- **THEN** the panel has no checker digest input and a run can be created with a component and its parameters only
+
+#### Scenario: No free text
+- **WHEN** the user opens the Order screen
+- **THEN** the panel has no free-text request, no stack choice and no editor for requirement text
 
 #### Scenario: Digest shown
 - **WHEN** a run has been created from the Order screen
@@ -48,11 +52,19 @@ The stop button SHALL be available while a run is active and SHALL show that the
 - **THEN** the panel shows "stopping" and then "stopped" once the controller reports it
 
 ### Requirement: Result screen
-The panel SHALL show the verdict, a table of checks with the status `passed`, `failed` or `not-run`, the verified commit SHA, the diff, and a link to the evidence.
+The panel SHALL show the verdict, a table of checks with the status `passed`, `failed` or `not-run`, the verified commit SHA, the changes of the attempt as a list of changed files with their added and removed line counts (the full diff available behind it), and a link to the evidence.
 
 #### Scenario: Not-run is not passed
-- **WHEN** the visual reference check has status `not-run`
+- **WHEN** a check has status `not-run`
 - **THEN** the panel shows it as "not run" and does not count it as passed
+
+#### Scenario: Changed files listed
+- **WHEN** the verified attempt changed two files
+- **THEN** the panel lists both files with their added and removed line counts, and the full diff is collapsed until the user opens it
+
+#### Scenario: No changes
+- **WHEN** the verified attempt has an empty diff
+- **THEN** the panel states that there are no changes against the base commit
 
 ### Requirement: Honest final status
 When all checks pass the panel SHALL show "Checks passed, awaiting human acceptance" and SHALL NOT show "published" or "accepted" until the user records that decision.
@@ -76,7 +88,7 @@ When the chosen component declares parameters, the panel SHALL let the user set 
 - **THEN** the panel shows a text field, two colour pickers offering exactly the palette the controller reported, and a size choice offering `small`, `normal` and `xl`
 
 #### Scenario: Params are part of the card
-- **WHEN** the user sets text "Pay", a navy background, white text and size `xl` and drafts the card
+- **WHEN** the user sets text "Pay", a navy background, white text and size `xl` and creates the run
 - **THEN** the card shown for approval contains those params
 
 ### Requirement: Low-contrast warning
@@ -89,3 +101,14 @@ When the chosen background and text colours have a contrast ratio below 4.5:1, t
 #### Scenario: Readable pair
 - **WHEN** the user picks a dark background and white text
 - **THEN** no warning is shown
+
+### Requirement: Card lists the checks
+The panel SHALL show, on the card and read-only, every check the checker will run for the chosen component, each with its id and title, as reported by the controller. The panel SHALL NOT offer a way to add, remove or reword a check.
+
+#### Scenario: Checks shown
+- **WHEN** the card of a `button` run is shown
+- **THEN** the panel lists `build`, the button's own checks and the shared checks, each with its title, and none of them is editable
+
+#### Scenario: Checks cannot be read
+- **WHEN** the controller cannot report the checks of the chosen component
+- **THEN** the panel shows an error and does not allow approving the card

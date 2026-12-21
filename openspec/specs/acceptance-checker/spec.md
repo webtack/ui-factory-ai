@@ -67,13 +67,6 @@ The checker SHALL run the target's build as the `build` check and an axe-core sc
 - **WHEN** the target's `npm run build` exits non-zero
 - **THEN** `build` is `failed` and the browser checks are `not-run`
 
-### Requirement: Visual comparison only with a reference
-The checker SHALL report `visual-reference` as `not-run` when no reference image is provided, and SHALL never report it as `passed` in that case.
-
-#### Scenario: No reference
-- **WHEN** the command runs without a visual reference
-- **THEN** `visual-reference` is `not-run` and does not affect the exit code
-
 ### Requirement: Independent check results
 A failure in one check SHALL NOT prevent the remaining independent checks from running and being reported.
 
@@ -96,7 +89,7 @@ The checker SHALL NOT modify the source files of the target it verifies.
 - **THEN** the target's tracked source files are byte-identical to their state before the run
 
 ### Requirement: Checks are selected by component
-The checker SHALL accept a component id (`--component`, default `button`) and SHALL run only that component's checks together with the shared checks (`build`, `a11y-scan`, `visual-reference`). The component SHALL come from the caller, never from reading a requirement card. An unknown component, or a component without checks, SHALL end the run as an environment error (exit code 2) with no check reported as passed or failed.
+The checker SHALL accept a component id (`--component`, default `button`) and SHALL run only that component's checks together with the shared checks (`build`, `a11y-scan`). The component SHALL come from the caller, never from reading a requirement card. An unknown component, or a component without checks, SHALL end the run as an environment error (exit code 2) with no check reported as passed or failed.
 
 #### Scenario: Default component
 - **WHEN** the checker runs without `--component`
@@ -110,6 +103,10 @@ The checker SHALL accept a component id (`--component`, default `button`) and SH
 - **GIVEN** two components exist
 - **WHEN** the checker runs for one of them
 - **THEN** the report contains no check of the other component
+
+#### Scenario: No visual comparison check
+- **WHEN** the checker runs for `button`
+- **THEN** the report contains no `visual-reference` check
 
 ### Requirement: Report names the component
 The checker report SHALL state which component was checked.
