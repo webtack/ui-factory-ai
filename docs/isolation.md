@@ -1,0 +1,56 @@
+# Checker isolation
+
+The executor agent must not be able to change the independent checker, its tests or its references. This page describes the mechanism in `factory/isolation/`, what it guarantees and, just as important, what it does not.
+
+## What the course requires
+
+The course starter page (`starter.html`) says that the executor works in a separate workspace without access to `control/`, `runs/`, secrets or network beyond allowed services, that **a separate directory without OS restrictions does not provide isolation**, and that when no suitable environment exists the work must be limited to training data and the limitation must be stated. The project follows this reading: a separate folder is only one layer, so isolation combines placement, permissions and tamper detection, and the limits are stated below. The page also notes that Node `--permission` is not a hardened sandbox, so it is not used as one here.
+
+## Mechanism
+
+1. **Read-only snapshot.** The checker is exported from a pinned commit (`git archive <sha> checker`) into `<repo>/.factory/snapshots/<sha>/checker/` (git-ignored) and made read-only. It lives inside the controller's checkout, so it still resolves Playwright and axe-core from the root `node_modules`.
+2. **Integrity manifest.** A SHA-256 list of every snapshot file, the root `package.json`, `package-lock.json` and the installed `package.json` of `@playwright/test`, `playwright`, `playwright-core`, `@axe-core/playwright` and `axe-core`, plus a root hash over the list. It is stored beside the snapshot (`manifest.json`). Creating a snapshot fails if the working copy of `package.json` or the lockfile differs from the pinned commit.
+3. **Approved digest.** The root hash is a separate input a human reviewed (`--checker-digest`). A run does not start when the computed hash differs, and the digest is never refreshed during a run; a new checker version needs a new approval.
+4. **Verification twice.** The manifest is verified before the executor starts and again after it finishes, before the checker runs. Any modified, added or removed file ends the run with `isolation-violation` and the checker does not run.
+5. **Workspace without the checker.** The executor works in a detached git worktree of the pinned commit with `checker/` removed.
+6. **Executor policy.** Per run, Claude Code settings are generated (`permissions.allow/deny`, `sandbox.enabled`, `sandbox.failIfUnavailable`, `sandbox.filesystem.allowWrite/denyWrite/denyRead`, `sandbox.network.allowedDomains`; option names checked against the Claude Code settings reference): writes only in the workspace, the snapshot and `.factory/`, `runs/` denied, `git push`, `gh pr merge`, `gh release` and `npm publish` denied, no network domains by default. The executor process gets a scrubbed environment (`PATH`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR` plus variables named explicitly, such as the model credential).
+7. **Isolation record.** Every run writes `isolation-record.json` to its evidence directory: snapshot path, SHA, approved digest, root hash before and after, the policy in force, the result (`verified`, `isolation-violation` or `digest-mismatch`), the differing files and the limits.
+
+## Limits
+
+- Separation between the executor and the checker under the same operating-system user is **detection, not a sandbox**. `chmod` can be undone by the same user; the manifest makes that visible after the fact.
+- The manifest does **not** cover browser binaries, the Node runtime or the operating system.
+- The executor shares the host and the root `node_modules` of the checkout; tampering with them is possible but changes the manifest.
+- The executor CLI holds its own model credential, so "no secrets" is not absolute.
+- The permission and sandbox settings are enforced by Claude Code, not verified by this project; the sandbox may be unavailable on some systems (`failIfUnavailable` makes Claude Code refuse to start then).
+- Stronger separation (another OS user, mounts, a container) is out of scope for now.
+
+## Usage
+
+Requires a clean `package.json` and `package-lock.json` (equal to the pinned commit).
+
+```
+# Export the checker at a commit and print the root hash for human approval
+npm run isolation:verify -- snapshot --sha HEAD
+
+# Later: verify the snapshot against its manifest and the approved digest
+npm run isolation:verify -- verify --sha HEAD --checker-digest <root hash>
+```
+
+Exit codes: `0` verified, `1` digest mismatch or tampering, `2` usage or environment error. Example output of a tampered snapshot:
+
+```
+isolation-violation: modified=snapshot/run.mjs added= removed=
+```
+
+Library entry points: `createSnapshot`, `createWorkspace`, `generatePolicy`, `runGuarded` (digest check, executor, verification, checker, record) in `factory/isolation/`.
+
+## Demonstration: a tampering executor is caught
+
+The tamper test simulates an executor that rewrites a snapshot file with `chmod` and a write. The run ends with `isolation-violation`, the checker does not run and the record lists the file:
+
+```
+npm test -- factory/isolation/tamper
+```
+
+The other isolation tests run with `npm test -- factory/isolation`. They use a throw-away git repository, so they do not touch your checkout.

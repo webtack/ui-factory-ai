@@ -10,6 +10,7 @@ The first component is an accessible **Save button**. The agent saying "done" do
 - [project-card.md](project-card.md): the project card (Ukrainian, a seed input).
 - [button.md](button.md): the Save button: props, states, keyboard behaviour, demo page contract.
 - [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
+- [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
 
 ## Setup
 
@@ -30,10 +31,12 @@ npm install
 | `npm test -- src/button` | Runs only the button tests. |
 | `npm run check:acceptance` | Builds the project and runs the independent browser checks (needs `npx playwright install chromium` once). |
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
+| `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 
 ## Project layout
 
 - `src/button/`: the `Button` component, its CSS and its unit tests.
 - `demo/`: the demo page (`index.html`, `main.tsx`) that exercises the button.
 - `checker/`: the independent acceptance checker with its fixtures and self-tests.
+- `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `docs/`: this documentation.

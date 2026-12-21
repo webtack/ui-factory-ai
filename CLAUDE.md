@@ -37,6 +37,7 @@ The change `button-component` is implemented and archived: the project scaffold 
 - `src/button/`: `Button.tsx`, `button.css`, `Button.test.tsx` (jsdom unit tests; they do not prove real keyboard behaviour).
 - `demo/`: the demo page. Its `data-testid` values (`save-button`, `save-counter`, `save-button-disabled`, `disabled-counter`) are a public contract for the checker; changing them needs a spec change.
 - `npm run dev` serves the demo, `npm run build` writes it to `dist/`, `npm run typecheck` runs `tsc --noEmit`, `npm test` runs Vitest once (`npm test -- src/button` for one area).
+- `factory/isolation/`: checker snapshot, integrity manifest, executor policy, isolation record (`npm run isolation:verify`; tests `npm test -- factory/isolation`; `docs/isolation.md`).
 - `checker/`: the independent acceptance checker (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.
 

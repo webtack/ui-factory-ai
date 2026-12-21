@@ -11,7 +11,7 @@ npm ci
 npx playwright install chromium   # once, if Chromium is not installed yet
 ```
 
-Because the dependencies are shared, protecting the checker from the executor agent relies on detection, not on a separate install: a hash manifest of `checker/`, the lockfile and the installed checker dependencies is verified before and after the executor runs (the `checker-isolation` change). Separation under the same OS user is not a sandbox. Browser binaries, Node and the operating system are not covered by the manifest.
+Because the dependencies are shared, protecting the checker from the executor agent relies on detection, not on a separate install: a hash manifest of `checker/`, the lockfile and the installed checker dependencies is verified before and after the executor runs (see [isolation.md](isolation.md)). Separation under the same OS user is not a sandbox. Browser binaries, Node and the operating system are not covered by the manifest.
 
 ## Running
 
