@@ -1,0 +1,53 @@
+# Spec Delta
+
+## Purpose
+
+Defines the web panel through which a person orders a component, supervises a factory run and records the acceptance decision, with statuses that never overstate what was verified.
+
+## ADDED Requirements
+
+### Requirement: Order screen
+The panel SHALL let the user enter a request and a stack, show the generated requirement card with its behaviour, constraints and acceptance criteria, allow editing it, and offer an "Approve and run" action for the shown card version.
+
+#### Scenario: Approve a card
+- **WHEN** the user presses "Approve and run" on card version V
+- **THEN** the panel sends approval for version V and moves to the run screen
+
+#### Scenario: Edit invalidates approval
+- **WHEN** the user edits an approved card before the run starts
+- **THEN** the panel shows the card as not approved and disables running until it is approved again
+
+### Requirement: Run screen
+The panel SHALL show the current stage, the attempt number with the configured limit, a live preview of the component under test, the check results as readable events, and a stop button.
+
+#### Scenario: Progress events
+- **WHEN** the controller emits "build passed" and "focus-reachable failed"
+- **THEN** the panel lists both events in order without showing the agent's full conversation
+
+### Requirement: Stop control
+The stop button SHALL be available while a run is active and SHALL show that the run is stopping until the controller confirms.
+
+#### Scenario: Stop pressed
+- **WHEN** the user presses stop
+- **THEN** the panel shows "stopping" and then "stopped" once the controller reports it
+
+### Requirement: Result screen
+The panel SHALL show the verdict, a table of checks with the status `passed`, `failed` or `not-run`, the verified commit SHA, the diff, and a link to the evidence.
+
+#### Scenario: Not-run is not passed
+- **WHEN** the visual reference check has status `not-run`
+- **THEN** the panel shows it as "not run" and does not count it as passed
+
+### Requirement: Honest final status
+When all checks pass the panel SHALL show "Checks passed, awaiting human acceptance" and SHALL NOT show "published" or "accepted" until the user records that decision.
+
+#### Scenario: Green run
+- **WHEN** the run ends with `passed-awaiting-human`
+- **THEN** the panel offers "Accept" and "Decline" and shows neither as already chosen
+
+### Requirement: Handoff states
+The panel SHALL show a distinct message for `handed-to-human`, `environment-error`, `isolation-violation` and `stopped`, naming the reason.
+
+#### Scenario: Environment error
+- **WHEN** the run ends with `environment-error`
+- **THEN** the panel states the checker could not run and that this is not a detected defect

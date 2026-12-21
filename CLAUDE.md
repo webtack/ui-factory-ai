@@ -6,14 +6,14 @@ Project guidance for Claude Code. Global rules in `~/.claude/CLAUDE.md` apply as
 
 **UI Component Factory** is a crash-course assignment ("software factories"). It is a controlled pipeline that creates a UI component and independently proves that it can be accepted. The slogan: *a good-looking component is not yet a correct one.*
 
-The first (and only planned) scope is a single component class: a **"Save" button**. The concept lives in `docs/goal.md` (written in Ukrainian, a proposal and not an implemented system).
+The first (and only planned) scope is a single component class: a **"Save" button**. The starting ideas live in `docs/goal.md` and `docs/project-card.md` (Ukrainian). They are seed inputs only, not a reference: once specs are approved, the approved OpenSpec specs (`openspec/specs/`, and change deltas until archived) and the `docs/` pages describing them are the source of truth. On any conflict the approved specs win.
 
 ### Core principles
 
 - **The agent saying "done" does not mean the result is accepted.**
 - The checker is code, not another model asked to "rate the quality".
 - The executor agent must not be able to change independent tests, reference images or the controller.
-- Two attempts at most, then a human decides.
+- A run is bounded by attempts only: the initial attempt plus two fixes, then a human decides (no time limit).
 - Status after passing checks is "checks passed, awaiting human acceptance", never "published".
 - A check that was not run (for example a visual reference was not provided) is reported as "not run", never as "passed".
 - Automated accessibility checks do not prove full accessibility; reports must state the limits of what was verified.
@@ -26,11 +26,11 @@ Check order: cheap first (format, types, build), then unit tests, browser behavi
 
 ### Proposed stack (a recommendation, not a requirement)
 
-React + TypeScript, Storybook (examples), Vitest (unit), Playwright (browser behaviour), axe-core (accessibility). Confirm against the code before relying on it: nothing is implemented yet.
+React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviour), axe-core (accessibility). Storybook is not planned. Confirm against the code before relying on it: nothing is implemented yet.
 
 ## Status
 
-The repository is freshly initialised: only `docs/goal.md` and OpenSpec scaffolding exist. There is no source code, build or test tooling yet, so there are no build/test commands to list. Update this file when they appear.
+The repository is freshly initialised: only the seed docs (`docs/goal.md`, `docs/project-card.md`), OpenSpec scaffolding and seven planned changes in `openspec/changes/` exist. There is no source code, build or test tooling yet, so there are no build/test commands to list. Update this file when they appear.
 
 ## Workflow
 
