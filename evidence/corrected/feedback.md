@@ -1,4 +1,5 @@
-- focus-reachable: Save button was not reachable by Tab within 20 presses
-- focus-visible: Save button was not reachable by Tab, so its focus style cannot be compared
+- focus-reachable: Button was not reachable by Tab within 20 presses
+- focus-visible: Button was not reachable by Tab, so its focus style cannot be compared
 - activate-enter: Cannot press Enter: the button is not reachable by Tab
 - activate-space: Cannot press Space: the button is not reachable by Tab
+- param-text: Ordered text "Зберегти" but the accessible name is - text: Зберегти

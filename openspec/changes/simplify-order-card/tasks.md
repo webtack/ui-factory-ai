@@ -35,7 +35,7 @@
 ## 5. Demo, evidence and project docs
 
 - [x] 5.1 Remove `visual-reference` from `scripts/demo/checks.ts`, `evidence.ts` and their tests. Verify: `npm test -- scripts` passes.
-- [ ] 5.2 Update `docs/demo.md` and regenerate `evidence/` with `npm run demo` once the checker changes are committed (the checker digest changes; the old digest stays in earlier records). Verify: `evidence/INDEX.md` and both `report.json` files contain no `visual-reference` and the defective run still fails exactly the seeded check.
+- [x] 5.2 Update `docs/demo.md` and regenerate `evidence/` with `npm run demo` once the checker changes are committed (the checker digest changes; the old digest stays in earlier records). Verify: `evidence/INDEX.md` and both `report.json` files contain no `visual-reference` and the defective run still fails exactly the seeded check.
 - [x] 5.3 Update `CLAUDE.md` (the "visual comparison (only with a reference)" step in the check order, the panel line, the status line), `docs/README.md`, `docs/pull-request.md`, `docs/submission-checklist.md`, `docs/video-script.md` and `factory-assessment.md` where they mention the order text, requirement criteria or `visual-reference`. Verify: `grep -rn "visual-reference\|requirements\|What should be built" docs CLAUDE.md factory-assessment.md` shows only intended historical mentions.
 
 ## 6. Integration

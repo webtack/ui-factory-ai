@@ -1,292 +1,17 @@
-diff --git a/checker/fixtures/div-button/index.html b/checker/fixtures/div-button/index.html
+diff --git a/checker/components/button/checks.mjs b/checker/components/button/checks.mjs
 deleted file mode 100644
-index 4d9a6e2..0000000
---- a/checker/fixtures/div-button/index.html
+index 785a492..0000000
+--- a/checker/components/button/checks.mjs
 +++ /dev/null
-@@ -1,28 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: div-button</title>
--    <style>
--      .fake { display: inline-block; padding: .5rem 1.25rem; background: #2563eb; color: #fff; cursor: pointer; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: div-button</h1>
--      <section>
--        <div class="fake" data-testid="save-button">Save</div>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <div class="fake" data-testid="save-button-disabled" style="background:#d1d5db">Save</div>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/fixtures/fake-disabled/index.html b/checker/fixtures/fake-disabled/index.html
-deleted file mode 100644
-index 5e7489e..0000000
---- a/checker/fixtures/fake-disabled/index.html
-+++ /dev/null
-@@ -1,31 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: fake-disabled</title>
--    <style>
--      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
--      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
--      button.ui:disabled { background: #d1d5db; color: #4b5563; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: fake-disabled</h1>
--      <section>
--        <button class="ui" type="button" data-testid="save-button">Save</button>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <button class="ui" type="button" aria-disabled="true" data-testid="save-button-disabled">Save</button>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/fixtures/good-button/index.html b/checker/fixtures/good-button/index.html
-deleted file mode 100644
-index d3502f7..0000000
---- a/checker/fixtures/good-button/index.html
-+++ /dev/null
-@@ -1,31 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: good-button</title>
--    <style>
--      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
--      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
--      button.ui:disabled { background: #d1d5db; color: #4b5563; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: good-button</h1>
--      <section>
--        <button class="ui" type="button" data-testid="save-button">Save</button>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/fixtures/no-focus-style/index.html b/checker/fixtures/no-focus-style/index.html
-deleted file mode 100644
-index a75cd1a..0000000
---- a/checker/fixtures/no-focus-style/index.html
-+++ /dev/null
-@@ -1,31 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: no-focus-style</title>
--    <style>
--      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
--      button.ui:focus, button.ui:focus-visible { outline: none; }
--      button.ui:disabled { background: #d1d5db; color: #4b5563; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: no-focus-style</h1>
--      <section>
--        <button class="ui" type="button" data-testid="save-button">Save</button>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/fixtures/submit-button/index.html b/checker/fixtures/submit-button/index.html
-deleted file mode 100644
-index beacf44..0000000
---- a/checker/fixtures/submit-button/index.html
-+++ /dev/null
-@@ -1,31 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: submit-button</title>
--    <style>
--      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
--      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
--      button.ui:disabled { background: #d1d5db; color: #4b5563; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: submit-button</h1>
--      <section>
--        <button class="ui" data-testid="save-button">Save</button>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <button class="ui" type="button" disabled data-testid="save-button-disabled">Save</button>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/fixtures/unnamed-button/index.html b/checker/fixtures/unnamed-button/index.html
-deleted file mode 100644
-index 3f76d48..0000000
---- a/checker/fixtures/unnamed-button/index.html
-+++ /dev/null
-@@ -1,31 +0,0 @@
--<!doctype html>
--<html lang="en">
--  <head>
--    <meta charset="UTF-8" />
--    <title>Fixture: unnamed-button</title>
--    <style>
--      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d4ed8; background: #2563eb; color: #fff; }
--      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
--      button.ui:disabled { background: #d1d5db; color: #4b5563; }
--    </style>
--  </head>
--  <body>
--    <main>
--      <h1>Fixture: unnamed-button</h1>
--      <section>
--        <button class="ui" type="button" data-testid="save-button">Save</button>
--        <p>Saved: <span data-testid="save-counter">0</span></p>
--      </section>
--      <section>
--        <button class="ui" type="button" disabled data-testid="save-button-disabled"></button>
--        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
--      </section>
--    </main>
--    <script>
--      // Each activation of an element increments its counter, as in the demo page contract.
--      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
--      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
--      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
--    </script>
--  </body>
--</html>
-diff --git a/checker/lib/args.mjs b/checker/lib/args.mjs
-deleted file mode 100644
-index 56d7cea..0000000
---- a/checker/lib/args.mjs
-+++ /dev/null
-@@ -1,50 +0,0 @@
+@@ -1,202 +0,0 @@
 -/**
-- * Command-line parsing for the acceptance checker.
-- */
--
--/** Usage text printed by `--help` and after an argument error. */
--export const USAGE = `Usage: node checker/run.mjs [options]
--
--Builds the target project, serves its static output and runs the independent
--acceptance checks in a real Chromium browser.
--
--Options:
--  --target <dir>        Project to verify (default: current directory).
--  --dist <dir>          Serve this prebuilt directory and skip the build.
--  --out <dir>           Directory for report.json and report.md
--                        (default: ./acceptance-report).
--  --browser-path <file> Chromium executable to use instead of Playwright's own.
--  -h, --help            Show this help.
--
--Exit codes:
--  0  every executed check passed
--  1  at least one check failed
--  2  the checker itself could not run (environment error)
--`;
--
--/**
-- * Parses command-line arguments.
+- * The browser checks of the `button` component.
 - *
-- * @param {string[]} argv Arguments without the node and script paths.
-- * @returns {{help: boolean, target: string|null, dist: string|null, out: string|null, browserPath: string|null}}
-- * @throws {Error} On an unknown option or a missing option value.
-- * @example
-- * parseArgs(['--target', 'app', '--dist', 'app/dist']);
+- * They use the `data-testid` values of the demo page contract (see
+- * `docs/button.md`). Shared helpers come from `checker/lib/checks.mjs`.
 - */
--export function parseArgs(argv) {
--  const opts = { help: false, target: null, dist: null, out: null, browserPath: null };
--  const valueFlags = { '--target': 'target', '--dist': 'dist', '--out': 'out', '--browser-path': 'browserPath' };
--  for (let i = 0; i < argv.length; i++) {
--    const arg = argv[i];
--    if (arg === '-h' || arg === '--help') {
--      opts.help = true;
--    } else if (arg in valueFlags) {
--      const value = argv[++i];
--      if (value === undefined || value.startsWith('--')) throw new Error(`Option ${arg} needs a value`);
--      opts[valueFlags[arg]] = value;
--    } else {
--      throw new Error(`Unknown option: ${arg}`);
--    }
--  }
--  return opts;
--}
-diff --git a/checker/lib/checks.mjs b/checker/lib/checks.mjs
-deleted file mode 100644
-index de8f884..0000000
---- a/checker/lib/checks.mjs
-+++ /dev/null
-@@ -1,191 +0,0 @@
--/**
-- * The browser checks of the acceptance checker.
-- *
-- * Every check receives a context and returns `{ status, reason }` or throws.
-- * A thrown {@link CheckFailure} (or a Playwright timeout) means the check
-- * `failed`; the runner turns any other error into an environment error.
-- */
--import AxeBuilder from '@axe-core/playwright';
+-import { CheckFailure, MAX_TABS, sel, pass, isActive, tabTo, readCounter } from '../../lib/checks.mjs';
+-import { MIN_CONTRAST, toRgbString, contrastRatio } from '../../lib/contrast.mjs';
 -
 -/** Test ids of the demo page contract (see `docs/button.md`). */
 -export const IDS = {
@@ -295,41 +20,6 @@ index de8f884..0000000
 -  disabledButton: 'save-button-disabled',
 -  disabledCounter: 'disabled-counter',
 -};
--
--/** Upper bound of `Tab` presses while looking for an element. */
--const MAX_TABS = 20;
--
--/** Thrown by a check body when the behaviour under test is wrong. */
--export class CheckFailure extends Error {}
--
--const sel = (id) => `[data-testid="${id}"]`;
--const pass = () => ({ status: 'passed', reason: null });
--
--/** Whether the element with this test id is `document.activeElement`. */
--const isActive = (page, id) => page.evaluate((s) => document.activeElement === document.querySelector(s), sel(id));
--
--/**
-- * Presses `Tab` until the element is the active element.
-- *
-- * @param {import('@playwright/test').Page} page
-- * @param {string} id Test id of the element to reach.
-- * @returns {Promise<boolean>} Whether it became active within {@link MAX_TABS} presses.
-- */
--async function tabTo(page, id) {
--  for (let i = 0; i < MAX_TABS; i++) {
--    await page.keyboard.press('Tab');
--    if (await isActive(page, id)) return true;
--  }
--  return false;
--}
--
--/** Reads the integer shown by a counter element. */
--async function readCounter(page, id) {
--  const text = await page.locator(sel(id)).textContent({ timeout: 2000 });
--  const value = Number(text?.trim());
--  if (!Number.isInteger(value)) throw new CheckFailure(`Counter "${id}" does not hold an integer: "${text}"`);
--  return value;
--}
 -
 -/** Style properties whose change shows keyboard focus. */
 -const FOCUS_PROPS = [
@@ -360,19 +50,49 @@ index de8f884..0000000
 -  }
 -}
 -
+-/** Computed style of the enabled button as the browser renders it. */
+-const renderedStyle = (page) =>
+-  page.locator(sel(IDS.button)).evaluate((el) => {
+-    const cs = getComputedStyle(el);
+-    return { background: cs.backgroundColor, color: cs.color, fontSize: cs.fontSize };
+-  });
+-
 -/**
-- * Check definitions in report order. `run(ctx)` gets `{ page }` where `page`
+- * Builds a check that compares one computed style property with the ordered value.
+- *
+- * @param {{id: string, title: string}} definition Check id and title; written as literals at the call site so the factory can read them from the source.
+- * @param {'background'|'color'|'size'} name Parameter name.
+- * @param {string} prop Key of {@link renderedStyle}.
+- * @param {(entry: object) => string} expected Expected computed value of the ordered entry.
+- */
+-function styleCheck({ id, title }, name, prop, expected) {
+-  return {
+-    id,
+-    title,
+-    async run({ page, params }) {
+-      const want = expected(params.entries[name]);
+-      const got = (await renderedStyle(page))[prop];
+-      if (got !== want) {
+-        throw new CheckFailure(`Ordered ${name} "${params.values[name]}" (${want}) but the button renders ${got}`);
+-      }
+-      return pass();
+-    },
+-  };
+-}
+-
+-/**
+- * Button checks in report order. `run(ctx)` gets `{ page }` where `page`
 - * is a fresh page already opened on the demo URL.
 - *
-- * @type {{id: string, title: string, run: (ctx: {page: import('@playwright/test').Page}) => Promise<{status: string, reason: string|null}>}[]}
+- * @type {import('../../lib/checks.mjs').BrowserCheck[]}
 - */
--export const BROWSER_CHECKS = [
+-export const CHECKS = [
 -  {
 -    id: 'focus-reachable',
--    title: 'Save button can be reached with Tab',
+-    title: 'Button can be reached with Tab',
 -    async run({ page }) {
 -      if (!(await tabTo(page, IDS.button))) {
--        throw new CheckFailure(`Save button was not reachable by Tab within ${MAX_TABS} presses`);
+-        throw new CheckFailure(`Button was not reachable by Tab within ${MAX_TABS} presses`);
 -      }
 -      return pass();
 -    },
@@ -383,7 +103,7 @@ index de8f884..0000000
 -    async run({ page }) {
 -      const before = await styleSnapshot(page, IDS.button);
 -      if (!(await tabTo(page, IDS.button))) {
--        throw new CheckFailure('Save button was not reachable by Tab, so its focus style cannot be compared');
+-        throw new CheckFailure('Button was not reachable by Tab, so its focus style cannot be compared');
 -      }
 -      const after = await styleSnapshot(page, IDS.button);
 -      const changed = FOCUS_PROPS.filter((p) => before[p] !== after[p]);
@@ -446,7 +166,7 @@ index de8f884..0000000
 -        form.append(button);
 -      }, sel(IDS.button));
 -      const box = await page.locator(sel(IDS.button)).boundingBox({ timeout: 2000 });
--      if (!box) throw new CheckFailure('Save button has no layout box');
+-      if (!box) throw new CheckFailure('Button has no layout box');
 -      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 -      if (await isActive(page, IDS.button)) await page.keyboard.press('Enter');
 -      const submits = await page.evaluate(() => window.__submits);
@@ -454,6 +174,780 @@ index de8f884..0000000
 -      return pass();
 -    },
 -  },
+-  {
+-    id: 'param-text',
+-    title: 'The accessible name equals the ordered text',
+-    async run({ page, params }) {
+-      const want = params.values.text;
+-      const button = page.locator(sel(IDS.button));
+-      const named = page.getByRole('button', { name: want, exact: true }).and(button);
+-      if ((await named.count()) !== 1) {
+-        const actual = (await button.ariaSnapshot({ timeout: 2000 }).catch(() => '')).trim() || 'no button';
+-        throw new CheckFailure(`Ordered text ${JSON.stringify(want)} but the accessible name is ${actual}`);
+-      }
+-      return pass();
+-    },
+-  },
+-  styleCheck({ id: 'param-background', title: 'The computed background colour equals the ordered one' }, 'background', 'background', (e) => toRgbString(e.value)),
+-  styleCheck({ id: 'param-color', title: 'The computed text colour equals the ordered one' }, 'color', 'color', (e) => toRgbString(e.value)),
+-  styleCheck({ id: 'param-size', title: 'The computed font size equals the ordered size' }, 'size', 'fontSize', (e) => e.fontSize),
+-  {
+-    id: 'param-contrast',
+-    title: 'The rendered colour pair has a contrast ratio of at least 4.5:1',
+-    async run({ page }) {
+-      // WCAG relative-luminance ratio of what the browser renders, not of the ordered ids.
+-      // 4.5:1 applies to every size on purpose (one simple rule; see docs/checker.md).
+-      const { background, color } = await renderedStyle(page);
+-      const ratio = contrastRatio(color, background);
+-      if (!(ratio >= MIN_CONTRAST)) {
+-        throw new CheckFailure(`Contrast of ${color} on ${background} is ${Number.isNaN(ratio) ? 'unknown' : ratio.toFixed(2)}:1, below the required ${MIN_CONTRAST}:1`);
+-      }
+-      return pass();
+-    },
+-  },
+-];
+diff --git a/checker/components/button/component.json b/checker/components/button/component.json
+deleted file mode 100644
+index d5ddb13..0000000
+--- a/checker/components/button/component.json
++++ /dev/null
+@@ -1,23 +0,0 @@
+-{
+-  "id": "button",
+-  "label": "Button",
+-  "params": {
+-    "text": { "type": "text", "label": "Text", "minLength": 1, "maxLength": 40, "default": "Зберегти" },
+-    "background": { "type": "palette", "palette": "colors", "label": "Background colour", "default": "navy" },
+-    "color": { "type": "palette", "palette": "colors", "label": "Text colour", "default": "white" },
+-    "size": { "type": "options", "options": "sizes", "label": "Size", "default": "normal" }
+-  },
+-  "palettes": {
+-    "colors": [
+-      { "id": "white", "label": "White", "value": "#ffffff" },
+-      { "id": "navy", "label": "Navy", "value": "#1d3557" },
+-      { "id": "red", "label": "Red", "value": "#b00020" },
+-      { "id": "yellow", "label": "Yellow", "value": "#ffd60a" }
+-    ]
+-  },
+-  "sizes": [
+-    { "id": "small", "label": "Small", "fontSize": "14px" },
+-    { "id": "normal", "label": "Normal", "fontSize": "16px" },
+-    { "id": "xl", "label": "Extra large", "fontSize": "24px" }
+-  ]
+-}
+diff --git a/checker/components/button/fixtures/div-button/index.html b/checker/components/button/fixtures/div-button/index.html
+deleted file mode 100644
+index 0ed45a3..0000000
+--- a/checker/components/button/fixtures/div-button/index.html
++++ /dev/null
+@@ -1,28 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: div-button</title>
+-    <style>
+-      .fake { display: inline-block; padding: .5rem 1.25rem; background: #1d3557; color: #ffffff; font-size: 16px; cursor: pointer; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: div-button</h1>
+-      <section>
+-        <div class="fake" data-testid="save-button">Зберегти</div>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <div class="fake" data-testid="save-button-disabled" style="background:#d1d5db">Save</div>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/fake-disabled/index.html b/checker/components/button/fixtures/fake-disabled/index.html
+deleted file mode 100644
+index d9c32b0..0000000
+--- a/checker/components/button/fixtures/fake-disabled/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: fake-disabled</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: fake-disabled</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" aria-disabled="true" data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/good-button/index.html b/checker/components/button/fixtures/good-button/index.html
+deleted file mode 100644
+index 8934e82..0000000
+--- a/checker/components/button/fixtures/good-button/index.html
++++ /dev/null
+@@ -1,48 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: good-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: good-button</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // The fixture renders the ordered params: the test harness may place a params.json next to this
+-      // page ({ text, background, color, fontSize } with concrete values). Without it the defaults stay.
+-      (function () {
+-        var xhr = new XMLHttpRequest();
+-        xhr.open('GET', 'params.json', false);
+-        try { xhr.send(); } catch (e) { return; }
+-        if (xhr.status !== 200) return;
+-        var p = JSON.parse(xhr.responseText);
+-        document.querySelectorAll('button.ui').forEach(function (b) {
+-          if (b.disabled) return;
+-          b.textContent = p.text;
+-          b.style.background = p.background;
+-          b.style.borderColor = p.background;
+-          b.style.color = p.color;
+-          b.style.fontSize = p.fontSize;
+-        });
+-      })();
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/low-contrast/index.html b/checker/components/button/fixtures/low-contrast/index.html
+deleted file mode 100644
+index 28e78ed..0000000
+--- a/checker/components/button/fixtures/low-contrast/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: low-contrast</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #ffd60a; background: #ffd60a; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: low-contrast</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/no-focus-style/index.html b/checker/components/button/fixtures/no-focus-style/index.html
+deleted file mode 100644
+index 2253894..0000000
+--- a/checker/components/button/fixtures/no-focus-style/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: no-focus-style</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus, button.ui:focus-visible { outline: none; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: no-focus-style</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/submit-button/index.html b/checker/components/button/fixtures/submit-button/index.html
+deleted file mode 100644
+index e4c4a8c..0000000
+--- a/checker/components/button/fixtures/submit-button/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: submit-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: submit-button</h1>
+-      <section>
+-        <button class="ui" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/unnamed-button/index.html b/checker/components/button/fixtures/unnamed-button/index.html
+deleted file mode 100644
+index 352335b..0000000
+--- a/checker/components/button/fixtures/unnamed-button/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: unnamed-button</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: unnamed-button</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled"></button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/wrong-background/index.html b/checker/components/button/fixtures/wrong-background/index.html
+deleted file mode 100644
+index e5a4c8d..0000000
+--- a/checker/components/button/fixtures/wrong-background/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: wrong-background</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #b00020; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: wrong-background</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/wrong-color/index.html b/checker/components/button/fixtures/wrong-color/index.html
+deleted file mode 100644
+index 2b6456f..0000000
+--- a/checker/components/button/fixtures/wrong-color/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: wrong-color</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffd60a; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: wrong-color</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/wrong-size/index.html b/checker/components/button/fixtures/wrong-size/index.html
+deleted file mode 100644
+index 83c2548..0000000
+--- a/checker/components/button/fixtures/wrong-size/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: wrong-size</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 24px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: wrong-size</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Зберегти</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/fixtures/wrong-text/index.html b/checker/components/button/fixtures/wrong-text/index.html
+deleted file mode 100644
+index 3aa600e..0000000
+--- a/checker/components/button/fixtures/wrong-text/index.html
++++ /dev/null
+@@ -1,31 +0,0 @@
+-<!doctype html>
+-<html lang="en">
+-  <head>
+-    <meta charset="UTF-8" />
+-    <title>Fixture: wrong-text</title>
+-    <style>
+-      button.ui { padding: .5rem 1.25rem; border: 1px solid #1d3557; background: #1d3557; color: #ffffff; font-size: 16px; }
+-      button.ui:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+-      button.ui:disabled { background: #d1d5db; color: #4b5563; }
+-    </style>
+-  </head>
+-  <body>
+-    <main>
+-      <h1>Fixture: wrong-text</h1>
+-      <section>
+-        <button class="ui" type="button" data-testid="save-button">Save</button>
+-        <p>Saved: <span data-testid="save-counter">0</span></p>
+-      </section>
+-      <section>
+-        <button class="ui" type="button" disabled data-testid="save-button-disabled">Зберегти</button>
+-        <p>Disabled clicks: <span data-testid="disabled-counter">0</span></p>
+-      </section>
+-    </main>
+-    <script>
+-      // Each activation of an element increments its counter, as in the demo page contract.
+-      const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
+-      document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
+-      document.querySelector('[data-testid=save-button-disabled]').addEventListener('click', () => bump('disabled-counter'));
+-    </script>
+-  </body>
+-</html>
+diff --git a/checker/components/button/test/checks.test.mjs b/checker/components/button/test/checks.test.mjs
+deleted file mode 100644
+index cbcb54d..0000000
+--- a/checker/components/button/test/checks.test.mjs
++++ /dev/null
+@@ -1,121 +0,0 @@
+-import test from 'node:test';
+-import assert from 'node:assert/strict';
+-import { runFixture, runGoodWithParams, runChecker, fixture, statuses } from '../../../test/helpers.mjs';
+-
+-const PARAM_CHECKS = ['param-text', 'param-background', 'param-color', 'param-size', 'param-contrast'];
+-const BROWSER = ['focus-reachable', 'focus-visible', 'activate-enter', 'activate-space', 'disabled-inert', 'no-form-submit', ...PARAM_CHECKS, 'a11y-scan'];
+-
+-test('good fixture passes every browser check and exits 0', () => {
+-  const { status, report } = runFixture('good-button');
+-  assert.equal(status, 0, JSON.stringify(report.checks));
+-  for (const id of BROWSER) assert.equal(statuses(report)[id], 'passed', id);
+-  assert.equal(report.verdict, 'passed');
+-});
+-
+-test('div imitating a button fails focus-reachable with the Tab reason and exits 1', () => {
+-  const { status, report } = runFixture('div-button');
+-  assert.equal(status, 1);
+-  const check = report.checks.find((c) => c.id === 'focus-reachable');
+-  assert.equal(check.status, 'failed');
+-  assert.match(check.reason, /not reachable by Tab/);
+-  // Independent checks still run and are reported (both failures are listed).
+-  assert.equal(statuses(report)['activate-enter'], 'failed');
+-});
+-
+-// Each broken fixture must fail exactly the check built for it, and nothing in the focus/activation group.
+-const BROKEN = {
+-  'no-focus-style': 'focus-visible',
+-  'fake-disabled': 'disabled-inert',
+-  'submit-button': 'no-form-submit',
+-  'unnamed-button': 'a11y-scan',
+-};
+-for (const [name, failing] of Object.entries(BROKEN)) {
+-  test(`${name} fails ${failing} only`, () => {
+-    const { status, report } = runFixture(name);
+-    assert.equal(status, 1);
+-    const failed = report.checks.filter((c) => c.status === 'failed').map((c) => c.id);
+-    assert.deepEqual(failed, [failing]);
+-  });
+-}
+-
+-// A page that renders the defaults but one wrong value fails exactly the matching parameter check.
+-const WRONG = {
+-  'wrong-background': 'param-background',
+-  'wrong-color': 'param-color',
+-  'wrong-size': 'param-size',
+-  'wrong-text': 'param-text',
+-};
+-for (const [name, failing] of Object.entries(WRONG)) {
+-  test(`${name} fails ${failing} only, with expected and actual values`, () => {
+-    const { status, report } = runFixture(name);
+-    assert.equal(status, 1);
+-    assert.deepEqual(report.checks.filter((c) => c.status === 'failed').map((c) => c.id), [failing]);
+-    assert.match(report.checks.find((c) => c.id === failing).reason, /Ordered/);
+-  });
+-}
+-
+-test('without params the five parameter checks run against the defaults', () => {
+-  const { report } = runFixture('good-button');
+-  assert.deepEqual(report.params, { text: 'Зберегти', background: 'navy', color: 'white', size: 'normal' });
+-  for (const id of PARAM_CHECKS) assert.equal(statuses(report)[id], 'passed', id);
+-});
+-
+-test('a page rendering the ordered text, colours and size passes every check', () => {
+-  const { status, report } = runGoodWithParams({ text: 'Pay', background: 'red', color: 'white', size: 'xl' });
+-  assert.equal(status, 0, JSON.stringify(report.checks));
+-  assert.deepEqual(report.params, { text: 'Pay', background: 'red', color: 'white', size: 'xl' });
+-});
+-
+-test('partial params: omitted parameters take their defaults', () => {
+-  const { status, report } = runGoodWithParams({ text: 'Pay', background: 'yellow', color: 'navy' });
+-  assert.equal(status, 0, JSON.stringify(report.checks));
+-  assert.deepEqual(report.params, { text: 'Pay', background: 'yellow', color: 'navy', size: 'normal' });
+-});
+-
+-test('a page that ignores the order fails the parameter checks', () => {
+-  const { status, report } = runFixture('good-button', ['--params', '{"text":"Pay","size":"xl"}']);
+-  assert.equal(status, 1);
+-  const s = statuses(report);
+-  assert.equal(s['param-text'], 'failed');
+-  assert.equal(s['param-size'], 'failed');
+-  assert.equal(s['param-background'], 'passed');
+-  assert.match(report.checks.find((c) => c.id === 'param-size').reason, /24px/);
+-});
+-
+-test('low-contrast pair rendered exactly as ordered fails param-contrast with the ratio', () => {
+-  const { status, report } = runFixture('low-contrast', ['--params', '{"background":"yellow","color":"white"}']);
+-  assert.equal(status, 1);
+-  const s = statuses(report);
+-  assert.equal(s['param-background'], 'passed');
+-  assert.equal(s['param-color'], 'passed');
+-  assert.equal(s['param-contrast'], 'failed');
+-  assert.match(report.checks.find((c) => c.id === 'param-contrast').reason, /1\.\d\d:1, below the required 4\.5:1/);
+-  // axe-core independently flags the same unreadable pair, so a11y-scan fails too.
+-  assert.equal(s['a11y-scan'], 'failed');
+-});
+-
+-test('a passing run reports no visual-reference check and exits 0', () => {
+-  const { status, report } = runFixture('good-button');
+-  assert.equal(report.checks.some((c) => c.id === 'visual-reference'), false);
+-  assert.equal(status, 0);
+-});
+-
+-test('fixtures open in a browser and the counter responds to the mouse', async () => {
+-  const { chromium } = await import('@playwright/test');
+-  const { serveDirectory } = await import('../../../lib/server.mjs');
+-  const { fixture } = await import('../../../test/helpers.mjs');
+-  const browser = await chromium.launch();
+-  try {
+-    for (const name of ['good-button', 'div-button']) {
+-      const server = await serveDirectory(fixture(name));
+-      const page = await browser.newPage();
+-      await page.goto(server.url);
+-      await page.click('[data-testid="save-button"]');
+-      assert.equal(await page.textContent('[data-testid="save-counter"]'), '1', name);
+-      await page.close();
+-      await server.close();
+-    }
+-  } finally {
+-    await browser.close();
+-  }
+-});
+diff --git a/checker/lib/args.mjs b/checker/lib/args.mjs
+deleted file mode 100644
+index e77b71a..0000000
+--- a/checker/lib/args.mjs
++++ /dev/null
+@@ -1,57 +0,0 @@
+-/**
+- * Command-line parsing for the acceptance checker.
+- */
+-
+-/** Usage text printed by `--help` and after an argument error. */
+-export const USAGE = `Usage: node checker/run.mjs [options]
+-
+-Builds the target project, serves its static output and runs the independent
+-acceptance checks in a real Chromium browser.
+-
+-Options:
+-  --component <id>      Component whose checks to run (default: button). The
+-                        component folder is checker/components/<id>/.
+-  --params <json>       Parameters of the component as a JSON object, for example
+-                        '{"text":"Pay","background":"navy","color":"white","size":"xl"}'.
+-                        Only parameters the component declares are accepted; an
+-                        omitted parameter takes its declared default.
+-  --target <dir>        Project to verify (default: current directory).
+-  --dist <dir>          Serve this prebuilt directory and skip the build.
+-  --out <dir>           Directory for report.json and report.md
+-                        (default: ./acceptance-report).
+-  --browser-path <file> Chromium executable to use instead of Playwright's own.
+-  -h, --help            Show this help.
+-
+-Exit codes:
+-  0  every executed check passed
+-  1  at least one check failed
+-  2  the checker itself could not run (environment error), for example
+-     an unknown component or invalid --params
+-`;
+-
+-/**
+- * Parses command-line arguments.
+- *
+- * @param {string[]} argv Arguments without the node and script paths.
+- * @returns {{help: boolean, component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null, params: string|null}}
+- * @throws {Error} On an unknown option or a missing option value.
+- * @example
+- * parseArgs(['--component', 'button', '--params', '{"size":"xl"}', '--target', 'app', '--dist', 'app/dist']);
+- */
+-export function parseArgs(argv) {
+-  const opts = { help: false, component: 'button', target: null, dist: null, out: null, browserPath: null, params: null };
+-  const valueFlags = { '--component': 'component', '--target': 'target', '--dist': 'dist', '--out': 'out', '--browser-path': 'browserPath', '--params': 'params' };
+-  for (let i = 0; i < argv.length; i++) {
+-    const arg = argv[i];
+-    if (arg === '-h' || arg === '--help') {
+-      opts.help = true;
+-    } else if (arg in valueFlags) {
+-      const value = argv[++i];
+-      if (value === undefined || value.startsWith('--')) throw new Error(`Option ${arg} needs a value`);
+-      opts[valueFlags[arg]] = value;
+-    } else {
+-      throw new Error(`Unknown option: ${arg}`);
+-    }
+-  }
+-  return opts;
+-}
+diff --git a/checker/lib/checks.mjs b/checker/lib/checks.mjs
+deleted file mode 100644
+index 4c755a7..0000000
+--- a/checker/lib/checks.mjs
++++ /dev/null
+@@ -1,134 +0,0 @@
+-/**
+- * Shared building blocks of the acceptance checker.
+- *
+- * Every check receives a context and returns `{ status, reason }` or throws.
+- * A thrown {@link CheckFailure} (or a Playwright timeout) means the check
+- * `failed`; the runner turns any other error into an environment error.
+- *
+- * Component-specific checks live in `checker/components/<id>/checks.mjs` and
+- * import the helpers exported here. This module also holds the checks that run
+- * for every component (`build`, `a11y-scan`) and the id list of a whole run.
+- *
+- * Every check definition is written as `id: '<id>',` followed by `title: '<title>'` with plain string
+- * literals: the factory controller cannot import this module, so it reads the check list from the source
+- * with that exact shape (`factory/core/registry.ts`), so examples in comments must not repeat it.
+- */
+-import AxeBuilder from '@axe-core/playwright';
+-
+-/** Upper bound of `Tab` presses while looking for an element. */
+-export const MAX_TABS = 20;
+-
+-/** Thrown by a check body when the behaviour under test is wrong. */
+-export class CheckFailure extends Error {}
+-
+-/**
+- * CSS selector of an element by its `data-testid`.
+- *
+- * @param {string} id Test id.
+- * @returns {string}
+- * @example
+- * sel('save-button'); // '[data-testid="save-button"]'
+- */
+-export const sel = (id) => `[data-testid="${id}"]`;
+-
+-/** The result of a check that found nothing wrong. */
+-export const pass = () => ({ status: 'passed', reason: null });
+-
+-/** Whether the element with this test id is `document.activeElement`. */
+-export const isActive = (page, id) =>
+-  page.evaluate((s) => document.activeElement === document.querySelector(s), sel(id));
+-
+-/**
+- * Presses `Tab` until the element is the active element.
+- *
+- * @param {import('@playwright/test').Page} page
+- * @param {string} id Test id of the element to reach.
+- * @returns {Promise<boolean>} Whether it became active within {@link MAX_TABS} presses.
+- */
+-export async function tabTo(page, id) {
+-  for (let i = 0; i < MAX_TABS; i++) {
+-    await page.keyboard.press('Tab');
+-    if (await isActive(page, id)) return true;
+-  }
+-  return false;
+-}
+-
+-/**
+- * Reads the integer shown by a counter element.
+- *
+- * @param {import('@playwright/test').Page} page
+- * @param {string} id Test id of the counter.
+- * @returns {Promise<number>}
+- * @throws {CheckFailure} When the counter text is not an integer.
+- */
+-export async function readCounter(page, id) {
+-  const text = await page.locator(sel(id)).textContent({ timeout: 2000 });
+-  const value = Number(text?.trim());
+-  if (!Number.isInteger(value)) throw new CheckFailure(`Counter "${id}" does not hold an integer: "${text}"`);
+-  return value;
+-}
+-
+-/**
+- * Definition of one browser check. `run(ctx)` gets `{ page }` where `page` is
+- * a fresh page already opened on the demo URL.
+- *
+- * @typedef {{id: string, title: string, run: (ctx: {page: import('@playwright/test').Page}) => Promise<{status: string, reason: string|null}>}} BrowserCheck
+- */
+-
+-/**
+- * The build step, reported first in every run. It is not a browser check: the runner executes it
+- * before the browser starts.
+- *
+- * @type {{id: string, title: string}}
+- * @example
+- * BUILD_CHECK.id; // 'build'
+- */
+-export const BUILD_CHECK = {
+-  id: 'build',
+-  title: 'The project builds with npm run build',
+-};
+-
+-/**
+- * Browser checks that run for every component, after the component's own checks.
+- *
+- * @type {BrowserCheck[]}
+- */
+-export const SHARED_BROWSER_CHECKS = [
 -  {
 -    id: 'a11y-scan',
 -    title: 'axe-core finds no serious or critical violations',
@@ -468,21 +962,203 @@ index de8f884..0000000
 -  },
 -];
 -
--/** Ids of every check in report order, including those not driven by the browser. */
--export const CHECK_IDS = ['build', ...BROWSER_CHECKS.map((c) => c.id), 'visual-reference'];
+-/**
+- * Ids of every check of a run in report order: `build`, the component's checks, then the shared
+- * browser checks. Checks that cannot execute are still listed (as `not-run`); nothing else is added.
+- *
+- * @param {BrowserCheck[]} componentChecks The selected component's checks.
+- * @returns {string[]}
+- * @example
+- * checkIds(buttonChecks); // ['build', 'focus-reachable', ..., 'a11y-scan']
+- */
+-export function checkIds(componentChecks) {
+-  return [BUILD_CHECK.id, ...componentChecks.map((c) => c.id), ...SHARED_BROWSER_CHECKS.map((c) => c.id)];
+-}
+-
+-/**
+- * Id and title of every check of a run in report order (the same order as {@link checkIds}).
+- *
+- * @param {BrowserCheck[]} componentChecks The selected component's checks.
+- * @returns {{id: string, title: string}[]}
+- * @example
+- * checkList(buttonChecks)[0].id; // 'build'
+- */
+-export function checkList(componentChecks) {
+-  return [BUILD_CHECK, ...componentChecks, ...SHARED_BROWSER_CHECKS].map(({ id, title }) => ({ id, title }));
+-}
+diff --git a/checker/lib/components.mjs b/checker/lib/components.mjs
+deleted file mode 100644
+index 666446b..0000000
+--- a/checker/lib/components.mjs
++++ /dev/null
+@@ -1,58 +0,0 @@
+-/**
+- * Component registry of the acceptance checker.
+- *
+- * A component is supported when `checker/components/<id>/` holds a valid
+- * `component.json` (`id` equal to the folder name, a non-empty `label`) and a
+- * `checks.mjs` that exports at least one check as `CHECKS`. The folder layout
+- * is the only list; there is no second registry to keep in sync. The optional
+- * `params`, `palettes` and `sizes` keys of `component.json` declare the component's
+- * parameters (see `params.mjs`).
+- */
+-import fs from 'node:fs';
+-import path from 'node:path';
+-import { fileURLToPath, pathToFileURL } from 'node:url';
+-
+-/** Folder that holds one sub-folder per supported component. */
+-export const COMPONENTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'components');
+-
+-/** Allowed shape of a component id; also keeps the id from escaping the components folder. */
+-export const COMPONENT_ID = /^[a-z][a-z0-9-]*$/;
+-
+-/**
+- * Loads one component: its metadata and its checks.
+- *
+- * @param {string} id Component id, the folder name under `components/`.
+- * @param {string} [componentsDir] Folder holding the components (override for tests).
+- * @returns {Promise<{id: string, label: string, declaration: import('./params.mjs').ParamDeclaration, checks: import('./checks.mjs').BrowserCheck[]}>}
+- * @throws {Error} When the component is unknown or unsupported (unusable id, missing or
+- *   invalid `component.json`, id different from the folder name, no checks). The runner
+- *   maps this to an environment error (exit code 2).
+- * @example
+- * const { label, checks } = await loadComponent('button');
+- */
+-export async function loadComponent(id, componentsDir = COMPONENTS_DIR) {
+-  if (!COMPONENT_ID.test(id)) throw new Error(`Unknown component "${id}": not a valid component id`);
+-  const dir = path.join(componentsDir, id);
+-  const metaFile = path.join(dir, 'component.json');
+-  if (!fs.existsSync(metaFile)) throw new Error(`Unknown component "${id}": no ${path.relative(path.dirname(componentsDir), metaFile)}`);
+-
+-  let meta;
+-  try {
+-    meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+-  } catch (error) {
+-    throw new Error(`Component "${id}" is unsupported: component.json is not valid JSON (${error.message})`);
+-  }
+-  if (meta?.id !== id) throw new Error(`Component "${id}" is unsupported: component.json declares id "${meta?.id}"`);
+-  if (typeof meta.label !== 'string' || meta.label.trim() === '') {
+-    throw new Error(`Component "${id}" is unsupported: component.json has no label`);
+-  }
+-
+-  const checksFile = path.join(dir, 'checks.mjs');
+-  if (!fs.existsSync(checksFile)) throw new Error(`Component "${id}" is unsupported: it has no checks.mjs`);
+-  const { CHECKS } = await import(pathToFileURL(checksFile).href);
+-  if (!Array.isArray(CHECKS) || CHECKS.length === 0) {
+-    throw new Error(`Component "${id}" is unsupported: checks.mjs exports no checks`);
+-  }
+-  const declaration = { params: meta.params ?? {}, palettes: meta.palettes ?? {}, sizes: meta.sizes ?? [] };
+-  return { id, label: meta.label, declaration, checks: CHECKS };
+-}
+diff --git a/checker/lib/contrast.mjs b/checker/lib/contrast.mjs
+deleted file mode 100644
+index a3dccf7..0000000
+--- a/checker/lib/contrast.mjs
++++ /dev/null
+@@ -1,88 +0,0 @@
+-/**
+- * WCAG 2.x colour helpers shared by the checks.
+- */
+-
+-/** Minimum contrast ratio of normal text (WCAG 2.x level AA). Used for every size on purpose. */
+-export const MIN_CONTRAST = 4.5;
+-
+-/**
+- * Parses a CSS colour as the browser reports it (`rgb(r, g, b)` / `rgba(r, g, b, a)`)
+- * or as a six-digit hex value.
+- *
+- * @param {string} css Colour text.
+- * @returns {{r: number, g: number, b: number, a: number}|null} Channels 0-255 and alpha 0-1, or `null` when not understood.
+- * @example
+- * parseColor('rgb(29, 53, 87)'); // { r: 29, g: 53, b: 87, a: 1 }
+- * parseColor('#ffffff');         // { r: 255, g: 255, b: 255, a: 1 }
+- */
+-export function parseColor(css) {
+-  const text = String(css).trim().toLowerCase();
+-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(text);
+-  if (hex) return { r: parseInt(hex[1], 16), g: parseInt(hex[2], 16), b: parseInt(hex[3], 16), a: 1 };
+-  const rgb = /^rgba?\(\s*(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)[ ,]+(\d+(?:\.\d+)?)(?:[ ,/]+(\d*\.?\d+%?))?\s*\)$/.exec(text);
+-  if (!rgb) return null;
+-  let a = 1;
+-  if (rgb[4] !== undefined) a = rgb[4].endsWith('%') ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+-  return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a };
+-}
+-
+-/**
+- * Normalises a colour to the `rgb(r, g, b)` text a browser reports for an opaque colour.
+- *
+- * @param {string} css Hex or `rgb()` colour.
+- * @returns {string|null}
+- * @example
+- * toRgbString('#1d3557'); // 'rgb(29, 53, 87)'
+- */
+-export function toRgbString(css) {
+-  const c = parseColor(css);
+-  return c ? `rgb(${c.r}, ${c.g}, ${c.b})` : null;
+-}
+-
+-/**
+- * Composites a colour over an opaque backdrop (a translucent colour is judged as rendered).
+- *
+- * @param {{r: number, g: number, b: number, a: number}} fg
+- * @param {{r: number, g: number, b: number}} bg
+- * @returns {{r: number, g: number, b: number}}
+- */
+-export function composite(fg, bg) {
+-  const mix = (f, b) => f * fg.a + b * (1 - fg.a);
+-  return { r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b) };
+-}
+-
+-/**
+- * WCAG relative luminance: each sRGB channel is linearised, then weighted
+- * 0.2126 R + 0.7152 G + 0.0722 B.
+- *
+- * @param {{r: number, g: number, b: number}} c Channels 0-255.
+- * @returns {number} 0 (black) to 1 (white).
+- */
+-export function luminance({ r, g, b }) {
+-  const lin = (v) => {
+-    const s = v / 255;
+-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+-  };
+-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+-}
+-
+-/**
+- * WCAG contrast ratio `(L1 + 0.05) / (L2 + 0.05)` with L1 the lighter luminance, from 1 to 21.
+- * A translucent text colour is composited over the background, a translucent background over white.
+- *
+- * @param {string} foreground CSS colour of the text.
+- * @param {string} background CSS colour of the background.
+- * @returns {number} The ratio, or `NaN` when a colour is not understood.
+- * @example
+- * contrastRatio('#ffffff', '#1d3557') >= MIN_CONTRAST; // true
+- * contrastRatio('#ffffff', '#ffd60a');                 // about 1.4: unreadable
+- */
+-export function contrastRatio(foreground, background) {
+-  const fg = parseColor(foreground);
+-  const bgRaw = parseColor(background);
+-  if (!fg || !bgRaw) return NaN;
+-  const bg = composite(bgRaw, { r: 255, g: 255, b: 255 });
+-  const l1 = luminance(composite(fg, bg));
+-  const l2 = luminance(bg);
+-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+-}
 diff --git a/checker/lib/main.mjs b/checker/lib/main.mjs
 deleted file mode 100644
-index 5185d54..0000000
+index 316b120..0000000
 --- a/checker/lib/main.mjs
 +++ /dev/null
-@@ -1,114 +0,0 @@
+@@ -1,129 +0,0 @@
 -import path from 'node:path';
 -import fs from 'node:fs';
 -import { chromium } from '@playwright/test';
 -import config from '../playwright.config.mjs';
 -import { serveDirectory, runBuild } from './server.mjs';
--import { BROWSER_CHECKS, CHECK_IDS, CheckFailure } from './checks.mjs';
--import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
+-import { SHARED_BROWSER_CHECKS, checkIds, CheckFailure } from './checks.mjs';
+-import { loadComponent } from './components.mjs';
+-import { readParams } from './params.mjs';
+-import { LIMITS_STATEMENT, PARAMS_LIMIT_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
 -
 -/**
 - * Runs one browser check on a fresh page so failures cannot cascade.
@@ -490,13 +1166,13 @@ index 5185d54..0000000
 - * @returns {Promise<{id: string, status: string, reason: string|null}>}
 - * @throws {Error} Anything that is not a check failure (browser crash, ...); the caller maps it to exit code 2.
 - */
--async function runBrowserCheck(browser, url, check) {
+-async function runBrowserCheck(browser, url, check, params) {
 -  const context = await browser.newContext({ viewport: config.use.viewport });
 -  context.setDefaultTimeout(config.actionTimeout);
 -  try {
 -    const page = await context.newPage();
 -    await page.goto(url);
--    const result = await check.run({ page });
+-    const result = await check.run({ page, params });
 -    return { id: check.id, ...result };
 -  } catch (error) {
 -    if (error instanceof CheckFailure || error?.name === 'TimeoutError') {
@@ -511,7 +1187,7 @@ index 5185d54..0000000
 -/**
 - * Runs the whole acceptance procedure and writes the reports.
 - *
-- * @param {{target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
+- * @param {{component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null, params?: string|null}} options
 - * @param {string[]} argv Raw arguments, recorded as the command in the report.
 - * @returns {Promise<0|1|2>} The process exit code.
 - */
@@ -524,8 +1200,20 @@ index 5185d54..0000000
 -  let environmentError = null;
 -  let server = null;
 -  let browser = null;
+-  /** Checks of the selected component; stays empty when it cannot be loaded. */
+-  let componentChecks = [];
+-  /** Effective params of the run (`null` when the component declares none or the run failed early). */
+-  let effective = null;
 -
 -  try {
+-    // First step: an unknown or unsupported component is an environment error before anything runs.
+-    const component = await loadComponent(options.component ?? 'button');
+-    componentChecks = component.checks;
+-    // Invalid --params is an environment error too: nothing runs.
+-    const resolved = readParams(component.declaration, options.params ?? null);
+-    if (Object.keys(resolved.values).length > 0) effective = resolved;
+-    const browserChecks = [...componentChecks, ...SHARED_BROWSER_CHECKS];
+-
 -    if (!fs.existsSync(target)) throw new Error(`Target directory does not exist: ${target}`);
 -
 -    let distDir;
@@ -544,18 +1232,17 @@ index 5185d54..0000000
 -
 -    const buildFailed = results.get('build').status === 'failed';
 -    if (buildFailed) {
--      for (const check of BROWSER_CHECKS) {
+-      for (const check of browserChecks) {
 -        results.set(check.id, { id: check.id, status: 'not-run', reason: 'The build failed' });
 -      }
 -    } else {
 -      if (!fs.existsSync(path.join(distDir, 'index.html'))) throw new Error(`No index.html in ${distDir}`);
 -      server = await serveDirectory(distDir);
 -      browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
--      for (const check of BROWSER_CHECKS) {
--        results.set(check.id, await runBrowserCheck(browser, server.url, check));
+-      for (const check of browserChecks) {
+-        results.set(check.id, await runBrowserCheck(browser, server.url, check, effective));
 -      }
 -    }
--    results.set('visual-reference', { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' });
 -  } catch (error) {
 -    environmentError = error;
 -  } finally {
@@ -564,7 +1251,7 @@ index 5185d54..0000000
 -  }
 -
 -  // After an environment error nothing is a verdict on the target: no check may stay "failed".
--  const checks = CHECK_IDS.map((id) =>
+-  const checks = checkIds(componentChecks).map((id) =>
 -    !environmentError && results.has(id)
 -      ? results.get(id)
 -      : { id, status: 'not-run', reason: environmentError ? `Checker error: ${environmentError.message.split('\n')[0]}` : 'Not executed' },
@@ -573,12 +1260,14 @@ index 5185d54..0000000
 -  const report = {
 -    verdict,
 -    exitCode,
+-    component: options.component ?? 'button',
 -    commit,
 -    command: `node checker/run.mjs ${argv.join(' ')}`.trim(),
 -    startedAt,
 -    finishedAt: new Date().toISOString(),
 -    checks,
--    limits: LIMITS_STATEMENT,
+-    ...(effective ? { params: effective.values } : {}),
+-    limits: effective ? `${LIMITS_STATEMENT} ${PARAMS_LIMIT_STATEMENT}` : LIMITS_STATEMENT,
 -  };
 -  try {
 -    await writeReports(outDir, report);
@@ -590,12 +1279,131 @@ index 5185d54..0000000
 -  for (const c of checks) console.log(`  ${c.status.padEnd(7)} ${c.id}${c.reason ? ` - ${c.reason}` : ''}`);
 -  return exitCode;
 -}
+diff --git a/checker/lib/params.mjs b/checker/lib/params.mjs
+deleted file mode 100644
+index 1444ff5..0000000
+--- a/checker/lib/params.mjs
++++ /dev/null
+@@ -1,113 +0,0 @@
+-/**
+- * Component parameters: declaration, validation and defaults.
+- *
+- * A component declares its parameters in `component.json` (`params`, `palettes`,
+- * `sizes`). The caller (the controller) passes the chosen values as a JSON object
+- * with `--params`; the checker never reads a requirement card. Every parameter
+- * has a declared default, so the effective params always exist.
+- */
+-
+-/**
+- * The parameter declaration of a component, as stored in `component.json`.
+- *
+- * @typedef {{params?: Record<string, object>, palettes?: Record<string, {id: string, label: string, value: string}[]>, sizes?: {id: string, label: string, fontSize: string}[]}} ParamDeclaration
+- */
+-
+-/**
+- * The entries a parameter may choose from (palette colours or sizes), or `null` for free text.
+- *
+- * @param {ParamDeclaration} decl
+- * @param {string} name Parameter name.
+- * @returns {{id: string}[]|null}
+- */
+-export function optionsOf(decl, name) {
+-  const p = decl.params?.[name];
+-  if (p?.palette) return decl.palettes?.[p.palette] ?? [];
+-  if (p?.options) return decl[p.options] ?? [];
+-  return null;
+-}
+-
+-/**
+- * Validates a params object against a declaration.
+- *
+- * @param {ParamDeclaration} decl
+- * @param {unknown} given Candidate params (a subset of the declared parameters).
+- * @returns {string[]} Problems; each names the parameter and the allowed values. Empty when valid.
+- * @example
+- * validateParams(button, { background: 'hotpink' });
+- * // ['background: "hotpink" is not allowed; use one of: white, navy, red, yellow']
+- */
+-export function validateParams(decl, given) {
+-  if (given === null || typeof given !== 'object' || Array.isArray(given)) return ['params must be a JSON object'];
+-  const problems = [];
+-  const declared = decl.params ?? {};
+-  for (const [name, value] of Object.entries(given)) {
+-    const p = declared[name];
+-    if (!p) {
+-      problems.push(`${name}: unknown parameter; use: ${Object.keys(declared).join(', ') || '(none)'}`);
+-      continue;
+-    }
+-    const options = optionsOf(decl, name);
+-    if (options) {
+-      if (!options.some((o) => o.id === value)) {
+-        problems.push(`${name}: ${JSON.stringify(value)} is not allowed; use one of: ${options.map((o) => o.id).join(', ')}`);
+-      }
+-    } else if (typeof value !== 'string' || value.trim().length < (p.minLength ?? 1) || value.length > (p.maxLength ?? Infinity)) {
+-      problems.push(`${name}: must be text of ${p.minLength ?? 1} to ${p.maxLength ?? 'any number of'} characters`);
+-    }
+-  }
+-  return problems;
+-}
+-
+-/**
+- * Fills every omitted parameter with its declared default.
+- *
+- * @param {ParamDeclaration} decl
+- * @param {Record<string, string>} [given] Already validated params.
+- * @returns {Record<string, string>} The effective params (declared names only).
+- * @example
+- * effectiveParams(button, { text: 'Pay' }); // { text: 'Pay', background: 'navy', color: 'white', size: 'normal' }
+- */
+-export function effectiveParams(decl, given = {}) {
+-  return Object.fromEntries(Object.entries(decl.params ?? {}).map(([name, p]) => [name, given[name] ?? p.default]));
+-}
+-
+-/**
+- * Resolves the effective params to the concrete entries the checks compare with.
+- *
+- * @param {ParamDeclaration} decl
+- * @param {Record<string, string>} values Effective params.
+- * @returns {Record<string, object>} For a palette or options parameter the chosen entry
+- *   (`{id, label, value}` or `{id, label, fontSize}`); for text `{ value: <text> }`.
+- */
+-export function resolveEntries(decl, values) {
+-  const out = {};
+-  for (const name of Object.keys(decl.params ?? {})) {
+-    const options = optionsOf(decl, name);
+-    out[name] = options ? options.find((o) => o.id === values[name]) : { value: values[name] };
+-  }
+-  return out;
+-}
+-
+-/**
+- * Parses and validates the `--params` text and returns the effective params.
+- *
+- * @param {ParamDeclaration} decl
+- * @param {string|null} json The `--params` argument, or `null` when absent.
+- * @returns {{values: Record<string, string>, entries: Record<string, object>}}
+- * @throws {Error} When the text is not valid JSON or does not match the declaration.
+- */
+-export function readParams(decl, json) {
+-  let given = {};
+-  if (json !== null && json !== undefined) {
+-    try {
+-      given = JSON.parse(json);
+-    } catch (error) {
+-      throw new Error(`Invalid --params: not valid JSON (${error.message})`);
+-    }
+-    const problems = validateParams(decl, given);
+-    if (problems.length > 0) throw new Error(`Invalid --params: ${problems.join('; ')}`);
+-  }
+-  const values = effectiveParams(decl, given);
+-  return { values, entries: resolveEntries(decl, values) };
+-}
 diff --git a/checker/lib/report.mjs b/checker/lib/report.mjs
 deleted file mode 100644
-index 56f72a5..0000000
+index bd9b6ad..0000000
 --- a/checker/lib/report.mjs
 +++ /dev/null
-@@ -1,88 +0,0 @@
+@@ -1,95 +0,0 @@
 -import fs from 'node:fs/promises';
 -import path from 'node:path';
 -import { execFileSync } from 'node:child_process';
@@ -605,6 +1413,11 @@ index 56f72a5..0000000
 -  'Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove ' +
 -  'full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is ' +
 -  'not a pass. Passing checks mean "awaiting human acceptance", never "published".';
+-
+-/** Added to the limits when a run checked params: what the contrast check does and does not cover. */
+-export const PARAMS_LIMIT_STATEMENT =
+-  'The parameter and contrast checks cover the rendered text, colour pair and font size of one button ' +
+-  'on the demo page; they do not prove full accessibility.';
 -
 -/**
 - * Reads the commit under verification.
@@ -654,8 +1467,10 @@ index 56f72a5..0000000
 -    '',
 -    verdictLine,
 -    '',
+-    `- Component: ${report.component}`,
 -    `- Commit: ${report.commit.sha ?? 'unknown'}${report.commit.dirty ? ' (working tree dirty)' : ''}`,
 -    `- Command: \`${report.command}\``,
+-    ...(report.params ? [`- Params checked: ${Object.entries(report.params).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')}`] : []),
 -    `- Started: ${report.startedAt}`,
 -    `- Finished: ${report.finishedAt}`,
 -    '',
@@ -824,82 +1639,114 @@ index 346e786..0000000
 -
 -const { main } = await import('./lib/main.mjs');
 -process.exit(await main(options, process.argv.slice(2)));
-diff --git a/checker/test/checks.test.mjs b/checker/test/checks.test.mjs
+diff --git a/checker/test/components.test.mjs b/checker/test/components.test.mjs
 deleted file mode 100644
-index 0418e60..0000000
---- a/checker/test/checks.test.mjs
+index ab6033c..0000000
+--- a/checker/test/components.test.mjs
 +++ /dev/null
-@@ -1,64 +0,0 @@
+@@ -1,79 +0,0 @@
 -import test from 'node:test';
 -import assert from 'node:assert/strict';
--import { runFixture, statuses } from './helpers.mjs';
+-import fs from 'node:fs';
+-import path from 'node:path';
+-import { runFixture, tmpDir, statuses } from './helpers.mjs';
+-import { loadComponent, COMPONENTS_DIR } from '../lib/components.mjs';
 -
--const BROWSER = ['focus-reachable', 'focus-visible', 'activate-enter', 'activate-space', 'disabled-inert', 'no-form-submit', 'a11y-scan'];
--
--test('good fixture passes every browser check and exits 0', () => {
--  const { status, report } = runFixture('good-button');
--  assert.equal(status, 0, JSON.stringify(report.checks));
--  for (const id of BROWSER) assert.equal(statuses(report)[id], 'passed', id);
--  assert.equal(report.verdict, 'passed');
--});
--
--test('div imitating a button fails focus-reachable with the Tab reason and exits 1', () => {
--  const { status, report } = runFixture('div-button');
--  assert.equal(status, 1);
--  const check = report.checks.find((c) => c.id === 'focus-reachable');
--  assert.equal(check.status, 'failed');
--  assert.match(check.reason, /not reachable by Tab/);
--  // Independent checks still run and are reported (both failures are listed).
--  assert.equal(statuses(report)['activate-enter'], 'failed');
--});
--
--// Each broken fixture must fail exactly the check built for it, and nothing in the focus/activation group.
--const BROKEN = {
--  'no-focus-style': 'focus-visible',
--  'fake-disabled': 'disabled-inert',
--  'submit-button': 'no-form-submit',
--  'unnamed-button': 'a11y-scan',
--};
--for (const [name, failing] of Object.entries(BROKEN)) {
--  test(`${name} fails ${failing} only`, () => {
--    const { status, report } = runFixture(name);
--    assert.equal(status, 1);
--    const failed = report.checks.filter((c) => c.status === 'failed').map((c) => c.id);
--    assert.deepEqual(failed, [failing]);
--  });
+-/** Creates a components folder with one component per entry: `{id: {meta, checks}}`. */
+-function makeComponents(spec) {
+-  const root = tmpDir();
+-  for (const [id, { meta, checks }] of Object.entries(spec)) {
+-    fs.mkdirSync(path.join(root, id));
+-    if (meta !== undefined) fs.writeFileSync(path.join(root, id, 'component.json'), typeof meta === 'string' ? meta : JSON.stringify(meta));
+-    if (checks !== undefined) fs.writeFileSync(path.join(root, id, 'checks.mjs'), checks);
+-  }
+-  return root;
 -}
 -
--test('visual-reference is not-run without a reference and does not affect the exit code', () => {
--  const { status, report } = runFixture('good-button');
--  assert.equal(statuses(report)['visual-reference'], 'not-run');
--  assert.equal(status, 0);
+-const oneCheck = (id) => `export const CHECKS = [{ id: '${id}', title: 't', async run() { return { status: 'passed', reason: null }; } }];`;
+-
+-test('button is loaded with its label and checks', async () => {
+-  const button = await loadComponent('button', COMPONENTS_DIR);
+-  assert.equal(button.label, 'Button');
+-  const { params, palettes, sizes } = button.declaration;
+-  assert.deepEqual(Object.keys(params), ['text', 'background', 'color', 'size']);
+-  assert.deepEqual(palettes.colors.map((c) => c.id), ['white', 'navy', 'red', 'yellow']);
+-  assert.deepEqual(sizes.map((z) => z.id), ['small', 'normal', 'xl']);
+-  assert.deepEqual(Object.values(params).map((p) => p.default), ['Зберегти', 'navy', 'white', 'normal']);
+-  assert.ok(button.checks.length > 0);
 -});
 -
--test('fixtures open in a browser and the counter responds to the mouse', async () => {
--  const { chromium } = await import('@playwright/test');
--  const { serveDirectory } = await import('../lib/server.mjs');
--  const { fixture } = await import('./helpers.mjs');
--  const browser = await chromium.launch();
--  try {
--    for (const name of ['good-button', 'div-button']) {
--      const server = await serveDirectory(fixture(name));
--      const page = await browser.newPage();
--      await page.goto(server.url);
--      await page.click('[data-testid="save-button"]');
--      assert.equal(await page.textContent('[data-testid="save-counter"]'), '1', name);
--      await page.close();
--      await server.close();
--    }
--  } finally {
--    await browser.close();
--  }
+-test('default component is button: report names it and has the button checks', () => {
+-  const { status, report } = runFixture('good-button');
+-  assert.equal(status, 0);
+-  assert.equal(report.component, 'button');
+-  assert.ok('focus-reachable' in statuses(report));
 -});
+-
+-test('unknown component exits 2 and reports no check as passed or failed', () => {
+-  const { status, report } = runFixture('good-button', ['--component', 'modal']);
+-  assert.equal(status, 2);
+-  assert.equal(report.verdict, 'error');
+-  assert.equal(report.component, 'modal');
+-  assert.ok(report.checks.every((c) => c.status === 'not-run'));
+-  assert.match(report.checks[0].reason, /Unknown component "modal"/);
+-});
+-
+-test('an id that could leave the components folder is refused', async () => {
+-  await assert.rejects(loadComponent('../lib', COMPONENTS_DIR), /not a valid component id/);
+-});
+-
+-test('a folder without checks is not a supported component', async () => {
+-  const dir = makeComponents({
+-    nochecks: { meta: { id: 'nochecks', label: 'No checks' }, checks: 'export const CHECKS = [];' },
+-    nofile: { meta: { id: 'nofile', label: 'No file' } },
+-  });
+-  await assert.rejects(loadComponent('nochecks', dir), /exports no checks/);
+-  await assert.rejects(loadComponent('nofile', dir), /no checks\.mjs/);
+-});
+-
+-test('component.json must be valid and its id must equal the folder name', async () => {
+-  const dir = makeComponents({
+-    broken: { meta: '{ nope', checks: oneCheck('x') },
+-    renamed: { meta: { id: 'other', label: 'L' }, checks: oneCheck('x') },
+-    nolabel: { meta: { id: 'nolabel' }, checks: oneCheck('x') },
+-  });
+-  await assert.rejects(loadComponent('broken', dir), /not valid JSON/);
+-  await assert.rejects(loadComponent('renamed', dir), /declares id "other"/);
+-  await assert.rejects(loadComponent('nolabel', dir), /no label/);
+-});
+-
+-test("another component's checks are not loaded", async () => {
+-  const dir = makeComponents({
+-    alpha: { meta: { id: 'alpha', label: 'Alpha' }, checks: oneCheck('alpha-check') },
+-    beta: { meta: { id: 'beta', label: 'Beta' }, checks: oneCheck('beta-check') },
+-  });
+-  const alpha = await loadComponent('alpha', dir);
+-  assert.deepEqual(alpha.checks.map((c) => c.id), ['alpha-check']);
+-});
+diff --git a/checker/test/contrast-pairs.json b/checker/test/contrast-pairs.json
+deleted file mode 100644
+index 33c9956..0000000
+--- a/checker/test/contrast-pairs.json
++++ /dev/null
+@@ -1,11 +0,0 @@
+-{
+-  "minRatio": 4.5,
+-  "pairs": [
+-    { "fg": "#ffffff", "bg": "#1d3557", "ok": true },
+-    { "fg": "#ffffff", "bg": "#b00020", "ok": true },
+-    { "fg": "#1d3557", "bg": "#ffd60a", "ok": true },
+-    { "fg": "#ffffff", "bg": "#ffd60a", "ok": false },
+-    { "fg": "#1d3557", "bg": "#b00020", "ok": false },
+-    { "fg": "#ffffff", "bg": "#ffffff", "ok": false }
+-  ]
+-}
 diff --git a/checker/test/helpers.mjs b/checker/test/helpers.mjs
 deleted file mode 100644
-index f027635..0000000
+index a016183..0000000
 --- a/checker/test/helpers.mjs
 +++ /dev/null
-@@ -1,32 +0,0 @@
+@@ -1,56 +0,0 @@
 -import { spawnSync } from 'node:child_process';
 -import fs from 'node:fs';
 -import os from 'node:os';
@@ -907,7 +1754,8 @@ index f027635..0000000
 -import { fileURLToPath } from 'node:url';
 -
 -export const CHECKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
--export const fixture = (name) => path.join(CHECKER_DIR, 'fixtures', name);
+-/** Path of a fixture page of a component (`button` unless given). */
+-export const fixture = (name, component = 'button') => path.join(CHECKER_DIR, 'components', component, 'fixtures', name);
 -
 -/** Creates an empty temporary directory. */
 -export const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'checker-test-'));
@@ -932,19 +1780,122 @@ index f027635..0000000
 -
 -/** Map of check id to status. */
 -export const statuses = (report) => Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
+-
+-/**
+- * Runs `good-button` rendering the ordered params: the page is copied to a temporary
+- * directory with a `params.json` of concrete values, and the same params are passed to
+- * the checker with `--params`.
+- *
+- * @param {Record<string, string>} params Ordered params as palette and size ids, e.g. `{ size: 'xl' }`.
+- * @param {string[]} [extra] More CLI arguments.
+- * @example
+- * runGoodWithParams({ text: 'Pay', background: 'red', size: 'xl' });
+- */
+-export function runGoodWithParams(params, extra = []) {
+-  const meta = JSON.parse(fs.readFileSync(path.join(CHECKER_DIR, 'components', 'button', 'component.json'), 'utf8'));
+-  const eff = Object.fromEntries(Object.entries(meta.params).map(([k, p]) => [k, params[k] ?? p.default]));
+-  const color = (id) => meta.palettes.colors.find((c) => c.id === id).value;
+-  const dir = tmpDir();
+-  fs.cpSync(fixture('good-button'), dir, { recursive: true });
+-  fs.writeFileSync(
+-    path.join(dir, 'params.json'),
+-    JSON.stringify({ text: eff.text, background: color(eff.background), color: color(eff.color), fontSize: meta.sizes.find((z) => z.id === eff.size).fontSize }),
+-  );
+-  return runChecker(['--target', dir, '--dist', dir, '--params', JSON.stringify(params), ...extra]);
+-}
+diff --git a/checker/test/params.test.mjs b/checker/test/params.test.mjs
+deleted file mode 100644
+index 6148fa0..0000000
+--- a/checker/test/params.test.mjs
++++ /dev/null
+@@ -1,56 +0,0 @@
+-import test from 'node:test';
+-import fs from 'node:fs';
+-import assert from 'node:assert/strict';
+-import { runFixture, statuses } from './helpers.mjs';
+-import { loadComponent } from '../lib/components.mjs';
+-import { readParams, validateParams } from '../lib/params.mjs';
+-import { contrastRatio, MIN_CONTRAST } from '../lib/contrast.mjs';
+-
+-const { declaration } = await loadComponent('button');
+-
+-/** Pairs shared with the panel's contrast tests (panel/src/contrast.test.ts) through one JSON file. */
+-const { pairs: PAIRS } = JSON.parse(fs.readFileSync(new URL('./contrast-pairs.json', import.meta.url), 'utf8'));
+-
+-test('contrast ratio matches the WCAG formula on the shared pairs', () => {
+-  for (const { fg, bg, ok } of PAIRS) assert.equal(contrastRatio(fg, bg) >= MIN_CONTRAST, ok, `${fg} on ${bg}`);
+-  assert.ok(Math.abs(contrastRatio('#000000', '#ffffff') - 21) < 1e-9);
+-  assert.ok(Math.abs(contrastRatio('rgb(255, 255, 255)', 'rgb(255, 255, 255)') - 1) < 1e-9);
+-});
+-
+-test('no params and partial params resolve to the declared defaults', () => {
+-  assert.deepEqual(readParams(declaration, null).values, { text: 'Зберегти', background: 'navy', color: 'white', size: 'normal' });
+-  assert.deepEqual(readParams(declaration, '{"size":"small"}').values, { text: 'Зберегти', background: 'navy', color: 'white', size: 'small' });
+-  assert.equal(readParams(declaration, '{"size":"small"}').entries.size.fontSize, '14px');
+-});
+-
+-test('invalid params are named with the allowed values', () => {
+-  assert.match(validateParams(declaration, { background: 'hotpink' })[0], /background: "hotpink".*white, navy, red, yellow/);
+-  assert.match(validateParams(declaration, { size: 'huge' })[0], /size.*small, normal, xl/);
+-  assert.match(validateParams(declaration, { text: '' })[0], /^text:/);
+-  assert.match(validateParams(declaration, { text: 'x'.repeat(41) })[0], /^text:/);
+-  assert.match(validateParams(declaration, { icon: 'star' })[0], /icon: unknown parameter/);
+-  assert.deepEqual(validateParams(declaration, { text: 'Pay', background: 'navy', color: 'white', size: 'xl' }), []);
+-  assert.throws(() => readParams(declaration, '{ nope'), /not valid JSON/);
+-});
+-
+-for (const bad of ['{ nope', '{"background":"hotpink"}', '{"size":"huge"}', '{"text":""}', '{"icon":"star"}']) {
+-  test(`--params ${bad} exits 2 and reports no check as passed or failed`, () => {
+-    const { status, report } = runFixture('good-button', ['--params', bad]);
+-    assert.equal(status, 2);
+-    assert.equal(report.verdict, 'error');
+-    assert.ok(report.checks.every((c) => c.status === 'not-run'));
+-    assert.match(report.checks[0].reason, /Invalid --params/);
+-  });
+-}
+-
+-test('report.json and report.md state the params and the contrast limit', async () => {
+-  const path = await import('node:path');
+-  const { report, outDir } = runFixture('good-button', ['--params', '{"text":"Зберегти"}']);
+-  assert.equal(report.params.size, 'normal');
+-  assert.match(report.limits, /contrast checks cover the rendered text, colour pair and font size of one button/);
+-  assert.match(report.limits, /do not prove full accessibility/);
+-  const md = fs.readFileSync(path.join(outDir, 'report.md'), 'utf8');
+-  assert.match(md, /Params checked: text = "Зберегти", background = "navy", color = "white", size = "normal"/);
+-  assert.match(md, /contrast checks cover/);
+-  assert.equal(statuses(report)['param-contrast'], 'passed');
+-});
 diff --git a/checker/test/report.test.mjs b/checker/test/report.test.mjs
 deleted file mode 100644
-index 592c438..0000000
+index 426fb6a..0000000
 --- a/checker/test/report.test.mjs
 +++ /dev/null
-@@ -1,80 +0,0 @@
+@@ -1,100 +0,0 @@
 -import test from 'node:test';
 -import assert from 'node:assert/strict';
 -import fs from 'node:fs';
 -import path from 'node:path';
 -import { execFileSync } from 'node:child_process';
 -import { runChecker, runFixture, fixture, tmpDir, statuses } from './helpers.mjs';
--import { CHECK_IDS } from '../lib/checks.mjs';
+-import { checkIds, checkList } from '../lib/checks.mjs';
+-import { CHECKS } from '../components/button/checks.mjs';
+-
+-/** Every check id of a default (button) run, in report order. */
+-const CHECK_IDS = checkIds(CHECKS);
+-
+-test('every check of a run has an id and a non-empty title, in report order, build first', () => {
+-  const list = checkList(CHECKS);
+-  assert.deepEqual(list.map((c) => c.id), CHECK_IDS);
+-  assert.equal(list[0].id, 'build');
+-  for (const c of list) assert.ok(c.title.trim().length > 0, c.id);
+-});
+-
+-test('no report contains visual-reference', () => {
+-  assert.ok(!CHECK_IDS.includes('visual-reference'));
+-  const { report, outDir } = runFixture('good-button');
+-  assert.ok(!JSON.stringify(report).includes('visual-reference'));
+-  assert.ok(!fs.readFileSync(path.join(outDir, 'report.md'), 'utf8').includes('visual-reference'));
+-});
 -
 -const STATUSES = ['passed', 'failed', 'not-run'];
 -
@@ -954,6 +1905,7 @@ index 592c438..0000000
 -  assert.ok([0, 1, 2].includes(report.exitCode));
 -  assert.ok(report.commit && 'sha' in report.commit && 'dirty' in report.commit);
 -  assert.equal(typeof report.command, 'string');
+-  assert.equal(report.component, 'button');
 -  assert.ok(!Number.isNaN(Date.parse(report.startedAt)) && !Number.isNaN(Date.parse(report.finishedAt)));
 -  assert.deepEqual(report.checks.map((c) => c.id), CHECK_IDS);
 -  for (const c of report.checks) {
@@ -972,6 +1924,7 @@ index 592c438..0000000
 -  const md = fs.readFileSync(path.join(outDir, 'report.md'), 'utf8');
 -  assert.match(md, /do not prove full accessibility/);
 -  assert.match(md, /awaiting human acceptance/);
+-  assert.match(md, /Component: button/);
 -});
 -
 -test('exit 2 for an unreachable browser, no check failed, report still written', () => {
@@ -1020,10 +1973,10 @@ index 592c438..0000000
 -});
 diff --git a/checker/test/server.test.mjs b/checker/test/server.test.mjs
 deleted file mode 100644
-index 28d728f..0000000
+index 588496b..0000000
 --- a/checker/test/server.test.mjs
 +++ /dev/null
-@@ -1,36 +0,0 @@
+@@ -1,39 +0,0 @@
 -import test from 'node:test';
 -import assert from 'node:assert/strict';
 -import { serveDirectory } from '../lib/server.mjs';
@@ -1054,8 +2007,11 @@ index 28d728f..0000000
 -
 -test('parseArgs reads options and rejects unknown ones', () => {
 -  assert.deepEqual(parseArgs(['--target', 'a', '--dist', 'b', '--out', 'c']), {
--    help: false, target: 'a', dist: 'b', out: 'c', browserPath: null,
+-    help: false, component: 'button', target: 'a', dist: 'b', out: 'c', browserPath: null, params: null,
 -  });
+-  assert.equal(parseArgs(['--params', '{"size":"xl"}']).params, '{"size":"xl"}');
+-  assert.equal(parseArgs(['--component', 'modal']).component, 'modal');
+-  assert.throws(() => parseArgs(['--component']), /needs a value/);
 -  assert.equal(parseArgs(['--help']).help, true);
 -  assert.throws(() => parseArgs(['--nope']), /Unknown option/);
 -  assert.throws(() => parseArgs(['--target']), /needs a value/);

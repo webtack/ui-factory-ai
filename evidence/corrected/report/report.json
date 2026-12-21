@@ -1,13 +1,14 @@
 {
   "verdict": "passed",
   "exitCode": 0,
+  "component": "button",
   "commit": {
-    "sha": "db5f14efd9ecdfceb5b3a46d5e45e14254b52635",
+    "sha": "ed312eabbc4295c9a5fe7cba172d0720588ed51c",
     "dirty": false
   },
-  "command": "node checker/run.mjs --target <tmp>/workspace --out <repo>/runs/run-20261221-191157-96ee9c/attempts/2/report",
-  "startedAt": "2026-12-21T19:11:59.271Z",
-  "finishedAt": "2026-12-21T19:12:00.248Z",
+  "command": "node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-Z4l1x4/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-215220-e515c6/attempts/2/report",
+  "startedAt": "2026-12-21T21:52:22.931Z",
+  "finishedAt": "2026-12-21T21:52:24.216Z",
   "checks": [
     {
       "id": "build",
@@ -45,15 +46,41 @@
       "reason": null
     },
     {
-      "id": "a11y-scan",
+      "id": "param-text",
       "status": "passed",
       "reason": null
     },
     {
-      "id": "visual-reference",
-      "status": "not-run",
-      "reason": "No visual reference image was provided"
+      "id": "param-background",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "param-color",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "param-size",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "param-contrast",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "a11y-scan",
+      "status": "passed",
+      "reason": null
     }
   ],
-  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\"."
+  "params": {
+    "text": "Зберегти",
+    "background": "navy",
+    "color": "white",
+    "size": "normal"
+  },
+  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\". The parameter and contrast checks cover the rendered text, colour pair and font size of one button on the demo page; they do not prove full accessibility."
 }

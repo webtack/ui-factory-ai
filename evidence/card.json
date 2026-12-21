@@ -1,12 +1,4 @@
 {
-  "title": "Accessible Save button",
-  "component": "Save button",
-  "requirements": [
-    "Is a native <button> element with an accessible name",
-    "Can be reached with Tab and activated once by Enter and by Space",
-    "Shows a visible focus indicator",
-    "A disabled button ignores clicks and is skipped by Tab",
-    "Does not submit a surrounding form by accident"
-  ],
-  "cardHash": "cec2efcc383a2be2cd0904808041bc7260ea275793307d70402346e63962087b"
+  "component": "button",
+  "cardHash": "7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910"
 }
