@@ -1,10 +1,10 @@
-# Spec Delta
+# factory-run-control Specification
 
 ## Purpose
 
 Defines how a factory run is created, approved, executed, limited, verified and handed to a human, so that no result is accepted on the executor's word alone.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Approval gate
 The system SHALL start execution only after a human approves a specific version of the requirement card, and any change to the card SHALL invalidate an earlier approval.
@@ -36,6 +36,11 @@ The system SHALL refuse to start a run unless a budget limit is configured. A ru
 - **WHEN** a run is started without a configured budget
 - **THEN** it is refused
 
+#### Scenario: Budget shared across attempts
+- **GIVEN** a run budget and a maximum number of attempts
+- **WHEN** an attempt starts
+- **THEN** the executor receives an equal share of the run budget, so that the shares of all attempts sum to at most the run budget
+
 ### Requirement: Stop
 When a human stops a run, the system SHALL terminate running processes and SHALL NOT start any later stage.
 
@@ -56,6 +61,17 @@ A checker environment error SHALL be recorded as `environment-error`, SHALL NOT 
 #### Scenario: Checker cannot start
 - **WHEN** the checker exits with code 2
 - **THEN** the run records `environment-error` and hands off to a human
+
+### Requirement: Executor failures
+An executor that cannot be started SHALL end the run as `environment-error` without counting an attempt. An executor that starts and exits with a non-zero code SHALL NOT decide the outcome: its workspace SHALL still be committed and verified by the checker.
+
+#### Scenario: Executable missing
+- **WHEN** the executor executable does not exist
+- **THEN** the run records `environment-error`, no checker runs and no attempt is counted as a failed check
+
+#### Scenario: Executor exits non-zero
+- **WHEN** the executor exits with a non-zero code
+- **THEN** the exit code is logged and the attempt is committed and checked as usual
 
 ### Requirement: Acceptance is a human decision
 When all checks pass the run status SHALL be `passed-awaiting-human`, and the system SHALL record acceptance or decline only on an explicit human action. The system SHALL NOT merge, publish or release.

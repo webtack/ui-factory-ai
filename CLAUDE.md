@@ -30,7 +30,7 @@ React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviou
 
 ## Status
 
-The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. Planned changes remain in `openspec/changes/` (for example `acceptance-checker`, `checker-isolation`, `factory-controller`); the controller is not implemented yet.
+The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. Planned changes remain in `openspec/changes/` (for example `factory-panel`, `seeded-defect-demo`, `submission-pack`); `factory-controller` is implemented and archived (main specs: `openspec/specs/factory-run-control/`, `openspec/specs/run-evidence/`).
 
 ### Layout and commands
 
@@ -39,6 +39,7 @@ The change `button-component` is implemented and archived: the project scaffold 
 - `npm run dev` serves the demo, `npm run build` writes it to `dist/`, `npm run typecheck` runs `tsc --noEmit`, `npm test` runs Vitest once (`npm test -- src/button` for one area).
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy, isolation record (`npm run isolation:verify`; tests `npm test -- factory/isolation`; `docs/isolation.md`).
 - `checker/`: the independent acceptance checker (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
+- `factory/`: the controller (`controller.ts`, `core/`, `executors/`, `planner.ts`, `api.ts`, `cli.ts`; `npm run factory -- run|decide|status|serve`; tests `npm test -- factory`; `docs/factory.md`). Run evidence goes to git-ignored `runs/`.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.
 
 ## Workflow

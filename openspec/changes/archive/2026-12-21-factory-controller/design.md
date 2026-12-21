@@ -22,7 +22,8 @@ Requirements are in the two specs of this change. The controller sits between th
 - **Attempt commits:** the controller, not the agent, commits workspace changes to a `factory/<run-id>` branch, so SHAs are produced by trusted code.
 - **API:** Node HTTP server on 127.0.0.1, JSON endpoints plus Server-Sent Events for the event stream. Chosen over WebSockets for simplicity.
 - **No time limit:** by owner decision a run is bounded only by the attempt limit (and the budget). There is no run deadline and no per-process timeout; stop kills the process group.
-- **Budget:** required config value `budgetUsd`, passed to the executor CLI's own budget option (name confirmed during implementation) and checked by the controller.
+- **Budget:** required config value `budgetUsd`. The executor CLI's budget option (`--max-budget-usd` for `claude -p`, confirmed against `claude --help`) limits a single invocation only, and the controller does not parse the CLI output for actual spend. So the controller splits the run budget evenly over the maximum number of attempts (`budgetUsd / (1 + maxFixAttempts)`) and passes that share to each attempt; the sum can never exceed the run budget. Unspent budget of one attempt does not carry over. Exact spend tracking (for example from `--output-format json`) is a possible later refinement.
+- **Executor failures:** an executor that cannot be started (for example the executable is missing) is an environment problem: the run ends as `environment-error` and the attempt is not counted. An executor that starts and exits non-zero is not trusted either way: its exit code is only logged, the controller still commits the workspace and the checker decides, because the executor's own report is never evidence of correctness.
 
 ## Risks / Trade-offs
 
