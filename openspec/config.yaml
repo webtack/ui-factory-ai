@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  Language: English
+  All artifacts must be written in English.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+skillsScope: project
+
+rules:
+  tasks:
+    - Every task that adds or changes public code includes English comments and JSDoc/PHPDoc, and states it in its verification.
+    - Every task group that changes public behaviour updates the matching `docs/` pages and examples itself, instead of deferring documentation to a final group.
+    - Before a task is marked done, check that its code is commented and its docs are updated.
+    - "`docs/` describes what exists and works now (setup, configuration, running, everyday use, with concrete examples); plans live in OpenSpec changes."
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
