@@ -11,7 +11,7 @@
 - [ ] 2.1 Define the executor contract and implement the stub executor; verify a test that a full run passes through all states with the stub and no model call.
 - [ ] 2.2 Implement the Claude Code executor adapter using the `checker-isolation` workspace and policy; verify with a recorded dry run (no live model) that the generated command, environment and settings match the policy.
 - [ ] 2.3 Implement the planner step with `zod` card validation and manual bypass; verify tests for valid output, invalid output and bypass.
-- [ ] 2.4 Integrate the checker snapshot run and exit-code mapping (0, 1, 2); verify tests: exit 1 leads to `rejected`, exit 2 to `environment-error` without consuming an attempt.
+- [ ] 2.4 Take the approved checker digest as a separate input, refuse to start on a mismatch, integrate the checker snapshot run and exit-code mapping (0, 1, 2); verify tests: a wrong digest does not start the run, exit 1 leads to `rejected`, exit 2 to `environment-error` without consuming an attempt.
 
 ## 3. Limits, stop, evidence
 

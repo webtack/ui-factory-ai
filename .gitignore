@@ -27,3 +27,9 @@ npm-debug.log*
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Acceptance checker output
+acceptance-report/
+
+# Read-only checker snapshots (see docs/checker.md)
+.factory/

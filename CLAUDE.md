@@ -26,17 +26,18 @@ Check order: cheap first (format, types, build), then unit tests, browser behavi
 
 ### Proposed stack (a recommendation, not a requirement)
 
-React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviour), axe-core (accessibility). Storybook is not planned. Implemented so far: React, TypeScript, Vite, Vitest. Playwright and axe-core are not added yet.
+React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviour), axe-core (accessibility). Storybook is not planned. Implemented so far: React, TypeScript, Vite, Vitest. Playwright and axe-core are root devDependencies used only by `checker/`.
 
 ## Status
 
-The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. Six planned changes remain in `openspec/changes/` (for example `acceptance-checker`, `checker-isolation`, `factory-controller`); the checker, Playwright, axe-core and the controller are not implemented yet.
+The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. Planned changes remain in `openspec/changes/` (for example `acceptance-checker`, `checker-isolation`, `factory-controller`); the controller is not implemented yet.
 
 ### Layout and commands
 
 - `src/button/`: `Button.tsx`, `button.css`, `Button.test.tsx` (jsdom unit tests; they do not prove real keyboard behaviour).
 - `demo/`: the demo page. Its `data-testid` values (`save-button`, `save-counter`, `save-button-disabled`, `disabled-counter`) are a public contract for the checker; changing them needs a spec change.
 - `npm run dev` serves the demo, `npm run build` writes it to `dist/`, `npm run typecheck` runs `tsc --noEmit`, `npm test` runs Vitest once (`npm test -- src/button` for one area).
+- `checker/`: the independent acceptance checker (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.
 
 ## Workflow

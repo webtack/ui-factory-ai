@@ -9,6 +9,7 @@ The first component is an accessible **Save button**. The agent saying "done" do
 - [goal.md](goal.md): the original goal of the assignment (Ukrainian, a seed input).
 - [project-card.md](project-card.md): the project card (Ukrainian, a seed input).
 - [button.md](button.md): the Save button: props, states, keyboard behaviour, demo page contract.
+- [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
 
 ## Setup
 
@@ -27,9 +28,12 @@ npm install
 | `npm run typecheck` | Type-checks the project with `tsc --noEmit`. |
 | `npm test` | Runs all unit tests once. |
 | `npm test -- src/button` | Runs only the button tests. |
+| `npm run check:acceptance` | Builds the project and runs the independent browser checks (needs `npx playwright install chromium` once). |
+| `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 
 ## Project layout
 
 - `src/button/`: the `Button` component, its CSS and its unit tests.
 - `demo/`: the demo page (`index.html`, `main.tsx`) that exercises the button.
+- `checker/`: the independent acceptance checker with its fixtures and self-tests.
 - `docs/`: this documentation.

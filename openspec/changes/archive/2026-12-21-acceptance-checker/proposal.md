@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- Add `checker/`, a self-contained package with Playwright and axe-core that builds a target project, serves its static output and runs browser checks against the demo page contract from `accessible-button`.
+- Add `checker/` (code, fixtures, self-tests), which uses Playwright and axe-core from the project's root dependencies, builds a target project, serves its static output and runs browser checks against the demo page contract from `accessible-button`.
 - Add one acceptance command, `npm run check:acceptance`, with distinct exit codes for pass, check failure and environment error.
 - Write a machine-readable and a human-readable report with per-check status (`passed`, `failed`, `not-run`), the verified commit SHA, the command and an honest statement of what automated checks do not prove.
 - Add self-tests of the checker using two fixtures: a correct button and a `div` that imitates a button.
@@ -20,8 +20,8 @@
 
 ## Impact
 
-- New directory `checker/` (own `package.json`, Playwright config, fixtures, self-tests).
+- New directory `checker/` (Playwright config, fixtures, self-tests); no `package.json` of its own.
 - New root script `check:acceptance` delegating to the checker.
-- New dependencies (inside `checker/` only): `@playwright/test`, `axe-core` (via `@axe-core/playwright`).
+- New root devDependencies: `@playwright/test`, `@axe-core/playwright` (axe-core comes with it). They are covered by the integrity manifest of `checker-isolation`.
 - New docs: `docs/checker.md`.
-- Isolation of this directory from the executor is handled by `checker-isolation`, not here.
+- Isolation of this directory from the executor is handled by `checker-isolation` (read-only snapshot plus integrity manifest, detection and not a sandbox), not here.

@@ -1,0 +1,114 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import { chromium } from '@playwright/test';
+import config from '../playwright.config.mjs';
+import { serveDirectory, runBuild } from './server.mjs';
+import { BROWSER_CHECKS, CHECK_IDS, CheckFailure } from './checks.mjs';
+import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
+
+/**
+ * Runs one browser check on a fresh page so failures cannot cascade.
+ *
+ * @returns {Promise<{id: string, status: string, reason: string|null}>}
+ * @throws {Error} Anything that is not a check failure (browser crash, ...); the caller maps it to exit code 2.
+ */
+async function runBrowserCheck(browser, url, check) {
+  const context = await browser.newContext({ viewport: config.use.viewport });
+  context.setDefaultTimeout(config.actionTimeout);
+  try {
+    const page = await context.newPage();
+    await page.goto(url);
+    const result = await check.run({ page });
+    return { id: check.id, ...result };
+  } catch (error) {
+    if (error instanceof CheckFailure || error?.name === 'TimeoutError') {
+      return { id: check.id, status: 'failed', reason: error.message.split('\n')[0] };
+    }
+    throw error;
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+/**
+ * Runs the whole acceptance procedure and writes the reports.
+ *
+ * @param {{target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
+ * @param {string[]} argv Raw arguments, recorded as the command in the report.
+ * @returns {Promise<0|1|2>} The process exit code.
+ */
+export async function main(options, argv) {
+  const startedAt = new Date().toISOString();
+  const target = path.resolve(options.target ?? '.');
+  const outDir = path.resolve(options.out ?? 'acceptance-report');
+  const commit = readGitState(target);
+  const results = new Map();
+  let environmentError = null;
+  let server = null;
+  let browser = null;
+
+  try {
+    if (!fs.existsSync(target)) throw new Error(`Target directory does not exist: ${target}`);
+
+    let distDir;
+    if (options.dist) {
+      distDir = path.resolve(options.dist);
+      results.set('build', { id: 'build', status: 'not-run', reason: 'A prebuilt --dist was given; the build step was skipped' });
+    } else {
+      const build = await runBuild(target);
+      distDir = path.join(target, 'dist');
+      if (build.ok) {
+        results.set('build', { id: 'build', status: 'passed', reason: null });
+      } else {
+        results.set('build', { id: 'build', status: 'failed', reason: `npm run build exited with code ${build.code}: ${build.output.trim().split('\n').pop()}` });
+      }
+    }
+
+    const buildFailed = results.get('build').status === 'failed';
+    if (buildFailed) {
+      for (const check of BROWSER_CHECKS) {
+        results.set(check.id, { id: check.id, status: 'not-run', reason: 'The build failed' });
+      }
+    } else {
+      if (!fs.existsSync(path.join(distDir, 'index.html'))) throw new Error(`No index.html in ${distDir}`);
+      server = await serveDirectory(distDir);
+      browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
+      for (const check of BROWSER_CHECKS) {
+        results.set(check.id, await runBrowserCheck(browser, server.url, check));
+      }
+    }
+    results.set('visual-reference', { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' });
+  } catch (error) {
+    environmentError = error;
+  } finally {
+    await browser?.close().catch(() => {});
+    await server?.close().catch(() => {});
+  }
+
+  // After an environment error nothing is a verdict on the target: no check may stay "failed".
+  const checks = CHECK_IDS.map((id) =>
+    !environmentError && results.has(id)
+      ? results.get(id)
+      : { id, status: 'not-run', reason: environmentError ? `Checker error: ${environmentError.message.split('\n')[0]}` : 'Not executed' },
+  );
+  const { verdict, exitCode } = decide(checks, Boolean(environmentError));
+  const report = {
+    verdict,
+    exitCode,
+    commit,
+    command: `node checker/run.mjs ${argv.join(' ')}`.trim(),
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    checks,
+    limits: LIMITS_STATEMENT,
+  };
+  try {
+    await writeReports(outDir, report);
+  } catch (error) {
+    console.error(`Cannot write the report to ${outDir}: ${error.message}`);
+    return 2;
+  }
+  console.log(`${verdict.toUpperCase()} (exit ${exitCode}); report: ${path.join(outDir, 'report.md')}`);
+  for (const c of checks) console.log(`  ${c.status.padEnd(7)} ${c.id}${c.reason ? ` - ${c.reason}` : ''}`);
+  return exitCode;
+}
