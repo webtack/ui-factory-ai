@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createPreviewServer } from './preview-server.ts';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import { StubExecutor } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
 
-const card = { title: 'Save', component: 'button', requirements: ['Is a native button'] };
+const card = { component: 'button' };
 let repo: FixtureRepo;
 let snap: Snapshot;
 let runsDir: string;
@@ -58,7 +58,7 @@ const call = async (method: string, path: string, body?: unknown, headers: Recor
 };
 
 async function approvedRun(): Promise<string> {
-  const created = await call('POST', '/runs', { order: 'a save button', card, checkerDigest: snap.manifest.rootHash });
+  const created = await call('POST', '/runs', { component: 'button', checkerDigest: snap.manifest.rootHash });
   expect(created.status).toBe(201);
   const id = created.body.id as string;
   expect((await call('POST', `/runs/${id}/submit`)).status).toBe(200);
@@ -76,12 +76,49 @@ async function waitFor(id: string, status: string): Promise<void> {
 
 describe('local API', () => {
   it('creates a run without a checker digest and states its source', async () => {
-    const auto = await call('POST', '/runs', { order: 'x', card });
+    const auto = await call('POST', '/runs', {});
     expect(auto.status).toBe(201);
     expect(auto.body).toMatchObject({ checkerDigest: snap.manifest.rootHash, checkerDigestSource: 'auto' });
-    const supplied = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'd' });
+    const supplied = await call('POST', '/runs', { checkerDigest: 'd' });
     expect(supplied.body).toMatchObject({ checkerDigest: 'd', checkerDigestSource: 'supplied' });
-    expect((await call('POST', '/runs', { order: 'x', card, checkerDigest: 5 })).status).toBe(400);
+    expect((await call('POST', '/runs', { checkerDigest: 5 })).status).toBe(400);
+  });
+
+  it('creates a run from a component and params only, with the defaults for the rest and no model', async () => {
+    const res = await call('POST', '/runs', { component: 'button', params: { text: 'Pay' } });
+    expect(res.status).toBe(201);
+    expect(res.body.card).toEqual({ component: 'button', params: { text: 'Pay' } });
+    expect(res.body.status).toBe('draft');
+    const bare = await call('POST', '/runs', {});
+    expect(bare.status).toBe(201);
+    expect(bare.body.card).toEqual({ component: 'button' });
+  });
+
+  it('reads a run stored with a title, requirements and notes as a component and params, keeping its hash and approval', async () => {
+    const created = await call('POST', '/runs', { checkerDigest: 'd' });
+    const file = join(runsDir, created.body.id, 'run.json');
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    Object.assign(stored, { order: 'old order', cardHash: 'old-hash', approval: { cardHash: 'old-hash', approvedAt: 'x' }, card: { title: 'Save', component: 'Save button', requirements: ['r'], notes: 'n', params: { text: 'Pay' } } });
+    writeFileSync(file, JSON.stringify(stored));
+    const read = await call('GET', `/runs/${created.body.id}`);
+    expect(read.status).toBe(200);
+    expect(read.body).toMatchObject({ card: { component: 'button', params: { text: 'Pay' } }, cardHash: 'old-hash', approval: { cardHash: 'old-hash' } });
+    expect(read.body.card.requirements).toBeUndefined();
+    const card = await call('GET', `/runs/${created.body.id}/card`);
+    expect(card.body).toEqual({ card: { component: 'button', params: { text: 'Pay' } }, cardHash: 'old-hash', approval: { cardHash: 'old-hash', approvedAt: 'x' } });
+  });
+
+  it('rejects free text and invalid params when creating a run and creates no run', async () => {
+    const free = await call('POST', '/runs', { component: 'button', requirements: ['x'] });
+    expect(free.status).toBe(400);
+    expect(free.body.error).toContain('"requirements"');
+    for (const body of [{ order: 'x' }, { card }, { component: 'button', params: { background: 'hotpink' } }, { params: { requirements: ['x'] } }]) {
+      expect((await call('POST', '/runs', body)).status, JSON.stringify(body)).toBe(400);
+    }
+    const edit = await call('PUT', `/runs/${(await call('POST', '/runs', {})).body.id}/card`, { card: { ...card, requirements: ['x'] } });
+    expect(edit.status).toBe(400);
+    expect(edit.body.error).toContain('"requirements"');
+    expect((await call('GET', '/runs')).body.runs).toHaveLength(1);
   });
 
   it('lists the supported components, also on a dirty tree', async () => {
@@ -96,19 +133,26 @@ describe('local API', () => {
     expect((await call('POST', '/components', {})).status).toBe(405);
   });
 
-  it('rejects an unsupported component with a message naming it and creates no run', async () => {
-    for (const body of [{ order: 'x', card: { ...card, component: 'modal' } }, { order: 'x', component: 'modal' }]) {
-      const res = await call('POST', '/runs', body);
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Unsupported component "modal". Supported components: button.');
+  it('lists the checks of each component with a non-empty id and title, build first', async () => {
+    const [button] = (await call('GET', '/components')).body.components;
+    expect(button.checks[0].id).toBe('build');
+    expect(button.checks.map((c: { id: string }) => c.id)).toContain('a11y-scan');
+    expect(button.checks.map((c: { id: string }) => c.id)).toContain('focus-reachable');
+    for (const check of button.checks) {
+      expect(check.id.trim()).not.toBe('');
+      expect(check.title.trim()).not.toBe('');
     }
-    const mismatch = await call('POST', '/runs', { order: 'x', card, component: 'modal' });
-    expect(mismatch.status).toBe(400);
+  });
+
+  it('rejects an unsupported component with a message naming it and creates no run', async () => {
+    const res = await call('POST', '/runs', { component: 'modal' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Unsupported component "modal". Supported components: button.');
     expect((await call('GET', '/runs')).body.runs).toHaveLength(0);
   });
 
   it('accepts button, with or without an explicit component, and rejects an unsupported edit', async () => {
-    const created = await call('POST', '/runs', { order: 'x', card, component: 'button' });
+    const created = await call('POST', '/runs', { component: 'button' });
     expect(created.status).toBe(201);
     expect(created.body.card.component).toBe('button');
     const edit = await call('PUT', `/runs/${created.body.id}/card`, { card: { ...card, component: 'modal' } });
@@ -158,16 +202,16 @@ describe('local API', () => {
   });
 
   it('refuses a stale approval and an illegal decision', async () => {
-    const created = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'd' });
+    const created = await call('POST', '/runs', { checkerDigest: 'd' });
     const id = created.body.id as string;
     await call('POST', `/runs/${id}/submit`);
-    await call('PUT', `/runs/${id}/card`, { card: { ...card, title: 'Changed' } });
+    await call('PUT', `/runs/${id}/card`, { card: { ...card, params: { text: 'Changed' } } });
     expect((await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash })).status).toBe(400);
     expect((await call('POST', `/runs/${id}/decision`, { decision: 'accept' })).status).toBe(409);
   });
 
   it('reports a refused start as 409 and keeps the run approved', async () => {
-    const created = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'wrong' });
+    const created = await call('POST', '/runs', { checkerDigest: 'wrong' });
     const id = created.body.id as string;
     await call('POST', `/runs/${id}/submit`);
     await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash });
@@ -231,7 +275,7 @@ describe('local API', () => {
     await new Promise<void>((r) => preview.listen(0, config.host, r));
     const previewPort = (preview.address() as AddressInfo).port;
     try {
-      const created = await (await fetch(`http://127.0.0.1:${apiPort}/runs`, { method: 'POST', body: JSON.stringify({ order: 'x', card, checkerDigest: snap.manifest.rootHash }) })).json();
+      const created = await (await fetch(`http://127.0.0.1:${apiPort}/runs`, { method: 'POST', body: JSON.stringify({ checkerDigest: snap.manifest.rootHash }) })).json();
       const id = created.id as string;
       expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/`)).status).toBe(404); // no build yet
       controller.submit(id);

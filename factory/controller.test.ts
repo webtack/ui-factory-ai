@@ -13,7 +13,7 @@ import { StubExecutor, type StubScript } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
 
-const card = { title: 'Save button', component: 'button', requirements: ['Is a native button', 'Works with Enter and Space'] };
+const card = { component: 'button' };
 
 let repo: FixtureRepo;
 let snap: Snapshot;
@@ -58,7 +58,7 @@ function setup(checker: CheckerRunner, script?: StubScript, overrides: Record<st
 }
 
 async function approved(controller: FactoryController, digest = snap.manifest.rootHash) {
-  const run = await controller.createRun({ order: 'a save button', card, checkerDigest: digest });
+  const run = await controller.createRun({ checkerDigest: digest });
   controller.submit(run.id);
   controller.approve(run.id, run.cardHash);
   return run.id;
@@ -100,7 +100,7 @@ describe('stub run', () => {
 describe('automatic checker digest', () => {
   it('computes the digest from the snapshot of HEAD and records its source in both records', async () => {
     const controller = setup(fakeChecker([0]));
-    const created = await controller.createRun({ order: 'a save button', card });
+    const created = await controller.createRun({});
     expect(created.checkerDigest).toBe(snap.manifest.rootHash);
     expect(created.checkerDigestSource).toBe('auto');
     controller.submit(created.id);
@@ -115,7 +115,7 @@ describe('automatic checker digest', () => {
   it('creates the snapshot when none exists yet', async () => {
     removeSnapshot(repo.dir, repo.sha);
     const controller = setup(fakeChecker([0]));
-    const created = await controller.createRun({ order: 'x', card });
+    const created = await controller.createRun({});
     expect(created.checkerDigest).toBe(snap.manifest.rootHash);
     expect(existsSync(join(repo.dir, '.factory', 'snapshots', repo.sha, 'manifest.json'))).toBe(true);
   });
@@ -123,7 +123,7 @@ describe('automatic checker digest', () => {
   it('refuses to compute a digest on a dirty tree', async () => {
     const controller = setup(fakeChecker([0]));
     writeFileSync(join(repo.dir, 'uncommitted.txt'), 'x');
-    await expect(controller.createRun({ order: 'x', card })).rejects.toThrow(/uncommitted/);
+    await expect(controller.createRun({})).rejects.toThrow(/uncommitted/);
   });
 
   it('records a supplied digest as supplied and still refuses a mismatch', async () => {
@@ -141,7 +141,7 @@ describe('automatic checker digest', () => {
       chmodSync(file, 0o644);
       writeFileSync(file, 'export const checks = [];\n');
     });
-    const created = await controller.createRun({ order: 'x', card });
+    const created = await controller.createRun({});
     controller.submit(created.id);
     controller.approve(created.id, created.cardHash);
     const run = await controller.start(created.id);
@@ -206,7 +206,7 @@ describe('refusals', () => {
 
   it('refuses to start a run that is not approved', async () => {
     const controller = setup(fakeChecker([0]));
-    const run = await controller.createRun({ order: 'x', card, checkerDigest: snap.manifest.rootHash });
+    const run = await controller.createRun({ checkerDigest: snap.manifest.rootHash });
     await expect(controller.start(run.id)).rejects.toThrow(/not "approved"/);
   });
 });
@@ -299,7 +299,7 @@ describe('stop', () => {
 describe('component registry', () => {
   it('rejects an unsupported component at creation and creates no run', async () => {
     const controller = setup(fakeChecker([0]));
-    const error = await controller.createRun({ order: 'x', card: { ...card, component: 'modal' }, checkerDigest: snap.manifest.rootHash }).catch((e) => e);
+    const error = await controller.createRun({ component: 'modal', checkerDigest: snap.manifest.rootHash }).catch((e) => e);
     expect(error).toBeInstanceOf(ComponentError);
     expect(error.message).toBe('Unsupported component "modal". Supported components: button.');
     expect(controller.store.list()).toHaveLength(0);
@@ -307,17 +307,10 @@ describe('component registry', () => {
 
   it('accepts button, defaults a missing component and reads the legacy value as button', async () => {
     const controller = setup(fakeChecker([0]));
-    const given = await controller.createRun({ order: 'x', card, checkerDigest: 'd' });
+    const given = await controller.createRun({ checkerDigest: 'd' });
     expect(given.card.component).toBe('button');
-    const { component: _omitted, ...withoutComponent } = card;
-    expect((await controller.createRun({ order: 'x', card: parseCard(withoutComponent), checkerDigest: 'd' })).card.component).toBe('button');
-    expect((await controller.createRun({ order: 'x', card: parseCard({ ...card, component: 'Save button' }), checkerDigest: 'd' })).card.component).toBe('button');
-  });
-
-  it('refuses a requested component that differs from the card', async () => {
-    const controller = setup(fakeChecker([0]));
-    await expect(controller.createRun({ order: 'x', card, component: 'modal', checkerDigest: 'd' })).rejects.toThrow('Component "modal" differs from the card\'s component "button".');
-    expect(controller.store.list()).toHaveLength(0);
+    expect(parseCard({}).component).toBe('button');
+    expect(parseCard({ component: 'Save button' }).component).toBe('button');
   });
 
   it('rejects an edit to an unsupported component and leaves the run unchanged', async () => {
@@ -364,7 +357,7 @@ describe('component params', () => {
 
   it('rejects a card with params outside the declaration at creation and creates no run', async () => {
     const controller = setup(fakeChecker([0]));
-    const error = await controller.createRun({ order: 'x', card: { ...card, params: { background: 'hotpink' } }, checkerDigest: 'd' }).catch((e) => e);
+    const error = await controller.createRun({ params: { background: 'hotpink' }, checkerDigest: 'd' }).catch((e) => e);
     expect(error).toBeInstanceOf(ComponentError);
     expect(error.message).toContain('background: "hotpink" is not allowed; use one of: white, navy, red, yellow');
     expect(controller.store.list()).toHaveLength(0);
@@ -372,7 +365,7 @@ describe('component params', () => {
 
   it('rejects an invalid edit and leaves the run unchanged; a changed colour voids the approval', async () => {
     const controller = setup(fakeChecker([0]));
-    const run = await controller.createRun({ order: 'x', card: { ...card, params }, checkerDigest: snap.manifest.rootHash });
+    const run = await controller.createRun({ params, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
     controller.approve(run.id, run.cardHash);
     const before = controller.store.read(run.id);
@@ -385,7 +378,7 @@ describe('component params', () => {
     const seen: (Record<string, string> | undefined)[] = [];
     const inner = fakeChecker([0]);
     const controller = setup(async (input) => (seen.push(input.params), inner(input)));
-    const run = await controller.createRun({ order: 'x', card: { ...card, params }, checkerDigest: snap.manifest.rootHash });
+    const run = await controller.createRun({ params, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
     controller.approve(run.id, run.cardHash);
     await controller.start(run.id);
@@ -411,7 +404,7 @@ describe('component params', () => {
       executorFor: () => { const stub = new StubExecutor(); const run = stub.run.bind(stub); stub.run = (input) => (seen.push(input.params), run(input)); return stub; },
     });
     const ordered = { text: 'Pay', background: 'red', color: 'yellow', size: 'small' };
-    const run = await controller.createRun({ order: 'x', card: { ...card, params: ordered }, checkerDigest: snap.manifest.rootHash });
+    const run = await controller.createRun({ params: ordered, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
     controller.approve(run.id, run.cardHash);
     await controller.start(run.id);

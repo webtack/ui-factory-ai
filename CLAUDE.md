@@ -22,7 +22,7 @@ The first (and only planned) scope is a single component class: a **"Save" butto
 
 `Approved requirement (human)` -> `Executor agent (code, examples, tests)` -> `Checker (independent checks)` -> `Report (tests, logs, verdict)` -> pass: `Human decision` -> `Publication`; fail: `Rejection` -> back to the executor.
 
-Check order: cheap first (format, types, build), then unit tests, browser behaviour, accessibility, visual comparison (only with a reference), then review.
+Check order: cheap first (format, types, build), then unit tests, browser behaviour, accessibility, then review. Screenshots are not compared: there is no reference-image mechanism, so no visual check exists.
 
 ### Proposed stack (a recommendation, not a requirement)
 
@@ -39,7 +39,7 @@ The change `button-component` is implemented and archived: the project scaffold 
 - `npm run dev` serves the demo, `npm run build` writes it to `dist/`, `npm run typecheck` runs `tsc --noEmit`, `npm test` runs Vitest once (`npm test -- src/button` for one area).
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy, isolation record (`npm run isolation:verify`; tests `npm test -- factory/isolation`; `docs/isolation.md`).
 - `checker/`: the independent acceptance checker; shared code in `lib/`, one folder per supported component in `components/<id>/` (today `button`; the folder layout is the component registry the controller reads) (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
-- `factory/`: the controller (`controller.ts`, `core/`, `executors/`, `planner.ts`, `api.ts`, `cli.ts`; `npm run factory -- run|decide|status|serve`; tests `npm test -- factory`; `docs/factory.md`). Run evidence goes to git-ignored `runs/`.
+- `factory/`: the controller (`controller.ts`, `core/`, `executors/`, `api.ts`, `cli.ts`; `npm run factory -- run|decide|status|serve`; tests `npm test -- factory`; `docs/factory.md`). Run evidence goes to git-ignored `runs/`.
 - `scripts/demo/`: the seeded defect demo (`npm run demo`; tests `npm test -- scripts`; `docs/demo.md`); the defective button lives on the branch `demo/defect`, the recorded runs in `evidence/`.
 - `panel/`: the web panel (npm workspace; `npm run build -w panel`, `npm test -w panel`, `npm run test:e2e -w panel`); `factory serve` serves it; `docs/panel.md` describes it.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.

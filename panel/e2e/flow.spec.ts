@@ -10,13 +10,16 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The order is submitted without a digest: the controller computes it from the snapshot of HEAD.
   await page.goto('/');
 
-  // Screen 1: order with a hand-written card. The component comes from the controller's list.
+  // Screen 1: the order is a component and its params; there is no free text. The component comes from the controller's list.
   await expect(page.getByLabel('Component')).toHaveValue('button');
   await expect(page.getByLabel('Component').locator('option')).toHaveText(['Button']);
-  await page.getByLabel('What should be built?').fill('An accessible Save button');
-  await page.getByLabel(/I write the requirement card myself/).check();
-  await page.getByLabel('Card title').fill('Accessible Save button');
-  await page.getByLabel(/Behaviour, constraints/).fill('Is a native button\nReachable with Tab');
+  await expect(page.getByLabel('What should be built?')).toHaveCount(0);
+  await expect(page.getByLabel('Stack')).toHaveCount(0);
+  // The checks the checker will run for the component are shown read-only before the run is created.
+  const checkList = page.getByRole('list', { name: 'Checks that will verify the result' });
+  await expect(checkList).toContainText('build');
+  await expect(checkList).toContainText('focus-reachable');
+  await expect(checkList).toContainText('a11y-scan');
 
   // The parameters are pre-filled with the defaults; this order sets a text and colours, and a low-contrast pair warns.
   await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Зберегти');
@@ -25,11 +28,11 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await page.getByLabel('Text', { exact: true }).fill('Pay');
   await page.getByLabel('Background colour').selectOption('yellow');
   await expect(page.getByTestId('contrast-warning')).toContainText('the checker decides');
-  await expect(page.getByRole('button', { name: 'Create run with this card' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Create run' })).toBeEnabled();
   await page.getByLabel('Background colour').selectOption('red');
   await expect(page.getByTestId('contrast-warning')).toHaveCount(0);
   await page.getByLabel('Size').selectOption('xl');
-  await page.getByRole('button', { name: 'Create run with this card' }).click();
+  await page.getByRole('button', { name: 'Create run' }).click();
   await expect(page.getByText('Not approved')).toBeVisible();
   // The card shown for approval carries the ordered params.
   await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Pay');
@@ -38,7 +41,9 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   const runId = new URL(page.url()).hash.slice('#run='.length);
   const created = (await (await page.request.get(`/runs/${runId}`)).json()) as { card: { params: Record<string, string> } };
   expect(created.card.params).toEqual({ text: 'Pay', background: 'red', color: 'white', size: 'xl' });
-  await expect(page.getByTestId('card-component')).toContainText('button');
+  await expect(page.getByTestId('card-component')).toContainText('Button');
+  // The card carries the same checks, and they are not editable.
+  await expect(page.getByRole('list', { name: 'Checks that will verify the result' })).toContainText('focus-reachable');
   await expect(page.getByTestId('checker-digest')).toContainText(digest.slice(0, 12));
   await expect(page.getByTestId('checker-digest')).toContainText('automatic');
   await page.getByRole('button', { name: 'Approve and run' }).click();
@@ -49,11 +54,16 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(verdict).toContainText('Checks passed, awaiting human acceptance');
   await expect(page.getByTestId('verdict')).not.toContainText(/published|accepted/i);
 
-  // The checks table: the visual reference was not run, and is not shown as passed.
-  const visual = page.getByRole('row', { name: /visual-reference/ });
-  await expect(visual).toContainText('not run');
+  // The checks table has no visual-reference row.
   await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('passed');
-  await expect(page.getByText(/2 passed, 0 failed, 1 not run/)).toBeVisible();
+  await expect(page.getByRole('row', { name: /visual-reference/ })).toHaveCount(0);
+  await expect(page.getByText(/3 passed, 0 failed, 0 not run/)).toBeVisible();
+
+  // The changes of the attempt are a list of changed files; the full diff is collapsed behind it.
+  const changed = page.getByRole('list', { name: 'Changed files' });
+  await expect(changed).toContainText('dist/index.html');
+  await expect(page.getByText('Full diff')).toBeVisible();
+  await expect(page.getByLabel('Diff')).toBeHidden();
   await expect(page.getByTestId('sha')).toHaveText(/^[0-9a-f]{40}$/);
 
   // Attempt 1 was rejected by the checker, so the verified result is the fix attempt 2.
@@ -78,6 +88,5 @@ test('components that cannot be loaded block the order', async ({ page }) => {
   await page.route('**/components', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"controller down"}' }));
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('controller down');
-  await page.getByLabel('What should be built?').fill('An accessible Save button');
-  await expect(page.getByRole('button', { name: 'Draft the card' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create run' })).toBeDisabled();
 });

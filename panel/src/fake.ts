@@ -1,4 +1,4 @@
-import type { Attempt, Card, Check, Client, Component, ParamDeclaration, Results, Run, RunEvent, Status } from './api.ts';
+import type { Attempt, Card, Check, CheckInfo, Client, Component, ParamDeclaration, Results, Run, RunEvent, Status } from './api.ts';
 
 /** The declaration of the `button` component as the checker owns it (same ids, values and defaults). */
 export const BUTTON_DECLARATION: ParamDeclaration = {
@@ -23,8 +23,16 @@ export const BUTTON_DECLARATION: ParamDeclaration = {
   ],
 };
 
-/** The fake controller's default component list: `button` with its parameters. */
-export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', declaration: BUTTON_DECLARATION };
+/** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
+export const BUTTON_CHECKS: CheckInfo[] = [
+  { id: 'build', title: 'The project builds with npm run build' },
+  { id: 'focus-reachable', title: 'Button can be reached with Tab' },
+  { id: 'activate-enter', title: 'Enter activates the button once' },
+  { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations' },
+];
+
+/** The fake controller's default component list: `button` with its parameters and checks. */
+export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', declaration: BUTTON_DECLARATION, checks: BUTTON_CHECKS };
 
 /** In-memory stand-in for the controller, used by component tests. State changes only when a test or an action says so. */
 export interface FakeServer {
@@ -42,9 +50,9 @@ export interface FakeServer {
 
 /** A run record with sensible defaults. */
 export function makeRun(patch: Partial<Run> = {}): Run {
-  const card: Card = { title: 'Accessible Save button', component: 'button', requirements: ['Is a native button', 'Works with Enter and Space'] };
+  const card: Card = { component: 'button' };
   return {
-    id: 'run-1', order: 'Save button', status: 'draft', card, cardHash: 'a'.repeat(64), approval: null,
+    id: 'run-1', status: 'draft', card, cardHash: 'a'.repeat(64), approval: null,
     limits: { maxFixAttempts: 2, budgetUsd: 5 }, checkerDigest: 'c'.repeat(64), checkerDigestSource: 'auto', attempts: [], note: null, ...patch,
   };
 }
@@ -72,8 +80,8 @@ export function fakeClient(server: FakeServer): Client {
     }) as Results,
     getEvents: async (_id, after = 0) => server.events.filter((e) => e.seq > after),
     editCard: async (_id, card) => {
-      log(`editCard ${card.title}`);
-      server.run = { ...server.run, card, cardHash: `hash-of-${card.title}`, approval: null, status: server.run.status === 'draft' ? 'draft' : 'awaiting-approval' };
+      log(`editCard ${JSON.stringify(card.params ?? {})}`);
+      server.run = { ...server.run, card, cardHash: `hash-of-${JSON.stringify(card.params ?? {})}`, approval: null, status: server.run.status === 'draft' ? 'draft' : 'awaiting-approval' };
       return server.run;
     },
     submit: async () => { log('submit'); server.run = { ...server.run, status: 'awaiting-approval' }; return server.run; },

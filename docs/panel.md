@@ -27,12 +27,12 @@ The screen follows the run status reported by the controller; reloading the page
 
 ### 1. Order
 
-1. Type the request, choose the component and the stack. The component is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers. When the component declares parameters, the screen shows them below the dropdown, pre-filled with the defaults: a **Text** field, a **Background colour** and a **Text colour** choice offering exactly the palette the controller reports (white, navy, red, yellow) and a **Size** choice (small, normal, extra large). The values go on the card that is drafted for approval, and you can change them again on the card review (a change creates a new version and voids the approval). If the chosen text and background colours have a contrast ratio below 4.5:1, a **Low contrast** warning appears next to the controls. It never blocks the order: the checker (`param-contrast`) decides whether the pair is acceptable, and a rejected pair comes back as a failed check with the measured ratio. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
-2. Press **Draft the card** to let the planner draft the requirement card. If the planner is not available or its output is not a valid card, the panel shows the raw text and the error; tick **I write the requirement card myself**, fill the title and the requirements (one per line) and press **Create run with this card**.
-3. The card is shown with its component (read-only: it is fixed by the order), its behaviour, constraints and acceptance criteria, its version (a hash) and a badge, **Approved** or **Not approved**. Edit it if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
-4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits.
+1. Choose the component. There is no free-text request and no stack choice: an order is a component and its parameters. The component is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers. When the component declares parameters, the screen shows them below the dropdown, pre-filled with the defaults: a **Text** field, a **Background colour** and a **Text colour** choice offering exactly the palette the controller reports (white, navy, red, yellow) and a **Size** choice (small, normal, extra large). The values go on the card, and you can change them again on the card review (a change creates a new version and voids the approval). If the chosen text and background colours have a contrast ratio below 4.5:1, a **Low contrast** warning appears next to the controls. It never blocks the order: the checker (`param-contrast`) decides whether the pair is acceptable, and a rejected pair comes back as a failed check with the measured ratio. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
+2. Below the parameters the panel lists, read-only, **the checks that will verify the result**: the id and title of every check the checker runs for the chosen component (`build`, the component's own checks and the shared ones), as the controller reports them. You cannot add, remove or reword a check; they are code in the checker. If they cannot be read, the panel shows an error and the card cannot be approved. Press **Create run**.
+3. The card is shown by the component's name (read-only: it is fixed by the order) with its parameters, the same list of checks, its version (a hash) and a badge, **Approved** or **Not approved**. Change a parameter if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
+4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits or while the checks cannot be read.
 
-Reference image upload is not supported: no visual reference is given to the checker, so the visual comparison is reported as `not run`.
+The factory does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is shown.
 
 ### 2. Run
 
@@ -40,7 +40,7 @@ Shows the current stage, the attempt number with its limit (`2 of 3`: the initia
 
 ### 3. Result
 
-Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the verified commit SHA, the diff of that attempt, links to the evidence (`report.md`, `report.json`, `checker.log`) and, after a green run, the human decision. A check that did not run is counted as "not run", never as passed.
+Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the verified commit SHA, the changes of that attempt, links to the evidence (`report.md`, `report.json`, `checker.log`) and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed. The changes are a list of the changed files with their added and removed line counts (a binary or renamed file is listed without counts); the full diff is collapsed behind the list under **Full diff**, and an attempt with no changes says so.
 
 ## Status meanings
 
@@ -59,11 +59,11 @@ Automated accessibility checks cover only a subset of problems; a green run does
 
 With the committed project (clean working tree):
 
-1. Open <http://127.0.0.1:4177/>. Order: "An accessible button", component "Button", stack "React + TypeScript (Vite)".
-2. Tick "I write the requirement card myself" and enter the title `Accessible button` and the requirements from `factory/examples/card.json`, one per line. Press **Create run with this card**.
-3. Read the card, see **Not approved**, press **Approve and run**.
+1. Open <http://127.0.0.1:4177/>. Order: component "Button"; optionally change the text, colours or size. Read the list of checks under the parameters.
+2. Press **Create run**.
+3. Read the card and its checks, see **Not approved**, press **Approve and run**.
 4. On the run screen watch `build passed`, then each browser check. If a check fails, the next attempt starts (up to two fixes).
-5. On the result screen the table lists every check; `visual-reference` reads "not run" because no reference image exists. After a green run read the diff and the report, then press **Accept** or **Decline**.
+5. On the result screen the table lists every check with its status. After a green run read the list of changed files (open **Full diff** if needed) and the report, then press **Accept** or **Decline**.
 
 ## Read-only endpoints the panel uses
 
@@ -73,7 +73,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | --- | --- |
 | `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
 | `GET /` and other paths outside `/runs` and `/components` | The built panel (`panel/dist`), `index.html` as the fallback. |
-| `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text). |
+| `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text); the panel turns it into the list of changed files. |
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |
 

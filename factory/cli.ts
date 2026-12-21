@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { createApi, listen } from './api.ts';
@@ -7,12 +6,10 @@ import { createPreviewServer } from './preview-server.ts';
 import { loadConfig, type FactoryConfig } from './config.ts';
 import { FactoryController } from './controller.ts';
 import { parseCard } from './core/card.ts';
-import { generatePolicy } from './isolation/policy.ts';
-import { PlannerError, type Generate } from './planner.ts';
 
 const USAGE = `Usage:
-  factory run --order <text> [--component <id>] [--checker-digest <hash>] --budget <usd> [--card <file.json>] [--yes] [options]
-      Create a run, show the card, ask for approval (or --yes), execute, check, and print the result.
+  factory run [--component <id>] [--params <json>] [--checker-digest <hash>] --budget <usd> [--yes] [options]
+      Create a run from a component and its params, show the card, ask for approval (or --yes), execute, check, and print the result.
   factory decide <run-id> accept|decline [options]
       Record the human decision on a run whose checks passed.
   factory status <run-id> [options]
@@ -26,29 +23,36 @@ Options:
   --runs <dir>             Evidence directory (default runs).
   --port <n>               API port (serve).
   --preview-port <n>       Preview server port (serve, default 4178).
-  --component <id>         Component to build (default button); must be supported by the checker
-                           and, with --card, equal the card's component.
-  --card <file>            Hand-written card JSON; skips the planner.
+  --component <id>         Component to build (default button); must be supported by the checker.
+  --params <json>          Params of the component as a JSON object, e.g. '{"text":"Pay","size":"xl"}';
+                           omitted params take the component's defaults.
   --yes                    Approve the shown card without asking. It never accepts the result.
 
 Exit codes of "run": 0 checks passed, awaiting human decision; 1 any other final status; 2 refused or usage error.
 `;
 
-/** Builds the planner's text generator from `claude -p` (read-only, plan permission mode, budget-limited). */
-function claudeGenerator(config: FactoryConfig): Generate {
-  return async (prompt) => {
-    const env = generatePolicy({ workspaceDir: config.repoRoot, repoRoot: config.repoRoot, snapshotDir: config.repoRoot, sourceEnv: process.env, extraEnvAllow: config.executorEnvAllow }).env;
-    return execFileSync(config.claudeBin, ['-p', prompt, '--permission-mode', 'plan', '--max-budget-usd', String(config.budgetUsd / 10), '--no-session-persistence'], {
-      env, encoding: 'utf8', cwd: config.repoRoot, maxBuffer: 16 * 1024 * 1024,
-    });
-  };
+/**
+ * Reads the `--params` option.
+ *
+ * @returns `undefined` when the option is absent, the params object, or `null` when the value is not a JSON
+ * object of text values or names a field that is not a param of a card (for example `requirements`).
+ * @example
+ * readParams('{"text":"Pay"}'); // { text: 'Pay' }
+ */
+function readParams(value: string | undefined): Record<string, string> | undefined | null {
+  if (value === undefined) return undefined;
+  try {
+    return parseCard({ params: JSON.parse(value) }).params ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * CLI entry point (`npm run factory -- <command>`).
  *
  * @example
- * npm run factory -- run --order "A Save button" --component button --card card.json --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
+ * npm run factory -- run --component button --params '{"text":"Pay"}' --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
  */
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -58,8 +62,8 @@ async function main(argv: string[]): Promise<number> {
       args: rest,
       allowPositionals: true,
       options: {
-        order: { type: 'string' }, 'checker-digest': { type: 'string' }, budget: { type: 'string' },
-        card: { type: 'string' }, component: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
+        'checker-digest': { type: 'string' }, budget: { type: 'string' },
+        component: { type: 'string' }, params: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
         'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
@@ -89,7 +93,7 @@ async function main(argv: string[]): Promise<number> {
     console.error((error as Error).message);
     return 2;
   }
-  const controller = new FactoryController(config, { generate: claudeGenerator(config) });
+  const controller = new FactoryController(config);
 
   try {
     if (command === 'serve') {
@@ -118,12 +122,12 @@ async function main(argv: string[]): Promise<number> {
     }
 
     // run
-    if (!values.order) {
-      console.error('--order is required.\n\n' + USAGE);
+    const params = readParams(values.params);
+    if (params === null) {
+      console.error('--params must be a JSON object of text values, e.g. \'{"text":"Pay"}\'.\n\n' + USAGE);
       return 2;
     }
-    const card = values.card ? parseCard(JSON.parse(readFileSync(values.card, 'utf8'))) : undefined;
-    const run = await controller.createRun({ order: values.order, card, component: values.component, checkerDigest: values['checker-digest'] });
+    const run = await controller.createRun({ component: values.component, params, checkerDigest: values['checker-digest'] });
     controller.submit(run.id);
     console.log(`run ${run.id}\ncard (${run.cardHash}):\n${JSON.stringify(run.card, null, 2)}`);
     let approve = values.yes;
@@ -146,7 +150,7 @@ async function main(argv: string[]): Promise<number> {
     }
     return 1;
   } catch (error) {
-    console.error(error instanceof PlannerError ? `${error.message}\nRaw planner output:\n${error.raw}\nWrite the card by hand and pass --card.` : (error as Error).message);
+    console.error((error as Error).message);
     return 2;
   }
 }

@@ -19,7 +19,6 @@ import type { DigestSource } from './isolation/record.ts';
 import { assertApprovedDigest, DigestMismatchError, verifyManifest } from './isolation/manifest.ts';
 import { generatePolicy, type ExecutorPolicy } from './isolation/policy.ts';
 import { createSnapshot, createWorkspace, readStoredManifest, removeWorkspace, snapshotRoot } from './isolation/snapshot.ts';
-import { planCard, type Generate } from './planner.ts';
 
 /** Pieces that tests replace. */
 export interface ControllerDeps {
@@ -27,24 +26,15 @@ export interface ControllerDeps {
   executorFor?: (policy: ExecutorPolicy, settingsFile: string) => Executor;
   /** Runs the checker; defaults to the pinned snapshot checker. */
   checker?: CheckerRunner;
-  /** Text generator for the planner; without it only manual cards are possible. */
-  generate?: Generate;
 }
 
 /** Input of {@link FactoryController.createRun}. */
 export interface CreateRunInput {
-  /** Free-text order. */
-  order: string;
-  /** A card written by hand. When given, the planner is bypassed. */
-  card?: Card;
-  /**
-   * Registry key of the component to build (default `button`). With a hand-written `card` it must equal the
-   * card's component. The planner is told to plan for this component.
-   */
+  /** Registry key of the component to build (default `button`); it must be supported by the checker. */
   component?: string;
   /**
-   * Params chosen on the order for a card the planner drafts (they replace any `params` the planner proposed).
-   * A hand-written `card` carries its own params, so this is ignored for it. Validated against the component.
+   * Values for the parameters the component declares; an omitted parameter takes its declared default.
+   * Validated against the component's declaration.
    */
   params?: Record<string, string>;
   /**
@@ -62,7 +52,7 @@ export interface CreateRunInput {
  *
  * @example
  * const controller = new FactoryController(config);
- * const run = await controller.createRun({ order, card }); // digest computed from HEAD (source 'auto')
+ * const run = await controller.createRun({ component: 'button', params: { text: 'Pay' } }); // digest computed from HEAD (source 'auto')
  * controller.submit(run.id);
  * controller.approve(run.id, run.cardHash);
  * await controller.start(run.id);
@@ -85,28 +75,24 @@ export class FactoryController {
   }
 
   /**
-   * Creates a run in `draft`. With `card` the planner is bypassed; otherwise the planner drafts it.
+   * Creates a run in `draft` whose card is the component with the given params. No language model is
+   * involved: the card is built from the input alone.
    *
    * Without `checkerDigest` the working tree must be clean; the snapshot of `HEAD` is created (or reused)
    * and its manifest root hash becomes the run's digest with source `auto`.
    *
-   * The card's component must be supported by the checker at `HEAD`; no run is created otherwise.
+   * The component must be supported by the checker at `HEAD`; no run is created otherwise.
    *
-   * @throws {ComponentError} when the component is not supported, or differs from `input.component`.
-   * @throws {PlannerError} when the planner output is invalid; create the run again with a hand-written card.
+   * @throws {ComponentError} when the component is not supported or the params are not allowed by it.
    * @throws {Error} when no digest is supplied and the tree is dirty or the snapshot cannot be created.
    * @example
-   * await controller.createRun({ order, card });                       // digest source: auto
-   * await controller.createRun({ order, card, checkerDigest: 'abc…' }); // digest source: supplied
+   * await controller.createRun({ component: 'button', params: { text: 'Pay' } });          // digest source: auto
+   * await controller.createRun({ params: { size: 'xl' }, checkerDigest: 'abc…' });          // digest source: supplied
    */
-  async createRun(input: CreateRunInput): Promise<RunRecord> {
+  async createRun(input: CreateRunInput = {}): Promise<RunRecord> {
     // Validate the component first: it is cheap and needs neither a snapshot nor a clean tree.
-    const supported = this.listComponents();
-    if (input.card && input.component !== undefined && input.card.component !== input.component) {
-      throw new ComponentError(`Component "${input.component}" differs from the card's component "${input.card.component}".`);
-    }
-    const requested = assertSupportedComponent(input.card?.component ?? input.component ?? 'button', supported);
-    validateCardParams(input.card ? input.card.params : input.params, requested);
+    const requested = assertSupportedComponent(input.component ?? 'button', this.listComponents());
+    validateCardParams(input.params, requested);
     let digest = input.checkerDigest;
     let source: DigestSource = 'supplied';
     if (digest === undefined) {
@@ -118,18 +104,8 @@ export class FactoryController {
       digest = (stored ? readStoredManifest(repo, sha) : createSnapshot({ repoRoot: repo, sha }).manifest).rootHash;
       source = 'auto';
     }
-    let card = input.card;
-    if (!card) {
-      if (!this.deps.generate) throw new Error('No planner is configured; provide a card.');
-      card = await planCard(input.order, this.deps.generate, requested);
-      if (input.params) card = { ...card, params: input.params };
-    }
-    // A planned card could name another component than the one asked for; it is checked like a hand-written one.
-    assertSupportedComponent(card.component, supported);
-    validateCardParams(card.params, requested);
-    if (card.component !== requested.id) throw new ComponentError(`The planned card names component "${card.component}", not the requested "${requested.id}".`);
+    const card: Card = { component: requested.id, ...(input.params ? { params: input.params } : {}) };
     return this.store.create({
-      order: input.order,
       card,
       limits: { maxFixAttempts: this.config.maxFixAttempts, budgetUsd: this.config.budgetUsd },
       checkerDigest: digest,

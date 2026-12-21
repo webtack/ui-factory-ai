@@ -11,7 +11,7 @@ One factory run with two attempts, both checked by the same checker snapshot:
 | Attempt | Version | Expected result |
 | --- | --- | --- |
 | 1 | The branch `demo/defect`: the button is a `div` with a click handler. The mouse click increases the counter, but `Tab` never focuses it and `Enter`/`Space` do nothing. | The checker exits `1`; `focus-reachable` is `failed` (together with `focus-visible`, `activate-enter` and `activate-space`, which need focus first). Run status `rejected`. |
-| 2 | The corrected version, `HEAD`: the native `<button>` of `src/button/`. | The checker exits `0`; every executed check is `passed` and `visual-reference` is `not-run` (no reference image). Run status `passed-awaiting-human`. |
+| 2 | The corrected version, `HEAD`: the native `<button>` of `src/button/`. | The checker exits `0`; every check in the report is `passed` (the report has no `visual-reference` check: screenshots are not compared). Run status `passed-awaiting-human`. |
 
 Both versions are the button with its default parameters (text "Зберегти", navy background, white text, size `normal`), which the checker verifies on every run, so the parameter checks pass for the corrected version. The recorded runs under `evidence/` were made before the parameter checks existed and keep their original check lists.
 

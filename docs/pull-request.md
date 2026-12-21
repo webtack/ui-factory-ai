@@ -58,7 +58,7 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 
 - The defect is seeded; the recorded runs use the `stub` executor, so no model was called.
 - There is no time limit on a run, only attempts and budget.
-- The visual comparison was not run (no reference image).
+- The checker does not compare screenshots (there is no reference-image mechanism).
 - No independent reviewer role; isolation is detection, not a container or sandbox; the executor CLI holds its own model credential.
 - Automated accessibility checks do not prove full accessibility.
 

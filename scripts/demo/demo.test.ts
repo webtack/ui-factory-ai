@@ -17,7 +17,7 @@ const attempt = (number: number, over: Partial<AttemptRecord> = {}): AttemptReco
 });
 const runOf = (attempts: AttemptRecord[], status = 'passed-awaiting-human'): RunRecord => ({ id: 'run-1', status, attempts }) as unknown as RunRecord;
 const failing: DemoReport = { verdict: 'failed', checks: [{ id: 'focus-reachable', status: 'failed', reason: 'not reachable' }] };
-const passing: DemoReport = { verdict: 'passed', checks: [{ id: 'focus-reachable', status: 'passed', reason: null }, { id: 'visual-reference', status: 'not-run', reason: 'no reference' }] };
+const passing: DemoReport = { verdict: 'passed', checks: [{ id: 'focus-reachable', status: 'passed', reason: null }, { id: 'a11y-scan', status: 'passed', reason: null }] };
 
 describe('assertSameCheckerHash', () => {
   it('returns the shared hash when the attempts used one snapshot', () => {
@@ -38,6 +38,10 @@ describe('verifyDemoOutcome', () => {
   it('reports a defect that was rejected for another reason', () => {
     const other: DemoReport = { verdict: 'failed', checks: [{ id: 'a11y-scan', status: 'failed', reason: 'x' }] };
     expect(verifyDemoOutcome(runOf([attempt(1), attempt(2)]), { 1: other, 2: passing }).join('\n')).toMatch(/focus-reachable should be "failed"/);
+  });
+  it('reports a corrected report that still contains a visual-reference check', () => {
+    const withVisual: DemoReport = { ...passing, checks: [...passing.checks, { id: 'visual-reference', status: 'not-run', reason: 'x' }] };
+    expect(verifyDemoOutcome(runOf([attempt(1), attempt(2)]), { 1: failing, 2: withVisual }).join('\n')).toMatch(/no visual-reference check/);
   });
   it('reports an environment error instead of treating it as a rejection', () => {
     const run = runOf([attempt(1, { checkerExitCode: 2, verdict: 'error' }), attempt(2)]);
@@ -81,7 +85,7 @@ describe('runDemo (fixture repository, fake browser checker)', () => {
       verdict: defective ? 'failed' : 'passed', exitCode: defective ? 1 : 0, commit: { sha, dirty: false }, command: 'fake checker',
       checks: [
         { id: 'focus-reachable', status: defective ? 'failed' : 'passed', reason: defective ? 'not reachable by Tab' : null },
-        { id: 'visual-reference', status: 'not-run', reason: 'no reference' },
+        { id: 'a11y-scan', status: 'passed', reason: null },
       ],
     };
     mkdirSync(reportDir, { recursive: true });

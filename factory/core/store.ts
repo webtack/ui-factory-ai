@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { type Card, hashCard, parseCard } from './card.ts';
+import { type Card, hashCard, parseCard, readStoredCard } from './card.ts';
 import type { DigestSource } from '../isolation/record.ts';
 import { type RunEvent, type Status, transition } from './states.ts';
 
@@ -34,8 +34,8 @@ export interface AttemptRecord {
 /** The persisted run record (`run.json`). */
 export interface RunRecord {
   id: string;
-  /** The free-text order the card was planned from. */
-  order: string;
+  /** The free-text order of a run created before orders were removed; absent on newer runs. */
+  order?: string;
   status: Status;
   card: Card;
   cardHash: string;
@@ -74,7 +74,7 @@ export function newRunId(now = new Date()): string {
  *
  * @example
  * const store = new RunStore('runs');
- * const run = store.create({ order, card, limits, checkerDigest, checkerDigestSource: 'supplied' });
+ * const run = store.create({ card, limits, checkerDigest, checkerDigestSource: 'supplied' });
  * store.apply(run.id, 'submit');
  */
 export class RunStore {
@@ -96,13 +96,12 @@ export class RunStore {
   }
 
   /** Creates a run in status `draft` and writes `card.json`. */
-  create(input: { order: string; card: Card; limits: RunRecord['limits']; checkerDigest: string; checkerDigestSource: DigestSource }): RunRecord {
+  create(input: { card: Card; limits: RunRecord['limits']; checkerDigest: string; checkerDigestSource: DigestSource }): RunRecord {
     const id = newRunId();
     const card = parseCard(input.card);
     const now = new Date().toISOString();
     const run: RunRecord = {
       id,
-      order: input.order,
       status: 'draft',
       card,
       cardHash: hashCard(card),
@@ -122,9 +121,14 @@ export class RunStore {
     return run;
   }
 
-  /** Reads a run; throws when it does not exist. */
+  /**
+   * Reads a run; throws when it does not exist. A card stored with fields that no longer exist is read as a
+   * component and params; `cardHash` and `approval` are returned as recorded and never recomputed here.
+   */
   read(id: string): RunRecord {
-    return JSON.parse(readFileSync(join(this.dir(id), 'run.json'), 'utf8')) as RunRecord;
+    const run = JSON.parse(readFileSync(join(this.dir(id), 'run.json'), 'utf8')) as RunRecord;
+    run.card = readStoredCard(run.card);
+    return run;
   }
 
   /** Lists run ids, oldest first. */

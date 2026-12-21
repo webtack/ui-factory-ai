@@ -4,26 +4,12 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../../factory/config.ts';
 import { FactoryController, type ControllerDeps } from '../../factory/controller.ts';
-import type { Card } from '../../factory/core/card.ts';
 import { headSha } from '../../factory/core/git.ts';
 import type { RunRecord } from '../../factory/core/store.ts';
 import { StubExecutor, type StubScript } from '../../factory/executors/stub.ts';
 import { createSnapshot, readStoredManifest, snapshotRoot } from '../../factory/isolation/snapshot.ts';
 import { assertSameCheckerHash, verifyDemoOutcome, type DemoReport } from './checks.ts';
 import { exportEvidence } from './evidence.ts';
-
-/** The requirement card of the demo: the same Save button card the factory examples use. */
-const DEMO_CARD: Card = {
-  title: 'Accessible Save button',
-  component: 'button',
-  requirements: [
-    'Is a native <button> element with an accessible name',
-    'Can be reached with Tab and activated once by Enter and by Space',
-    'Shows a visible focus indicator',
-    'A disabled button ignores clicks and is skipped by Tab',
-    'Does not submit a surrounding form by accident',
-  ],
-};
 
 /** What the evidence says about the seeded defect, as the task card allows and the spec requires. */
 export const SEEDED_DEFECT_NOTE =
@@ -121,7 +107,7 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
   const config = loadConfig({ budgetUsd: options.budgetUsd, repoRoot, runsDir: resolve(repoRoot, options.runsDir), executor: 'stub' });
   const controller = new FactoryController(config, { executorFor: () => new StubExecutor(script), ...options.deps });
 
-  const created = await controller.createRun({ order: 'Seeded defect demo: Save button', card: DEMO_CARD, checkerDigest: checkerDigest(repoRoot, baseSha) });
+  const created = await controller.createRun({ component: 'button', checkerDigest: checkerDigest(repoRoot, baseSha) });
   controller.submit(created.id);
   controller.approve(created.id, created.cardHash);
   const run = await controller.start(created.id);

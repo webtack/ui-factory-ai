@@ -32,6 +32,12 @@ export interface ParamDeclaration {
   sizes: ParamOption[];
 }
 
+/** One check the checker runs: its id in the report and the title that states what is verified. */
+export interface CheckInfo {
+  id: string;
+  title: string;
+}
+
 /** A component the checker supports. */
 export interface ComponentInfo {
   /** Registry key, equal to the folder name `checker/components/<id>/`. */
@@ -40,6 +46,8 @@ export interface ComponentInfo {
   label: string;
   /** The parameters the component declares, with defaults, palettes and sizes. */
   declaration: ParamDeclaration;
+  /** Every check a run reports for this component, in report order: `build`, its own checks, the shared ones. */
+  checks: CheckInfo[];
 }
 
 /** Thrown when a card names a component the checker does not support, or disagrees with the requested one. */
@@ -53,23 +61,45 @@ export class ComponentError extends Error {
 /** Allowed shape of a component id (the same rule the checker applies). */
 const COMPONENT_ID = /^[a-z][a-z0-9-]*$/;
 
+/** Every `id: '<check-id>'` property of a check source; the number of these is the number of checks defined. */
+const CHECK_ID_PROPERTY = /\bid:\s*['"`][a-z0-9-]+['"`]/g;
+
+/** A check definition written the way the checker sources are required to write it: `id: '...', title: '...'`. */
+const CHECK_DEFINITION = /\bid:\s*'([a-z0-9-]+)'\s*,\s*title:\s*(?:'((?:[^'\\\n]|\\.)+)'|"((?:[^"\\\n]|\\.)+)")/g;
+
 /**
- * A check definition in `checks.mjs` starts with an `id: '<check-id>'` property. The controller cannot
- * import the module (its dependencies belong to the checker), so "has at least one check" is read from
- * the source; the checker itself is authoritative and refuses a module that exports no checks.
+ * Reads the checks defined in the source of a checker module (`checks.mjs` of a component or
+ * `checker/lib/checks.mjs`). The controller cannot import the module (its dependencies belong to the
+ * checker), so the list is read from the source; every definition must spell its id and title as plain
+ * string literals. The checker itself stays authoritative: a guard test compares this list with the ids of
+ * a real checker report.
+ *
+ * @returns the checks in source order, or `null` when a definition cannot be read (an id without a literal
+ * title next to it), so that an unreadable check never silently shortens the list.
+ * @example
+ * readChecks("export const CHECKS = [{ id: 'one', title: 'Does one thing', async run() {} }];");
+ * // [{ id: 'one', title: 'Does one thing' }]
  */
-const CHECK_DEFINITION = /\bid:\s*['"`][a-z0-9-]+['"`]/;
+export function readChecks(source: string): CheckInfo[] | null {
+  const checks = [...source.matchAll(CHECK_DEFINITION)].map((m) => ({ id: m[1], title: (m[2] ?? m[3]).trim() }));
+  const defined = source.match(CHECK_ID_PROPERTY)?.length ?? 0;
+  return checks.length === defined && checks.every((c) => c.title !== '') ? checks : null;
+}
 
 /**
  * Applies the support rule to the files of one component folder: a valid `component.json` whose `id` equals
- * the folder name and has a label, and a `checks.mjs` that defines at least one check.
+ * the folder name and has a label, and a `checks.mjs` that defines at least one readable check. The checks
+ * of the component are combined with the shared ones (`build` first, the shared browser checks last).
  *
- * @returns the component, or `null` when the folder does not count as supported.
+ * @param sharedSource Source of `checker/lib/checks.mjs`, where `build` and the shared checks are defined.
+ * @returns the component, or `null` when the folder does not count as supported (including when a check
+ * definition cannot be read).
  * @example
- * parseComponent('button', '{"id":"button","label":"Button"}', "export const CHECKS = [{ id: 'a', title: 't' }];");
+ * parseComponent('button', '{"id":"button","label":"Button"}', "export const CHECKS = [{ id: 'a', title: 'A' }];", sharedSource);
+ * // { id: 'button', ..., checks: [{ id: 'build', ... }, { id: 'a', title: 'A' }, { id: 'a11y-scan', ... }] }
  */
-export function parseComponent(folder: string, metaJson: string | null, checksSource: string | null): ComponentInfo | null {
-  if (!COMPONENT_ID.test(folder) || metaJson === null || checksSource === null) return null;
+export function parseComponent(folder: string, metaJson: string | null, checksSource: string | null, sharedSource: string | null): ComponentInfo | null {
+  if (!COMPONENT_ID.test(folder) || metaJson === null || checksSource === null || sharedSource === null) return null;
   let meta: unknown;
   try {
     meta = JSON.parse(metaJson);
@@ -83,7 +113,12 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
     palettes: (palettes && typeof palettes === 'object' ? palettes : {}) as ParamDeclaration['palettes'],
     sizes: Array.isArray(sizes) ? (sizes as ParamOption[]) : [],
   };
-  return CHECK_DEFINITION.test(checksSource) ? { id, label, declaration } : null;
+  const own = readChecks(checksSource);
+  const shared = readChecks(sharedSource);
+  if (!own || own.length === 0 || !shared) return null;
+  const build = shared.filter((c) => c.id === 'build');
+  if (build.length !== 1) return null;
+  return { id, label, declaration, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
 }
 
 /**
@@ -91,15 +126,16 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
  * checkout), sorted by id.
  *
  * @example
- * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', declaration: {...} }]
+ * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', declaration: {...}, checks: [...] }]
  */
 export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
   const root = join(checkerDir, 'components');
   if (!existsSync(root)) return [];
   const read = (file: string): string | null => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+  const shared = read(join(checkerDir, 'lib', 'checks.mjs'));
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => parseComponent(entry.name, read(join(root, entry.name, 'component.json')), read(join(root, entry.name, 'checks.mjs'))))
+    .map((entry) => parseComponent(entry.name, read(join(root, entry.name, 'component.json')), read(join(root, entry.name, 'checks.mjs')), shared))
     .filter((c): c is ComponentInfo => c !== null)
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
@@ -110,16 +146,17 @@ export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
  * The start-time check against the pinned snapshot ({@link listComponentsInDir}) is the authoritative one.
  *
  * @example
- * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', declaration: {...} }]
+ * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', declaration: {...}, checks: [...] }]
  */
 export function listComponentsAtHead(repoRoot: string): ComponentInfo[] {
   const git = (args: string[]): string =>
     execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
-  const files = git(['ls-tree', '-r', '--name-only', 'HEAD', '--', 'checker/components']).split('\n').filter(Boolean);
+  const files = git(['ls-tree', '-r', '--name-only', 'HEAD', '--', 'checker/components', 'checker/lib/checks.mjs']).split('\n').filter(Boolean);
   const show = (path: string): string | null => (files.includes(path) ? git(['show', `HEAD:${path}`]) : null);
-  const folders = [...new Set(files.map((f) => f.split('/')[2]).filter((f): f is string => Boolean(f)))];
+  const shared = show('checker/lib/checks.mjs');
+  const folders = [...new Set(files.filter((f) => f.startsWith('checker/components/')).map((f) => f.split('/')[2]).filter((f): f is string => Boolean(f)))];
   return folders
-    .map((folder) => parseComponent(folder, show(`checker/components/${folder}/component.json`), show(`checker/components/${folder}/checks.mjs`)))
+    .map((folder) => parseComponent(folder, show(`checker/components/${folder}/component.json`), show(`checker/components/${folder}/checks.mjs`), shared))
     .filter((c): c is ComponentInfo => c !== null)
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }

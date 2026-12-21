@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Check, Client, Results, Run } from './api.ts';
+import { summarizeDiff, type DiffFile } from './diff.ts';
 import { CHECK_LABEL, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link ResultScreen}. */
@@ -27,8 +28,35 @@ export function handoffMessage(run: Run): { text: string; tone: 'bad' | 'good' |
 }
 
 /**
+ * The changes of an attempt as a list of the changed files with their added and removed line counts, and the
+ * full diff collapsed behind it. A binary or renamed file is listed without counts.
+ *
+ * @example
+ * <ChangedFiles diff={diffText} />
+ */
+export function ChangedFiles({ diff }: { diff: string }) {
+  if (diff.trim() === '') return <p>No changes against the base commit.</p>;
+  const files = summarizeDiff(diff);
+  const counts = (f: DiffFile): string => (f.added === undefined || f.removed === undefined ? (f.binary ? 'binary file' : 'no content changes') : `+${f.added} −${f.removed}`);
+  return (
+    <>
+      <p>{files.length} {files.length === 1 ? 'file' : 'files'} changed.</p>
+      <ul aria-label="Changed files">
+        {files.map((f) => (
+          <li key={f.path}><code>{f.path}</code>{f.renamedFrom ? ` (renamed from ${f.renamedFrom})` : ''} <span>{counts(f)}</span></li>
+        ))}
+      </ul>
+      <details>
+        <summary>Full diff</summary>
+        <pre aria-label="Diff">{diff}</pre>
+      </details>
+    </>
+  );
+}
+
+/**
  * Screen 3, result: the verdict, the checks table (`passed` / `failed` / `not run`), the verified
- * commit SHA, the diff, links to the evidence and the human accept or decline decision.
+ * commit SHA, the changed files (the full diff collapsed behind them), links to the evidence and the human accept or decline decision.
  *
  * A green run reads "Checks passed, awaiting human acceptance"; neither choice is preselected, and
  * the words "accepted" and "published" appear only after a human recorded the decision.
@@ -96,8 +124,8 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
 
       {last?.sha && (
         <>
-          <h3>Diff</h3>
-          {diff === null ? <p>Loading the diff…</p> : <pre aria-label="Diff">{diff || '(no changes against the base commit)'}</pre>}
+          <h3>Changes</h3>
+          {diff === null ? <p>Loading the changes…</p> : <ChangedFiles diff={diff} />}
           <h3>Evidence</h3>
           <ul>
             {['report.md', 'report.json', 'checker.log'].map((f) => <li key={f}><a href={client.evidenceUrl(run.id, last.number, f)} target="_blank" rel="noreferrer">{f}</a></li>)}

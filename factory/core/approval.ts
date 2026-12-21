@@ -13,12 +13,12 @@ export function submitForApproval(store: RunStore, id: string): RunRecord {
 }
 
 /**
- * Replaces the card text. Any earlier approval is void: the run returns to `awaiting-approval`
+ * Replaces the card (component and params). Any earlier approval is void: the run returns to `awaiting-approval`
  * (or stays in `draft`) and execution cannot start until the new version is approved.
  *
  * @throws {IllegalTransitionError} when the run is already executing or finished.
  * @example
- * editCard(store, id, { ...card, requirements: [...card.requirements, 'Has an icon'] });
+ * editCard(store, id, { ...card, params: { ...card.params, text: 'Pay' } });
  */
 export function editCard(store: RunStore, id: string, next: Card): RunRecord {
   const run = store.read(id);

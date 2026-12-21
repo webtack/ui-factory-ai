@@ -11,10 +11,8 @@ export type Status =
 
 /** The requirement card a human reviews and approves. */
 export interface Card {
-  title: string;
+  /** Registry key of the component, for example `button`. */
   component: string;
-  requirements: string[];
-  notes?: string;
   /** Values for the component's declared parameters (palette and size ids); an omitted one takes its default. */
   params?: Record<string, string>;
 }
@@ -47,6 +45,12 @@ export interface ParamDeclaration {
   sizes: ParamOption[];
 }
 
+/** One check the checker runs for a component: its id in the report and the title that states what is verified. */
+export interface CheckInfo {
+  id: string;
+  title: string;
+}
+
 /** A component the checker supports (`GET /components`). */
 export interface Component {
   /** Registry key sent in the card, for example `button`. */
@@ -55,6 +59,8 @@ export interface Component {
   label: string;
   /** The parameters the component declares; empty `params` means none. */
   declaration: ParamDeclaration;
+  /** Every check a run reports for this component, `build` first; shown read-only on the card. */
+  checks: CheckInfo[];
 }
 
 /** Evidence of one attempt as stored in `run.json`. */
@@ -68,7 +74,6 @@ export interface Attempt {
 /** The run record (`GET /runs/:id`). */
 export interface Run {
   id: string;
-  order: string;
   status: Status;
   card: Card;
   cardHash: string;
@@ -119,7 +124,7 @@ export interface RunEvent {
   data: Record<string, unknown>;
 }
 
-/** An API answer with a non-2xx status. `body` holds the parsed error payload (for example the planner's raw text). */
+/** An API answer with a non-2xx status. `body` holds the parsed error payload (for example the reason a run was refused). */
 export class ApiError extends Error {
   readonly status: number;
   readonly body: Record<string, unknown>;
@@ -139,8 +144,8 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 export interface Client {
   /** The components the controller supports; the Order screen offers exactly these. */
   getComponents(): Promise<Component[]>;
-  /** Creates a run. `component` names the component to plan for; a given `card` must name the same one. `params` go on a planned card. */
-  createRun(input: { order: string; component?: string; params?: Record<string, string>; card?: Card }): Promise<Run>;
+  /** Creates a run whose card is `component` with `params`; no free text is sent. */
+  createRun(input: { component?: string; params?: Record<string, string> }): Promise<Run>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;
@@ -165,7 +170,7 @@ export interface Client {
  * @example
  * const api = createClient();
  * const [component] = await api.getComponents();
- * const run = await api.createRun({ order: 'Save button', component: component.id }); // the controller computes the checker digest
+ * const run = await api.createRun({ component: component.id, params: { text: 'Pay' } }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
   async function request<T>(method: string, path: string, body?: unknown, parse: 'json' | 'text' = 'json'): Promise<T> {

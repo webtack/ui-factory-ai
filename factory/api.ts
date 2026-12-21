@@ -9,7 +9,6 @@ import { FactoryController } from './controller.ts';
 import { parseCard } from './core/card.ts';
 import { IllegalTransitionError, TERMINAL } from './core/states.ts';
 import { ComponentError } from './core/registry.ts';
-import { PlannerError } from './planner.ts';
 
 /** Error with an HTTP status. */
 class HttpError extends Error {
@@ -91,11 +90,12 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
  *
  * Endpoints (JSON unless noted):
- * - `GET /components`: the supported components, `{components: [{id, label, declaration}]}` (`declaration` holds the
- *   parameters with defaults, the palettes and the sizes), read from the checker at `HEAD` (no clean tree needed)
- * - `POST /runs` `{order, card?, component?, params?, checkerDigest?}`: create (planner drafts the card unless `card` is given;
- *   `params` are the order's parameter values, put on the drafted card);
- *   `component` defaults to `button` and must equal the card's component; an unsupported component is rejected with 400
+ * - `GET /components`: the supported components, `{components: [{id, label, declaration, checks}]}` (`declaration` holds the
+ *   parameters with defaults, the palettes and the sizes; `checks` is `[{id, title}]`, every check the checker reports for
+ *   the component, `build` first), read from the checker at `HEAD` (no clean tree needed)
+ * - `POST /runs` `{component?, params?, checkerDigest?}`: create a run whose card is the component with those params
+ *   (no language model; free-text fields such as `order`, `card` or `requirements` are rejected with 400);
+ *   `component` defaults to `button`; an unsupported component or invalid params are rejected with 400
  * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
@@ -133,12 +133,12 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
       if (method === 'GET') return send(res, 200, { runs: controller.store.list().map((id) => summary(controller, id)) });
       if (method === 'POST') {
         const body = await readJson(req);
-        if (typeof body.order !== 'string') throw new HttpError(400, '"order" is a required string');
+        const unknown = Object.keys(body).filter((key) => !['component', 'params', 'checkerDigest'].includes(key));
+        if (unknown.length) throw new HttpError(400, `Unsupported field${unknown.length > 1 ? 's' : ''}: ${unknown.map((k) => JSON.stringify(k)).join(', ')}. A run is created from "component" and "params" only.`);
         if (body.checkerDigest !== undefined && typeof body.checkerDigest !== 'string') throw new HttpError(400, '"checkerDigest" must be a string when given');
         if (body.component !== undefined && typeof body.component !== 'string') throw new HttpError(400, '"component" must be a string when given');
-        const params = body.params === undefined ? undefined : parseCard({ title: 't', requirements: ['r'], params: body.params }).params;
-        const card = body.card === undefined ? undefined : parseCard(body.card);
-        const run = await controller.createRun({ order: body.order, card, component: body.component, params, checkerDigest: body.checkerDigest });
+        const params = body.params === undefined ? undefined : parseCard({ params: body.params }).params;
+        const run = await controller.createRun({ component: body.component, params, checkerDigest: body.checkerDigest });
         return send(res, 201, run);
       }
       throw new HttpError(405, 'Method not allowed');
@@ -204,7 +204,6 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
       if (error instanceof HttpError) return send(res, error.status, { error: error.message, ...error.body });
       if (error instanceof ComponentError) return send(res, 400, { error: error.message });
       if (error instanceof IllegalTransitionError) return send(res, 409, { error: error.message });
-      if (error instanceof PlannerError) return send(res, 422, { error: error.message, raw: error.raw, hint: 'Create the run again with a hand-written "card".' });
       const message = (error as Error).message;
       const status = /Invalid requirement card|Approval refused/.test(message) ? 400 : 500;
       send(res, status, { error: message });
@@ -215,7 +214,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
 /** Run summary for the list endpoint. */
 function summary(controller: FactoryController, id: string): Record<string, unknown> {
   const run = controller.store.read(id);
-  return { id, status: run.status, title: run.card.title, attempts: run.attempts.length, cardHash: run.cardHash };
+  return { id, status: run.status, component: run.card.component, attempts: run.attempts.length, cardHash: run.cardHash };
 }
 
 /** Status, attempts and the checker's reports for a run. */

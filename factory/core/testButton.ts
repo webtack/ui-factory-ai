@@ -11,7 +11,8 @@ import { type ComponentInfo, parseComponent } from './registry.ts';
  */
 export function buttonComponent(): ComponentInfo {
   const dir = resolve(import.meta.dirname, '..', '..', 'checker', 'components', 'button');
-  const info = parseComponent('button', readFileSync(resolve(dir, 'component.json'), 'utf8'), readFileSync(resolve(dir, 'checks.mjs'), 'utf8'));
+  const read = (...parts: string[]): string => readFileSync(resolve(...parts), 'utf8');
+  const info = parseComponent('button', read(dir, 'component.json'), read(dir, 'checks.mjs'), read(dir, '..', '..', 'lib', 'checks.mjs'));
   if (!info) throw new Error('The button component is not supported by the checker folder');
   return info;
 }

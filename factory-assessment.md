@@ -102,7 +102,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 - **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded runs use the `stub` executor, so no model was called and no money was spent; the `claude` executor is implemented and unit-tested but its run is not part of the evidence.
 - **No time limit.** The task card ([docs/project-card.md](docs/project-card.md)) planned 30 minutes per run; the approved specs bound a run by attempts and budget only (`openspec/specs/factory-run-control/spec.md`), and the specs win.
-- **Visual comparison not run.** No reference image was provided, so `visual-reference` is reported `not-run`, never `passed`.
+- **No visual comparison.** The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported.
 - **No independent reviewer role** and no second model.
 - **Isolation is detection, not a sandbox.** The executor and the checker share one operating-system user, host and `node_modules`. `chmod` can be undone by that user; the manifest makes tampering visible afterwards. It does not cover browser binaries, Node or the operating system. There is no container or separate OS user.
 - **The executor CLI holds its own model credential**, so "no secrets" is not absolute. The permission and sandbox settings are enforced by Claude Code and are not verified here.

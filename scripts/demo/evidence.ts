@@ -99,7 +99,7 @@ export function exportEvidence(input: {
     '- `run.json`, `events.jsonl`, `card.json`, `approval.json`: the controller record of the whole run.',
     '- `index.json`: this index in machine-readable form.',
     '',
-    'The automated checks do not prove full accessibility; `visual-reference` is `not-run` because no reference image was provided.',
+    'The automated checks do not prove full accessibility, and the checker does not compare screenshots.',
     '',
   ];
   writeFileSync(join(evidenceDir, 'INDEX.md'), lines.join('\n'));

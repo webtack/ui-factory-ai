@@ -25,7 +25,7 @@ export function Example() {
 
 ## Parameters
 
-A factory order can set the button's **text**, **background colour**, **text colour** and **size** (see [checker.md](checker.md#parameters) for the palette and sizes, and [factory.md](factory.md#parameters) for how they travel in the requirement card). An omitted parameter takes its default: text "Зберегти", navy background, white text, size `normal`. The component's default look equals these defaults.
+A factory run can set the button's **text**, **background colour**, **text colour** and **size** (see [checker.md](checker.md#parameters) for the palette and sizes, and [factory.md](factory.md#parameters) for how they travel in the requirement card). An omitted parameter takes its default: text "Зберегти", navy background, white text, size `normal`. The component's default look equals these defaults.
 
 The demo page renders the ordered parameters. The build reads them from the environment variable `VITE_BUTTON_PARAMS`, a JSON object with concrete values; a missing key keeps its default:
 
@@ -33,7 +33,7 @@ The demo page renders the ordered parameters. The build reads them from the envi
 VITE_BUTTON_PARAMS='{"text":"Pay","background":"#b00020","color":"#ffffff","size":"xl"}' npm run build
 ```
 
-Nothing in the factory sets `VITE_BUTTON_PARAMS` during the check: the checker builds the page with a plain `npm run build` and compares the rendered styles with the ordered values. So the executor must put the ordered params into the page, for example by editing `DEFAULT_PARAMS` in `demo/params.ts`. The default `stub` executor does exactly that with the card params; an executor that ignores the order fails the `param-*` checks.
+Nothing in the factory sets `VITE_BUTTON_PARAMS` during the check: the checker builds the page with a plain `npm run build` and compares the rendered styles with the ordered values. So the executor must put the ordered params into the page, for example by editing `DEFAULT_PARAMS` in `demo/params.ts`. The default `stub` executor does exactly that with the card params; an executor that ignores the params fails the `param-*` checks.
 
 Both demo buttons show the ordered text and size; the ordered colours apply to the enabled button, the disabled one keeps its grey look.
 

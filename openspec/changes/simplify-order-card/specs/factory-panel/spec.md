@@ -1,0 +1,73 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Order screen
+The panel SHALL let the user choose a component from a dropdown of the supported components (preselected when there is one) and set its parameters, without a checker digest, a free-text request or a stack. It SHALL show the card (component and params), allow changing the params, show the checker digest and its source read-only once the run exists, and offer "Approve and run" for the shown card version.
+
+#### Scenario: Approve a card
+- **WHEN** the user presses "Approve and run" on card version V
+- **THEN** the panel sends approval for version V and moves to the run screen
+
+#### Scenario: Edit invalidates approval
+- **WHEN** the user changes a parameter of an approved card before the run starts
+- **THEN** the panel shows the card as not approved and disables running until it is approved again
+
+#### Scenario: No digest to enter
+- **WHEN** the user opens the Order screen
+- **THEN** the panel has no checker digest input and a run can be created with a component and its parameters only
+
+#### Scenario: No free text
+- **WHEN** the user opens the Order screen
+- **THEN** the panel has no free-text request, no stack choice and no editor for requirement text
+
+#### Scenario: Digest shown
+- **WHEN** a run has been created from the Order screen
+- **THEN** the panel shows the checker digest and states that its source is automatic
+
+#### Scenario: Only supported components are offered
+- **WHEN** the controller reports `button` as the only supported component
+- **THEN** the dropdown contains only "Button" and it is selected
+
+#### Scenario: Components cannot be loaded
+- **WHEN** the supported components cannot be read from the controller
+- **THEN** the panel shows an error and does not allow creating a run
+
+### Requirement: Result screen
+The panel SHALL show the verdict, a table of checks with the status `passed`, `failed` or `not-run`, the verified commit SHA, the changes of the attempt as a list of changed files with their added and removed line counts (the full diff available behind it), and a link to the evidence.
+
+#### Scenario: Not-run is not passed
+- **WHEN** a check has status `not-run`
+- **THEN** the panel shows it as "not run" and does not count it as passed
+
+#### Scenario: Changed files listed
+- **WHEN** the verified attempt changed two files
+- **THEN** the panel lists both files with their added and removed line counts, and the full diff is collapsed until the user opens it
+
+#### Scenario: No changes
+- **WHEN** the verified attempt has an empty diff
+- **THEN** the panel states that there are no changes against the base commit
+
+### Requirement: Component parameters on the order
+When the chosen component declares parameters, the panel SHALL let the user set them: for `button` a text, a background colour, a text colour and a size, the colours chosen from the palette the controller reports. The controls SHALL be pre-filled with the component's defaults. The chosen params SHALL be part of the card shown for approval.
+
+#### Scenario: Parameters are offered
+- **WHEN** `button` is chosen
+- **THEN** the panel shows a text field, two colour pickers offering exactly the palette the controller reported, and a size choice offering `small`, `normal` and `xl`
+
+#### Scenario: Params are part of the card
+- **WHEN** the user sets text "Pay", a navy background, white text and size `xl` and creates the run
+- **THEN** the card shown for approval contains those params
+
+## ADDED Requirements
+
+### Requirement: Card lists the checks
+The panel SHALL show, on the card and read-only, every check the checker will run for the chosen component, each with its id and title, as reported by the controller. The panel SHALL NOT offer a way to add, remove or reword a check.
+
+#### Scenario: Checks shown
+- **WHEN** the card of a `button` run is shown
+- **THEN** the panel lists `build`, the button's own checks and the shared checks, each with its title, and none of them is editable
+
+#### Scenario: Checks cannot be read
+- **WHEN** the controller cannot report the checks of the chosen component
+- **THEN** the panel shows an error and does not allow approving the card

@@ -5,9 +5,12 @@ import { type ComponentInfo, describeParams } from './registry.ts';
 /** Free-text component value that cards used before the component registry; read as `button`. */
 const LEGACY_BUTTON = 'Save button';
 
-/** The requirement card a human approves: what the executor is asked to build. */
-export const CardSchema = z.object({
-  title: z.string().min(1),
+/**
+ * The fields of a card, shared by the input schema and the schema used to read stored cards.
+ * A card is a component and its params; everything the checker verifies is code in the checker, so the
+ * card carries no title, free-text requirements or notes.
+ */
+const cardShape = {
   /**
    * Registry key of the component (a folder under `checker/components/`, today only `button`). Omitted means
    * `button`. The legacy free-text value `Save button` of older cards is read as `button`. Whether the key is
@@ -18,10 +21,6 @@ export const CardSchema = z.object({
     .min(1)
     .transform((value) => (value === LEGACY_BUTTON ? 'button' : value))
     .default('button'),
-  /** Concrete, checkable requirements. */
-  requirements: z.array(z.string().min(1)).min(1),
-  /** Optional free-text notes for the executor. */
-  notes: z.string().optional(),
   /**
    * Optional values for the parameters the component declares (for `button`: `text`, `background`, `color`,
    * `size`; colours and sizes are ids from the checker's palette). Shape only here; the controller validates
@@ -29,8 +28,21 @@ export const CardSchema = z.object({
    * card hash, so a human approves them with the rest of the card.
    */
   params: z.record(z.string(), z.string()).optional(),
-});
+};
+
+/**
+ * The requirement card a human approves: a component and its params. Input is strict: a field that is not
+ * part of the card (such as the removed `title`, `requirements` and `notes`) is rejected by name, so a
+ * client cannot keep sending prose that would be ignored.
+ */
+export const CardSchema = z.strictObject(cardShape);
 export type Card = z.infer<typeof CardSchema>;
+
+/**
+ * Schema for cards read from storage: unknown keys (the `title`, `requirements` and `notes` of cards stored
+ * before they were removed) are dropped instead of rejected.
+ */
+const StoredCardSchema = z.object(cardShape);
 
 /** Recursively sorts object keys so that equal cards always serialise identically. */
 function canonical(value: unknown): unknown {
@@ -51,7 +63,7 @@ function canonical(value: unknown): unknown {
  * so any later edit changes the hash and voids the approval.
  *
  * @example
- * hashCard({ title: 'Save', component: 'button', requirements: ['Is a button'] });
+ * hashCard({ component: 'button', params: { text: 'Pay' } });
  */
 export function hashCard(card: Card): string {
   return createHash('sha256').update(JSON.stringify(canonical(card))).digest('hex');
@@ -61,7 +73,11 @@ export function hashCard(card: Card): string {
  * Validates untrusted card data. The component is only checked for shape and defaulted/mapped here;
  * use the registry (`assertSupportedComponent`) to check that it is supported.
  *
- * @throws {Error} with the list of problems when the data is not a valid card.
+ * @throws {Error} with the list of problems when the data is not a valid card; a field that is not part of
+ * the card is named in the message.
+ * @example
+ * parseCard({ component: 'button', params: { text: 'Pay' } });
+ * parseCard({ component: 'button', requirements: ['x'] }); // Error: Invalid requirement card: card: Unrecognized key: "requirements"
  */
 export function parseCard(data: unknown): Card {
   const parsed = CardSchema.safeParse(data);
@@ -72,23 +88,36 @@ export function parseCard(data: unknown): Card {
 }
 
 /**
- * Renders a card as the task text given to the executor. With the component's declaration the effective
- * params (given ones plus defaults) are stated by name and concrete value.
+ * Reads a card from storage. Fields that no longer exist (`title`, `requirements`, `notes` of older cards)
+ * are ignored. Only the shape is read: the stored card hash is never recomputed from the result, so an old
+ * run keeps the hash and approval recorded for the card as it was approved.
  *
  * @example
- * renderTask(card, button); // "...Parameters:\n- Text: \"Pay\"\n- Background colour: navy (#1d3557)..."
+ * readStoredCard({ title: 'Save', component: 'Save button', requirements: ['r'] }); // { component: 'button' }
  */
-export function renderTask(card: Card, component?: ComponentInfo): string {
-  const params = component ? describeParams(card.params, component) : [];
+export function readStoredCard(data: unknown): Card {
+  return StoredCardSchema.parse(data);
+}
+
+/**
+ * Renders the task text given to the executor: the component, the effective params (given ones plus
+ * defaults, by name and concrete value) and the id and title of every check the checker will run. The checker's
+ * code stays hidden from the executor; only what is verified is named. There are no prose requirements.
+ *
+ * @example
+ * renderTask(card, button);
+ * // "# Button\n\nComponent: button\n\nParameters (the page must render exactly these):\n- Text: \"Pay\"...\n\nChecks that will verify the result:\n- build: The project builds with npm run build..."
+ */
+export function renderTask(card: Card, component: ComponentInfo): string {
+  const params = describeParams(card.params, component);
   return [
-    `# ${card.title}`,
+    `# ${component.label}`,
     '',
-    `Component: ${card.component}`,
+    `Component: ${component.id}`,
     '',
     ...(params.length ? ['Parameters (the page must render exactly these):', ...params, ''] : []),
-    'Requirements:',
-    ...card.requirements.map((r) => `- ${r}`),
-    ...(card.notes ? ['', `Notes: ${card.notes}`] : []),
+    'Checks that will verify the result:',
+    ...component.checks.map((c) => `- ${c.id}: ${c.title}`),
     '',
   ].join('\n');
 }

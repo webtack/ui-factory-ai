@@ -31,7 +31,7 @@ export function assertSameCheckerHash(attempts: Pick<AttemptRecord, 'number' | '
  * problems found (an empty list means the demo behaved as specified).
  *
  * - attempt 1 (defective): checker exit 1, verdict `failed`, `focus-reachable` failed;
- * - attempt 2 (corrected): checker exit 0, verdict `passed`, every executed check passed, `visual-reference` not run;
+ * - attempt 2 (corrected): checker exit 0, verdict `passed`, every executed check passed, no `visual-reference` check in the report;
  * - the run ends as `passed-awaiting-human`, and both attempts used the same checker hash.
  *
  * @param reports parsed `report.json` per attempt number.
@@ -56,8 +56,7 @@ export function verifyDemoOutcome(run: RunRecord, reports: Record<number, DemoRe
   const bad = executed.filter((c) => c.status !== 'passed');
   if (!reports[2]) problems.push('Attempt 2 has no report.');
   if (bad.length) problems.push(`Attempt 2: checks not passed: ${bad.map((c) => `${c.id}=${c.status}`).join(', ')}.`);
-  const visual = reports[2]?.checks.find((c) => c.id === 'visual-reference');
-  if (visual && visual.status !== 'not-run') problems.push(`Attempt 2: visual-reference should be "not-run", got "${visual.status}".`);
+  if (reports[2]?.checks.some((c) => c.id === 'visual-reference')) problems.push('Attempt 2: the report should contain no visual-reference check.');
 
   if (run.status !== 'passed-awaiting-human') problems.push(`The run should end as passed-awaiting-human, got ${run.status}.`);
   try {
