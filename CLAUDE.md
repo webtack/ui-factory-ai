@@ -30,7 +30,7 @@ React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviou
 
 ## Status
 
-The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. Planned changes remain in `openspec/changes/` (for example `seeded-defect-demo`, `submission-pack`); `factory-controller` and `factory-panel` are implemented and archived (main specs: `openspec/specs/factory-run-control/`, `openspec/specs/run-evidence/`, `openspec/specs/factory-panel/`).
+The change `button-component` is implemented and archived: the project scaffold (React + TypeScript, Vite, Vitest), the `Button` component, its demo page and the executor's own unit tests exist. Main spec: `openspec/specs/accessible-button/`. `factory-controller`, `factory-panel`, `seeded-defect-demo` and `submission-pack` are implemented and archived (main specs: `openspec/specs/factory-run-control/`, `openspec/specs/run-evidence/`, `openspec/specs/factory-panel/`, `openspec/specs/controlled-defect-demo/`). No planned changes remain in `openspec/changes/`. The submission files are `factory-assessment.md` (repository root), `docs/submission-checklist.md`, `docs/video-script.md` and `docs/pull-request.md`.
 
 ### Layout and commands
 
