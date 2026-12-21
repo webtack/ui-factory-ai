@@ -21,6 +21,7 @@ const oneCheck = (id) => `export const CHECKS = [{ id: '${id}', title: 't', asyn
 test('button is loaded with its label and checks', async () => {
   const button = await loadComponent('button', COMPONENTS_DIR);
   assert.equal(button.label, 'Button');
+  assert.equal(button.source, 'src/button/Button.tsx');
   const { params, palettes, sizes } = button.declaration;
   assert.deepEqual(Object.keys(params), ['text', 'background', 'color', 'size']);
   assert.deepEqual(palettes.colors.map((c) => c.id), ['white', 'navy', 'red', 'yellow']);
@@ -51,8 +52,8 @@ test('an id that could leave the components folder is refused', async () => {
 
 test('a folder without checks is not a supported component', async () => {
   const dir = makeComponents({
-    nochecks: { meta: { id: 'nochecks', label: 'No checks' }, checks: 'export const CHECKS = [];' },
-    nofile: { meta: { id: 'nofile', label: 'No file' } },
+    nochecks: { meta: { id: 'nochecks', label: 'No checks', source: 'src/x.tsx' }, checks: 'export const CHECKS = [];' },
+    nofile: { meta: { id: 'nofile', label: 'No file', source: 'src/x.tsx' } },
   });
   await assert.rejects(loadComponent('nochecks', dir), /exports no checks/);
   await assert.rejects(loadComponent('nofile', dir), /no checks\.mjs/);
@@ -61,8 +62,8 @@ test('a folder without checks is not a supported component', async () => {
 test('component.json must be valid and its id must equal the folder name', async () => {
   const dir = makeComponents({
     broken: { meta: '{ nope', checks: oneCheck('x') },
-    renamed: { meta: { id: 'other', label: 'L' }, checks: oneCheck('x') },
-    nolabel: { meta: { id: 'nolabel' }, checks: oneCheck('x') },
+    renamed: { meta: { id: 'other', label: 'L', source: 'src/x.tsx' }, checks: oneCheck('x') },
+    nolabel: { meta: { id: 'nolabel', source: 'src/x.tsx' }, checks: oneCheck('x') },
   });
   await assert.rejects(loadComponent('broken', dir), /not valid JSON/);
   await assert.rejects(loadComponent('renamed', dir), /declares id "other"/);
@@ -71,9 +72,20 @@ test('component.json must be valid and its id must equal the folder name', async
 
 test("another component's checks are not loaded", async () => {
   const dir = makeComponents({
-    alpha: { meta: { id: 'alpha', label: 'Alpha' }, checks: oneCheck('alpha-check') },
-    beta: { meta: { id: 'beta', label: 'Beta' }, checks: oneCheck('beta-check') },
+    alpha: { meta: { id: 'alpha', label: 'Alpha', source: 'src/a.tsx' }, checks: oneCheck('alpha-check') },
+    beta: { meta: { id: 'beta', label: 'Beta', source: 'src/b.tsx' }, checks: oneCheck('beta-check') },
   });
   const alpha = await loadComponent('alpha', dir);
   assert.deepEqual(alpha.checks.map((c) => c.id), ['alpha-check']);
+});
+
+test('a component declares its source file; a declaration without one is unsupported', async () => {
+  const dir = makeComponents({
+    nosource: { meta: { id: 'nosource', label: 'No source' }, checks: oneCheck('x') },
+    blank: { meta: { id: 'blank', label: 'Blank', source: '  ' }, checks: oneCheck('x') },
+    ok: { meta: { id: 'ok', label: 'Ok', source: 'src/ok/Ok.tsx' }, checks: oneCheck('x') },
+  });
+  await assert.rejects(loadComponent('nosource', dir), /no source/);
+  await assert.rejects(loadComponent('blank', dir), /no source/);
+  assert.equal((await loadComponent('ok', dir)).source, 'src/ok/Ok.tsx');
 });

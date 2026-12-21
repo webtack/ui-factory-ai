@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeDiff } from './diff.ts';
+import { executorChanges, summarizeDiff } from './diff.ts';
 
 describe('summarizeDiff', () => {
   it('counts added and removed lines per file and ignores the --- and +++ headers', () => {
@@ -45,5 +45,21 @@ describe('summarizeDiff', () => {
 
   it('gives an empty list for an empty diff', () => {
     expect(summarizeDiff('')).toEqual([]);
+  });
+});
+
+describe('executorChanges', () => {
+  const removed = (path: string) => `diff --git a/${path} b/${path}\ndeleted file mode 100644\n--- a/${path}\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n`;
+  const changed = 'diff --git a/demo/params.ts b/demo/params.ts\n--- a/demo/params.ts\n+++ b/demo/params.ts\n@@ -1 +1 @@\n-a\n+b\n';
+
+  it('drops removed checker files and lists only demo/params.ts', () => {
+    const diff = removed('checker/run.mjs') + removed('checker/lib/main.mjs') + changed;
+    expect(summarizeDiff(diff)).toHaveLength(3); // the full diff keeps every path
+    expect(executorChanges(summarizeDiff(diff)).map((f) => f.path)).toEqual(['demo/params.ts']);
+  });
+
+  it('gives an empty list when only checker files differ, and does not match a similar folder name', () => {
+    expect(executorChanges(summarizeDiff(removed('checker/run.mjs')))).toEqual([]);
+    expect(executorChanges(summarizeDiff(removed('checker-notes/a.md'))).map((f) => f.path)).toEqual(['checker-notes/a.md']);
   });
 });

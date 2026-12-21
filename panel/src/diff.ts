@@ -56,3 +56,22 @@ export function summarizeDiff(diff: string): DiffFile[] {
   }
   return files;
 }
+
+/** Paths under this prefix belong to the checker, not to the executor. */
+const CHECKER_PREFIX = 'checker/';
+
+/**
+ * The files of a diff that the executor changed: every file except those under `checker/`. The executor's
+ * workspace has no `checker/` folder, so the diff against the base commit lists the whole checker as removed;
+ * those entries are not executor changes. Only this list is filtered: the diff text and `diff.patch` stay
+ * complete. A rename counts when its new or its previous path is outside `checker/`.
+ *
+ * @param files The result of {@link summarizeDiff}.
+ * @returns the files the executor owns, in the order of the diff.
+ * @example
+ * executorChanges(summarizeDiff(diffText));
+ * // diff with removed checker/run.mjs and changed demo/params.ts -> [{ path: 'demo/params.ts', ... }]
+ */
+export function executorChanges(files: DiffFile[]): DiffFile[] {
+  return files.filter((f) => !f.path.startsWith(CHECKER_PREFIX) || (f.renamedFrom !== undefined && !f.renamedFrom.startsWith(CHECKER_PREFIX)));
+}

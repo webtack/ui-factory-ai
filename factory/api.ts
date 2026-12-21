@@ -90,7 +90,7 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
  *
  * Endpoints (JSON unless noted):
- * - `GET /components`: the supported components, `{components: [{id, label, declaration, checks}]}` (`declaration` holds the
+ * - `GET /components`: the supported components, `{components: [{id, label, source, declaration, checks}]}` (`declaration` holds the
  *   parameters with defaults, the palettes and the sizes; `checks` is `[{id, title}]`, every check the checker reports for
  *   the component, `build` first), read from the checker at `HEAD` (no clean tree needed)
  * - `POST /runs` `{component?, params?, checkerDigest?}`: create a run whose card is the component with those params

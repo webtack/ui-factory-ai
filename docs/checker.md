@@ -60,13 +60,13 @@ The checker is organised by component. Each supported component has a folder:
 
 ```
 checker/components/<id>/
-  component.json   id, label and, optionally, the declared parameters (see Parameters)
+  component.json   id, label, source (the component's source file) and, optionally, the declared parameters (see Parameters)
   checks.mjs       exports CHECKS, the component's browser checks
   fixtures/        purpose-built pages used by the self-tests
   test/            self-tests of the component's checks
 ```
 
-A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` is not empty) and a `checks.mjs` that exports at least one check. There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. Today only `button` exists.
+A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` and the `source` are not empty) and a `checks.mjs` that exports at least one check. There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. `source` is the repository path of the component's source file, for example `"source": "src/button/Button.tsx"`; a declaration without it is not supported (the checker names the missing field), and the controller returns it in `GET /components` so the panel can show where the component lives. Today only `button` exists.
 
 A run executes `build`, the checks of the selected component, the shared check `a11y-scan` (defined, like `build`, in `checker/lib/checks.mjs`). Every check has an id and a title that states what is verified; the factory shows these titles on the requirement card and in the executor's task. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
 

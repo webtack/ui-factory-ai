@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Client, Results, Run, RunEvent } from './api.ts';
+import { PreviewFrame } from './PreviewFrame.tsx';
 import { describeEvent, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link RunScreen}. */
@@ -48,7 +49,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
 
       <h3>Preview</h3>
       {results?.previewUrl
-        ? <iframe title="Component preview" src={results.previewUrl} sandbox="allow-scripts" />
+        ? <PreviewFrame url={results.previewUrl} />
         : <p>The preview appears after the first build.</p>}
 
       <h3>Progress</h3>

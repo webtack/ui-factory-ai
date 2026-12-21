@@ -166,7 +166,7 @@ The `claude` executor needs a logged-in Claude Code CLI; pass extra environment 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /components` | The supported components, `{components: [{id, label, declaration, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. `declaration` holds `params` (each with its `default`), `palettes.colors` (`id`, `label`, `value`) and `sizes` (`id`, `label`, `fontSize`); it is empty (`params: {}`) for a component without parameters. |
+| `GET /components` | The supported components, `{components: [{id, label, source, declaration, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel shows it on the result screen. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. `declaration` holds `params` (each with its `default`), `palettes.colors` (`id`, `label`, `value`) and `sizes` (`id`, `label`, `fontSize`); it is empty (`params: {}`) for a component without parameters. |
 | `POST /runs` `{component?, params?, checkerDigest?}` | Create a run whose card is that component with those params; no language model is involved. `component` defaults to `button`; `params` must match the declaration; an unsupported component, invalid params or any other field (such as `order`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List (`{id, status, component, attempts, cardHash}` per run), read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
@@ -186,7 +186,7 @@ curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
 # 201 {"id":"run-…","status":"draft","card":{"component":"button","params":{"text":"Pay","size":"xl"}},"cardHash":"…",…}
 
 curl -s localhost:4177/components
-# {"components":[{"id":"button","label":"Button","declaration":{"params":{...},"palettes":{...},"sizes":[...]},
+# {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx","declaration":{"params":{...},"palettes":{...},"sizes":[...]},
 #   "checks":[{"id":"build","title":"The project builds with npm run build"},
 #             {"id":"focus-reachable","title":"Button can be reached with Tab"}, ...,
 #             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations"}]}]}

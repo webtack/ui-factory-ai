@@ -40,7 +40,11 @@ Shows the current stage, the attempt number with its limit (`2 of 3`: the initia
 
 ### 3. Result
 
-Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the verified commit SHA, the changes of that attempt, links to the evidence (`report.md`, `report.json`, `checker.log`) and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed. The changes are a list of the changed files with their added and removed line counts (a binary or renamed file is listed without counts); the full diff is collapsed behind the list under **Full diff**, and an attempt with no changes says so.
+Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the verified commit SHA, the built component, the files the executor changed and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed.
+
+- **Component:** the same sandboxed preview as on the Run screen and a line `Component source: src/button/Button.tsx`, the source file the component declares in the checker (returned by `GET /components`). Without a verified build there is no preview, no source line, and the screen says so.
+- **Changed by the executor:** the files the executor changed with their added and removed line counts (a binary or renamed file is listed without counts). Paths under `checker/` are not listed: the executor's workspace has no checker folder, so the diff against the base commit shows the checker as removed, and those entries are not executor changes. When nothing else changed, the screen says "The executor changed no files."
+- **Technical details:** a block that is closed until you open it. It holds the **full diff** (every path, nothing filtered) and the links to the evidence (`report.md`, `report.json`, `checker.log`).
 
 ## Status meanings
 
@@ -63,7 +67,7 @@ With the committed project (clean working tree):
 2. Press **Create run**.
 3. Read the card and its checks, see **Not approved**, press **Approve and run**.
 4. On the run screen watch `build passed`, then each browser check. If a check fails, the next attempt starts (up to two fixes).
-5. On the result screen the table lists every check with its status. After a green run read the list of changed files (open **Full diff** if needed) and the report, then press **Accept** or **Decline**.
+5. On the result screen the table lists every check with its status. After a green run look at the component preview and its source path, read the list of files changed by the executor (open **Technical details** for the full diff and the report), then press **Accept** or **Decline**.
 
 ## Read-only endpoints the panel uses
 
@@ -73,7 +77,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | --- | --- |
 | `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
 | `GET /` and other paths outside `/runs` and `/components` | The built panel (`panel/dist`), `index.html` as the fallback. |
-| `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text); the panel turns it into the list of changed files. |
+| `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text); the panel turns it into the list of files changed by the executor (without `checker/` paths) and shows the text under Technical details. |
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |
 

@@ -32,7 +32,7 @@ export const BUTTON_CHECKS: CheckInfo[] = [
 ];
 
 /** The fake controller's default component list: `button` with its parameters and checks. */
-export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', declaration: BUTTON_DECLARATION, checks: BUTTON_CHECKS };
+export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: BUTTON_DECLARATION, checks: BUTTON_CHECKS };
 
 /** In-memory stand-in for the controller, used by component tests. State changes only when a test or an action says so. */
 export interface FakeServer {

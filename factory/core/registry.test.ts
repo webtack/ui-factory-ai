@@ -15,14 +15,14 @@ const CHECKS_OF_ALPHA = [
   { id: 'one', title: 'Does one thing' },
   { id: 'a11y-scan', title: 'No violations' },
 ];
-const meta = (id: string) => JSON.stringify({ id, label: `Label ${id}` });
+const meta = (id: string) => JSON.stringify({ id, label: `Label ${id}`, source: `src/${id}.tsx` });
 const NO_PARAMS = { params: {}, palettes: {}, sizes: [] };
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 describe('parseComponent', () => {
   it('supports a valid folder', () => {
-    expect(parseComponent('alpha', meta('alpha'), checks, shared)).toEqual({ id: 'alpha', label: 'Label alpha', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA });
+    expect(parseComponent('alpha', meta('alpha'), checks, shared)).toEqual({ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA });
   });
   it.each([
     ['no component.json', null, checks],
@@ -37,6 +37,10 @@ describe('parseComponent', () => {
     ['empty label', JSON.stringify({ id: 'alpha', label: ' ' }), checks],
   ])('does not support a folder with %s', (_name, metaJson, source) => {
     expect(parseComponent('alpha', metaJson, source, shared)).toBeNull();
+  });
+  it('does not support a component whose declaration has no source path', () => {
+    expect(parseComponent('alpha', JSON.stringify({ id: 'alpha', label: 'L' }), checks, shared)).toBeNull();
+    expect(parseComponent('alpha', JSON.stringify({ id: 'alpha', label: 'L', source: ' ' }), checks, shared)).toBeNull();
   });
   it('rejects an id that is not a plain folder name', () => {
     expect(parseComponent('../x', meta('../x'), checks, shared)).toBeNull();
@@ -61,7 +65,7 @@ describe('listing', () => {
       writeFileSync(join(checker, 'components', id, 'component.json'), files[0]);
       writeFileSync(join(checker, 'components', id, 'checks.mjs'), files[1]);
     }
-    expect(listComponentsInDir(checker)).toEqual([{ id: 'alpha', label: 'Label alpha', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA }]);
+    expect(listComponentsInDir(checker)).toEqual([{ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA }]);
   });
 
   it('reads the committed checker at HEAD, ignoring uncommitted changes', () => {
@@ -69,6 +73,7 @@ describe('listing', () => {
     dirs.push(repo.dir);
     expect(listComponentsAtHead(repo.dir)).toEqual([buttonComponent()]);
     expect(listComponentsAtHead(repo.dir)[0].label).toBe('Button');
+    expect(listComponentsAtHead(repo.dir)[0].source).toBe('src/button/Button.tsx');
     expect(listComponentsAtHead(repo.dir)[0].checks[0]).toEqual({ id: 'build', title: expect.any(String) });
     // An uncommitted component is not listed; a committed one is.
     mkdirSync(join(repo.dir, 'checker', 'components', 'extra'));
@@ -162,7 +167,7 @@ describe('component parameters', () => {
   });
 
   it('a component without parameters takes no params', () => {
-    const plain = { id: 'plain', label: 'Plain', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] };
+    const plain = { id: 'plain', label: 'Plain', source: 'src/plain.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] };
     expect(() => validateCardParams(undefined, plain)).not.toThrow();
     expect(() => validateCardParams({ text: 'x' }, plain)).toThrow('has no parameters');
     expect(describeParams(undefined, plain)).toEqual([]);
@@ -175,6 +180,6 @@ describe('component parameters', () => {
   });
 
   it('gives an empty object for a component without params', () => {
-    expect(resolveDemoParams({}, { id: 'plain', label: 'Plain', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] })).toEqual({});
+    expect(resolveDemoParams({}, { id: 'plain', label: 'Plain', source: 'src/plain.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] })).toEqual({});
   });
 });

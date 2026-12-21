@@ -57,6 +57,8 @@ export interface Component {
   id: string;
   /** Name shown to the user, for example "Button". */
   label: string;
+  /** Repository path of the component's source file, for example `src/button/Button.tsx`. */
+  source: string;
   /** The parameters the component declares; empty `params` means none. */
   declaration: ParamDeclaration;
   /** Every check a run reports for this component, `build` first; shown read-only on the card. */

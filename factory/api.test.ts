@@ -126,7 +126,7 @@ describe('local API', () => {
     const listed = await call('GET', '/components');
     expect(listed.status).toBe(200);
     const [button] = listed.body.components;
-    expect(button).toMatchObject({ id: 'button', label: 'Button' });
+    expect(button).toMatchObject({ id: 'button', label: 'Button', source: 'src/button/Button.tsx' });
     expect(Object.keys(button.declaration.params)).toEqual(['text', 'background', 'color', 'size']);
     expect(button.declaration.palettes.colors.map((c: { id: string }) => c.id)).toEqual(['white', 'navy', 'red', 'yellow']);
     expect(button.declaration.sizes.map((z: { id: string }) => z.id)).toEqual(['small', 'normal', 'xl']);

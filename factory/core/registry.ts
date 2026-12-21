@@ -44,6 +44,8 @@ export interface ComponentInfo {
   id: string;
   /** Human-readable name, e.g. "Button". */
   label: string;
+  /** Repository path of the component's source file, declared in `component.json`, e.g. `src/button/Button.tsx`. */
+  source: string;
   /** The parameters the component declares, with defaults, palettes and sizes. */
   declaration: ParamDeclaration;
   /** Every check a run reports for this component, in report order: `build`, its own checks, the shared ones. */
@@ -88,14 +90,14 @@ export function readChecks(source: string): CheckInfo[] | null {
 
 /**
  * Applies the support rule to the files of one component folder: a valid `component.json` whose `id` equals
- * the folder name and has a label, and a `checks.mjs` that defines at least one readable check. The checks
+ * the folder name and has a label and a `source` path, and a `checks.mjs` that defines at least one readable check. The checks
  * of the component are combined with the shared ones (`build` first, the shared browser checks last).
  *
  * @param sharedSource Source of `checker/lib/checks.mjs`, where `build` and the shared checks are defined.
  * @returns the component, or `null` when the folder does not count as supported (including when a check
  * definition cannot be read).
  * @example
- * parseComponent('button', '{"id":"button","label":"Button"}', "export const CHECKS = [{ id: 'a', title: 'A' }];", sharedSource);
+ * parseComponent('button', '{"id":"button","label":"Button","source":"src/button/Button.tsx"}', "export const CHECKS = [{ id: 'a', title: 'A' }];", sharedSource);
  * // { id: 'button', ..., checks: [{ id: 'build', ... }, { id: 'a', title: 'A' }, { id: 'a11y-scan', ... }] }
  */
 export function parseComponent(folder: string, metaJson: string | null, checksSource: string | null, sharedSource: string | null): ComponentInfo | null {
@@ -106,8 +108,9 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
   } catch {
     return null;
   }
-  const { id, label, params, palettes, sizes } = (meta ?? {}) as { id?: unknown; label?: unknown; params?: unknown; palettes?: unknown; sizes?: unknown };
+  const { id, label, source, params, palettes, sizes } = (meta ?? {}) as { id?: unknown; label?: unknown; source?: unknown; params?: unknown; palettes?: unknown; sizes?: unknown };
   if (id !== folder || typeof label !== 'string' || label.trim() === '') return null;
+  if (typeof source !== 'string' || source.trim() === '') return null;
   const declaration: ParamDeclaration = {
     params: (params && typeof params === 'object' ? params : {}) as ParamDeclaration['params'],
     palettes: (palettes && typeof palettes === 'object' ? palettes : {}) as ParamDeclaration['palettes'],
@@ -118,7 +121,7 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
   if (!own || own.length === 0 || !shared) return null;
   const build = shared.filter((c) => c.id === 'build');
   if (build.length !== 1) return null;
-  return { id, label, declaration, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
+  return { id, label, source, declaration, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
 }
 
 /**
@@ -126,7 +129,7 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
  * checkout), sorted by id.
  *
  * @example
- * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', declaration: {...}, checks: [...] }]
+ * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: {...}, checks: [...] }]
  */
 export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
   const root = join(checkerDir, 'components');
@@ -146,7 +149,7 @@ export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
  * The start-time check against the pinned snapshot ({@link listComponentsInDir}) is the authoritative one.
  *
  * @example
- * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', declaration: {...}, checks: [...] }]
+ * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: {...}, checks: [...] }]
  */
 export function listComponentsAtHead(repoRoot: string): ComponentInfo[] {
   const git = (args: string[]): string =>

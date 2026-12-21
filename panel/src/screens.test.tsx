@@ -125,7 +125,7 @@ describe('order screen', () => {
   });
 
   it('asks to choose when several components are supported and sends the choice', async () => {
-    const server = fakeServer('draft', { components: [BUTTON_COMPONENT, { id: 'toggle', label: 'Toggle switch', declaration: { params: {}, palettes: {}, sizes: [] }, checks: BUTTON_CHECKS }] });
+    const server = fakeServer('draft', { components: [BUTTON_COMPONENT, { id: 'toggle', label: 'Toggle switch', source: 'src/toggle/Toggle.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: BUTTON_CHECKS }] });
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await screen.findByRole('option', { name: 'Toggle switch' });
@@ -249,6 +249,25 @@ const skippedChecks: Check[] = [
   { id: 'a11y-scan', status: 'not-run', reason: 'The build failed' },
 ];
 
+const PREVIEW = 'http://127.0.0.1:4178/run-1/';
+
+/** A diff as the executor's workspace produces it: the checker folder removed, one real change. */
+const checkerNoiseDiff = [
+  'diff --git a/checker/run.mjs b/checker/run.mjs',
+  'deleted file mode 100644',
+  '--- a/checker/run.mjs',
+  '+++ /dev/null',
+  '@@ -1 +0,0 @@',
+  '-x',
+  'diff --git a/demo/params.ts b/demo/params.ts',
+  '--- a/demo/params.ts',
+  '+++ b/demo/params.ts',
+  '@@ -1 +1 @@',
+  '-a',
+  '+b',
+  '',
+].join('\n');
+
 const twoFileDiff = [
   'diff --git a/demo/params.ts b/demo/params.ts',
   '--- a/demo/params.ts',
@@ -268,7 +287,7 @@ const twoFileDiff = [
 
 describe('result screen', () => {
   const sha = 'f'.repeat(40);
-  const green = () => fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: 'diff --git a/x b/x' });
+  const green = () => fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: 'diff --git a/x b/x', previewUrl: PREVIEW });
 
   it('green run: awaiting human acceptance, both choices offered, neither preselected, nothing "published"', async () => {
     await open(green());
@@ -293,25 +312,51 @@ describe('result screen', () => {
     expect(document.body.textContent).not.toContain('visual-reference');
   });
 
-  it('shows the verified SHA, the diff and the evidence links', async () => {
+  it('shows the verified SHA, and the diff and evidence links only inside the closed technical details', async () => {
     await open(green());
     expect(screen.getByTestId('sha').textContent).toBe(sha);
-    expect((await screen.findByLabelText('Diff')).textContent).toBe('diff --git a/x b/x');
-    expect(screen.getByRole('link', { name: 'report.md' }).getAttribute('href')).toBe('/runs/run-1/attempts/1/evidence/report.md');
+    const details = screen.getByText('Technical details').closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect((await within(details).findByLabelText('Diff')).textContent).toBe('diff --git a/x b/x');
+    expect(within(details).getByRole('link', { name: 'report.md' }).getAttribute('href')).toBe('/runs/run-1/attempts/1/evidence/report.md');
+    expect(within(details).getByRole('link', { name: 'report.json' })).toBeTruthy();
+    expect(within(details).getByRole('link', { name: 'checker.log' })).toBeTruthy();
+  });
+
+  it('shows the sandboxed preview and the component source from the components listing', async () => {
+    await open(green());
+    const frame = screen.getByTitle('Component preview');
+    expect(frame.getAttribute('src')).toBe(PREVIEW);
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect((await screen.findByTestId('component-source')).textContent).toBe('src/button/Button.tsx');
+  });
+
+  it('shows no preview and no source when there is no build', async () => {
+    await open(fakeServer('handed-to-human', { run: { attempts: [attempt(1, null, 'failed')] }, checks: skippedChecks, previewUrl: null }));
+    expect(screen.queryByTitle('Component preview')).toBeNull();
+    expect(screen.queryByTestId('component-source')).toBeNull();
+    expect(screen.getByText(/No build is available/)).toBeTruthy();
   });
 
   it('lists the changed files with their line counts and keeps the full diff collapsed', async () => {
-    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: twoFileDiff }));
+    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: twoFileDiff, previewUrl: PREVIEW }));
     const list = await screen.findByRole('list', { name: 'Changed files' });
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/params.ts +2 −1', 'src/a.ts +1 −1']);
-    const details = screen.getByText('Full diff').closest('details') as HTMLDetailsElement;
+    const details = screen.getByText('Technical details').closest('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(within(details).getByLabelText('Diff', { selector: 'pre' }).textContent).toBe(twoFileDiff);
   });
 
-  it('states that there are no changes for an empty diff', async () => {
-    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: '' }));
-    expect(await screen.findByText('No changes against the base commit.')).toBeTruthy();
+  it('does not list checker paths as executor changes but keeps them in the full diff', async () => {
+    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: checkerNoiseDiff, previewUrl: PREVIEW }));
+    const list = await screen.findByRole('list', { name: 'Changed files' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/params.ts +1 −1']);
+    expect(screen.getByLabelText('Diff', { selector: 'pre' }).textContent).toContain('checker/run.mjs');
+  });
+
+  it('states that the executor changed no files when only checker paths differ', async () => {
+    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: checkerNoiseDiff.split('diff --git a/demo')[0], previewUrl: PREVIEW }));
+    expect(await screen.findByText('The executor changed no files.')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Changed files' })).toBeNull();
   });
 

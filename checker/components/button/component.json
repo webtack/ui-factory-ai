@@ -1,6 +1,7 @@
 {
   "id": "button",
   "label": "Button",
+  "source": "src/button/Button.tsx",
   "params": {
     "text": { "type": "text", "label": "Text", "minLength": 1, "maxLength": 40, "default": "Зберегти" },
     "background": { "type": "palette", "palette": "colors", "label": "Background colour", "default": "navy" },
