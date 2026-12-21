@@ -18,7 +18,7 @@ The panel is a client of the controller API and event stream (`factory-run-contr
 
 - **React + TypeScript + Vite**, same toolchain as the component: no second stack to maintain. Alternative (plain HTML + HTMX) rejected: live updates and state are simpler in React here.
 - **State:** a single store fed by an initial fetch plus the SSE stream; the view derives everything from the controller's status, never from local guesses.
-- **Preview:** an `iframe` of the workspace demo page served read-only by the controller on a separate port, sandboxed (`sandbox` attribute) so previewed code cannot reach the panel.
+- **Preview:** an `iframe` of the demo build, served read-only by a preview server on a separate loopback port, sandboxed (`sandbox="allow-scripts"`, no `allow-same-origin`, plus a `Content-Security-Policy: sandbox` header) so previewed code cannot reach the panel. The workspace is removed after the run, so the controller copies the checker's build (`dist/`) into `attempts/<n>/preview/` after each check; the preview appears after the first build.
 - **Served by the controller** from `panel/dist`, so one process and one port pair for the whole system.
 - **Testing:** component tests with Testing Library for the wording rules (not-run, awaiting acceptance); one Playwright end-to-end flow with the stub executor covering order, approve, run, result, accept.
 

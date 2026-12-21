@@ -5,6 +5,7 @@ import { type Card, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
 import { commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
+import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
@@ -269,6 +270,11 @@ export class FactoryController {
           attempt.checkerCommand = run.command;
           attempt.checkerExitCode = run.exitCode;
           reportSha = run.report?.commit.sha ?? null;
+          // Readable progress for the panel: one event per check, in report order.
+          for (const check of run.report?.checks ?? []) {
+            this.store.log(id, 'check-result', { attempt: number, check: check.id, status: check.status, reason: check.reason });
+          }
+          if (capturePreview(workspaceDir, dir)) this.store.log(id, 'preview-ready', { attempt: number });
           reportForFeedback = run.report;
           if (checkerExit === 0 || checkerExit === 1) {
             if (reportSha !== attempt.sha) {

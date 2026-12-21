@@ -1,6 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { latestPreviewDir } from './core/preview.ts';
+import { serveStatic } from './static.ts';
 import type { FactoryConfig } from './config.ts';
 import { FactoryController } from './controller.ts';
 import { IllegalTransitionError, TERMINAL } from './core/states.ts';
@@ -17,6 +20,12 @@ class HttpError extends Error {
     this.body = body;
   }
 }
+
+/** Default location of the built panel (`npm run build -w panel`), next to this module's package. */
+const DEFAULT_PANEL_DIR = fileURLToPath(new URL('../panel/dist', import.meta.url));
+
+/** Attempt evidence files the panel may read (never executor logs, settings or isolation records). */
+const EVIDENCE_FILES = new Set(['report.md', 'report.json', 'diff.patch', 'checker.log', 'sha.txt', 'task.md', 'feedback.md']);
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -88,12 +97,15 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `POST /runs/:id/decision` `{decision: "accept" | "decline"}`
  * - `GET /runs/:id/results`: status, attempts and checker reports
  * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
+ * - `GET /runs/:id/attempts/:n/diff`, `GET /runs/:id/attempts/:n/evidence/:file`: read-only evidence as text
+ * - any other `GET`: the built panel (`options.panelDir`, default `panel/dist`), with `index.html` as fallback
  *
  * @example
  * const server = createApi(controller, config);
  * await listen(server, config);
  */
-export function createApi(controller: FactoryController, config: FactoryConfig): Server {
+export function createApi(controller: FactoryController, config: FactoryConfig, options: { panelDir?: string } = {}): Server {
+  const panelDir = options.panelDir ?? DEFAULT_PANEL_DIR;
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const parts = url.pathname.split('/').filter(Boolean);
@@ -101,7 +113,12 @@ export function createApi(controller: FactoryController, config: FactoryConfig):
     if (req.headers.host && !isLoopbackHeader(req.headers.host, false)) throw new HttpError(403, 'Host must be a loopback address');
     if (typeof req.headers.origin === 'string' && !isLoopbackHeader(req.headers.origin, true)) throw new HttpError(403, 'Cross-origin requests are not allowed');
 
-    if (parts[0] !== 'runs') throw new HttpError(404, 'Not found');
+    if (parts[0] !== 'runs') {
+      if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
+      const csp = `default-src 'self'; frame-src http://${config.host}:${config.previewPort} http://localhost:${config.previewPort}; img-src 'self' data:; style-src 'self' 'unsafe-inline'`;
+      if (serveStatic(res, panelDir, url.pathname, true, { 'content-security-policy': csp })) return;
+      throw new HttpError(404, 'Not found', { hint: 'The panel is not built. Run "npm run build -w panel".' });
+    }
     if (parts.length === 1) {
       if (method === 'GET') return send(res, 200, { runs: controller.store.list().map((id) => summary(controller, id)) });
       if (method === 'POST') {
@@ -125,7 +142,15 @@ export function createApi(controller: FactoryController, config: FactoryConfig):
       const body = await readJson(req);
       return send(res, 200, controller.edit(id, body.card as never));
     }
-    if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id));
+    if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id, config));
+    if (action === 'attempts' && method === 'GET' && /^\d+$/.test(parts[3] ?? '')) {
+      const file = parts[4] === 'diff' ? 'diff.patch' : parts[4] === 'evidence' ? (parts[5] ?? '') : '';
+      if (!EVIDENCE_FILES.has(file)) throw new HttpError(404, 'Not found');
+      const path = join(controller.store.dir(id), 'attempts', parts[3], file === 'report.md' || file === 'report.json' ? join('report', file) : file);
+      if (!existsSync(path)) throw new HttpError(404, `No ${file} for attempt ${parts[3]}`);
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      return void res.end(readFileSync(path));
+    }
     if (action === 'events' && method === 'GET') {
       const after = Number(url.searchParams.get('after') ?? 0) || 0;
       if (parts[3] === 'stream') return streamEvents(controller, id, after, req, res);
@@ -179,7 +204,7 @@ function summary(controller: FactoryController, id: string): Record<string, unkn
 }
 
 /** Status, attempts and the checker's reports for a run. */
-function results(controller: FactoryController, id: string): Record<string, unknown> {
+function results(controller: FactoryController, id: string, config: FactoryConfig): Record<string, unknown> {
   const run = controller.store.read(id);
   const attempts = run.attempts.map((a) => {
     const file = join(controller.store.dir(id), 'attempts', String(a.number), 'report', 'report.json');
@@ -192,6 +217,9 @@ function results(controller: FactoryController, id: string): Record<string, unkn
     accepted: run.status === 'accepted',
     baseSha: run.baseSha,
     branch: run.branch,
+    limits: run.limits,
+    /** URL of the sandboxed preview of the newest built attempt, or `null` before the first build. */
+    previewUrl: latestPreviewDir(controller.store.dir(id), run.attempts.map((a) => a.number)) ? `http://${config.host}:${config.previewPort}/${id}/` : null,
     attempts,
   };
 }

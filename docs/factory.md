@@ -14,6 +14,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Only `budgetUs
 | `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes. |
 | `runsDir` | `runs` | Evidence directory (git-ignored). |
 | `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
+| `previewPort` | `4178` | Port of the read-only preview server used by the panel (`--preview-port`). |
 | `claudeBin` | `claude` | Claude Code executable. |
 | `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor, such as the model credential. |
 
@@ -71,6 +72,7 @@ runs/<run-id>/
     task.md, feedback.md, executor.log, checker.log, settings.json
     isolation-record.json   checker manifest hash before/after, policy, result
     report/report.json, report/report.md   the checker's report for exactly that SHA
+    preview/          the demo build of that attempt (when the build succeeded), served to the panel
 ```
 
 The checker snapshot manifest hash is recorded for every attempt in `run.json`; identical hashes across attempts show that the same checker version was used.
@@ -126,7 +128,7 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 ## Local API
 
-`npm run factory -- serve --budget 5` starts the API on `127.0.0.1:4177` (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
+`npm run factory -- serve --budget 5` starts the API and the [panel](panel.md) on `127.0.0.1:4177` (and the preview server on `4178`) (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -140,6 +142,8 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 | `GET /runs/:id/results` | Status, attempts and the checker reports. |
 | `GET /runs/:id/events?after=N` | Replay of the event log. |
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
+| `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |
+| `GET /` | The built web panel (see [panel.md](panel.md)). |
 
 ```
 curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \

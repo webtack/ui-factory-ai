@@ -22,6 +22,8 @@ const ConfigSchema = z.object({
   /** API bind address. Anything but loopback is refused. */
   host: z.string().default('127.0.0.1'),
   port: z.number().int().min(0).max(65535).default(4177),
+  /** Port of the read-only preview server (the panel embeds it in a sandboxed iframe). */
+  previewPort: z.number().int().min(0).max(65535).default(4178),
   /** Claude Code executable. */
   claudeBin: z.string().default('claude'),
   /** Extra environment variable names passed to the executor (for example the model credential). */

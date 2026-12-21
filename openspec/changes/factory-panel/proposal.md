@@ -21,6 +21,8 @@
 ## Impact
 
 - New code in `panel/`; the controller serves its build output.
-- Depends on the API of `factory-run-control`; no new API surface is invented here.
+- Depends on the API of `factory-run-control`. The panel needs a few read-only additions, decided with the owner at apply time: static serving of the panel build, `GET /runs/:id/attempts/:n/diff` and `.../evidence/:file`, a `check-result` event per check, and a separate loopback preview server (`previewPort`) serving the demo build captured per attempt. No write endpoint is added.
+- `panel/` is an npm workspace (`"workspaces": ["panel"]` in the root `package.json`), so the lockfile and the checker digest change and need a new approval.
+- Reference upload is not implemented (the checker has no reference input; the visual check stays `not-run`).
 - New dependencies: React Router is not needed (three views, one state); Vitest + Testing Library for component tests; Playwright for one end-to-end run against the stub executor.
 - New docs: `docs/panel.md`.

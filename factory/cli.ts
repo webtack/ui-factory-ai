@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { createApi, listen } from './api.ts';
+import { createPreviewServer } from './preview-server.ts';
 import { loadConfig, type FactoryConfig } from './config.ts';
 import { FactoryController } from './controller.ts';
 import { parseCard } from './core/card.ts';
@@ -24,6 +25,7 @@ Options:
   --repo <dir>             Checkout to run from (default .).
   --runs <dir>             Evidence directory (default runs).
   --port <n>               API port (serve).
+  --preview-port <n>       Preview server port (serve, default 4178).
   --card <file>            Hand-written card JSON; skips the planner.
   --yes                    Approve the shown card without asking. It never accepts the result.
 
@@ -56,7 +58,7 @@ async function main(argv: string[]): Promise<number> {
       options: {
         order: { type: 'string' }, 'checker-digest': { type: 'string' }, budget: { type: 'string' },
         card: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
-        'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' },
+        'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
   } catch (error) {
@@ -79,6 +81,7 @@ async function main(argv: string[]): Promise<number> {
       repoRoot: values.repo,
       runsDir: values.runs,
       port: values.port === undefined ? undefined : Number(values.port),
+      previewPort: values['preview-port'] === undefined ? undefined : Number(values['preview-port']),
     });
   } catch (error) {
     console.error((error as Error).message);
@@ -89,7 +92,12 @@ async function main(argv: string[]): Promise<number> {
   try {
     if (command === 'serve') {
       const port = await listen(createApi(controller, config), config);
-      console.log(`factory API listening on http://${config.host}:${port}`);
+      await new Promise<void>((resolve, reject) => {
+        const preview = createPreviewServer(controller, config);
+        preview.once('error', reject);
+        preview.listen(config.previewPort, config.host, resolve);
+      });
+      console.log(`factory API and panel listening on http://${config.host}:${port} (preview on port ${config.previewPort})`);
       return await new Promise<number>(() => {});
     }
     if (command === 'status') {

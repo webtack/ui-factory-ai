@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createPreviewServer } from './preview-server.ts';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Server } from 'node:http';
+import { get as httpGet, type Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApi, listen } from './api.ts';
 import { loadConfig } from './config.ts';
@@ -23,8 +24,13 @@ let base: string;
 
 const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceDir, encoding: 'utf8' }).trim();
-  const report = { verdict: 'passed' as const, exitCode: 0 as const, commit: { sha, dirty: false }, command: 'fake', checks: [] };
+  const report = { verdict: 'passed' as const, exitCode: 0 as const, commit: { sha, dirty: false }, command: 'fake', checks: [{ id: 'build', status: 'passed', reason: null }, { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' }] };
   mkdirSync(reportDir, { recursive: true });
+  mkdirSync(join(workspaceDir, 'dist'), { recursive: true });
+  writeFileSync(join(workspaceDir, 'dist', 'index.html'), '<script src="/assets/a.js"></script>');
+  mkdirSync(join(workspaceDir, 'dist', 'assets'), { recursive: true });
+  writeFileSync(join(workspaceDir, 'dist', 'assets', 'a.js'), 'x');
+  writeFileSync(join(reportDir, 'report.md'), '# report');
   writeFileSync(join(reportDir, 'report.json'), JSON.stringify(report));
   return { exitCode: 0, command: 'fake', reportDir, report, stopped: false };
 };
@@ -132,6 +138,82 @@ describe('local API', () => {
 
   it('rejects requests whose Origin is not loopback', async () => {
     expect((await call('GET', '/runs', undefined, { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('emits one check-result event per check, in report order', async () => {
+    const id = await approvedRun();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    const events = (await call('GET', `/runs/${id}/events`)).body.events as { type: string; data: Record<string, string> }[];
+    const checks = events.filter((e) => e.type === 'check-result').map((e) => `${e.data.check}:${e.data.status}`);
+    expect(checks).toEqual(['build:passed', 'visual-reference:not-run']);
+  });
+
+  it('serves the diff and allow-listed evidence of an attempt as text, and nothing else', async () => {
+    const id = await approvedRun();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    const diff = await fetch(`${base}/runs/${id}/attempts/1/diff`);
+    expect(diff.status).toBe(200);
+    expect(diff.headers.get('content-type')).toContain('text/plain');
+    expect(await (await fetch(`${base}/runs/${id}/attempts/1/evidence/report.md`)).text()).toBe('# report');
+    expect((await fetch(`${base}/runs/${id}/attempts/1/evidence/executor.log`)).status).toBe(404);
+    expect((await fetch(`${base}/runs/${id}/attempts/1/evidence/..%2Frun.json`)).status).toBe(404);
+  });
+
+  it('serves the built panel with an index.html fallback and refuses path traversal', async () => {
+    const panelDir = mkdtempSync(join(tmpdir(), 'factory-panel-'));
+    writeFileSync(join(panelDir, 'index.html'), '<title>panel</title>');
+    const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0 });
+    const panel = createApi(new FactoryController(config), config, { panelDir });
+    const port = await listen(panel, config);
+    try {
+      const root = await fetch(`http://127.0.0.1:${port}/`);
+      expect(await root.text()).toContain('<title>panel</title>');
+      expect(await (await fetch(`http://127.0.0.1:${port}/some/view`)).text()).toContain('<title>panel</title>');
+      expect((await fetch(`http://127.0.0.1:${port}/missing.js`)).status).toBe(404);
+      const escape = await fetch(`http://127.0.0.1:${port}/..%2f..%2fetc%2fpasswd`);
+      expect(await escape.text()).not.toContain('root:'); // traversal is confined to the panel directory
+      expect((await fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).status).toBe(405);
+    } finally {
+      await new Promise((r) => panel.close(r));
+      rmSync(panelDir, { recursive: true, force: true });
+    }
+  });
+
+  it('serves the preview of the newest build from a separate sandboxed server', async () => {
+    const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0, previewPort: 0 });
+    const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor() });
+    const api = createApi(controller, config);
+    const apiPort = await listen(api, config);
+    const preview = createPreviewServer(controller, config);
+    await new Promise<void>((r) => preview.listen(0, config.host, r));
+    const previewPort = (preview.address() as AddressInfo).port;
+    try {
+      const created = await (await fetch(`http://127.0.0.1:${apiPort}/runs`, { method: 'POST', body: JSON.stringify({ order: 'x', card, checkerDigest: snap.manifest.rootHash }) })).json();
+      const id = created.id as string;
+      expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/`)).status).toBe(404); // no build yet
+      controller.submit(id);
+      controller.approve(id, created.cardHash);
+      await controller.start(id);
+      const page = await fetch(`http://127.0.0.1:${previewPort}/${id}/`);
+      expect(page.headers.get('content-security-policy')).toContain('sandbox');
+      expect(await page.text()).toContain('src="./assets/a.js"');
+      expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/assets/a.js`)).status).toBe(200);
+      expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/..%2Frun.json`)).status).toBe(404);
+      const foreignHost = await new Promise<number>((resolve) => {
+        httpGet({ host: '127.0.0.1', port: previewPort, path: `/${id}/`, headers: { host: 'evil.example' } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+      });
+      expect(foreignHost).toBe(403);
+      const results = await (await fetch(`http://127.0.0.1:${apiPort}/runs/${id}/results`)).json();
+      expect(results.previewUrl).toBe(`http://127.0.0.1:${config.previewPort}/${id}/`);
+    } finally {
+      await new Promise((r) => api.close(r));
+      await new Promise((r) => preview.close(r));
+    }
   });
 
   it('answers 404 for an unknown run', async () => {
