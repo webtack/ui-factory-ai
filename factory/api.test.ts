@@ -284,7 +284,10 @@ describe('local API', () => {
       const page = await fetch(`http://127.0.0.1:${previewPort}/${id}/`);
       expect(page.headers.get('content-security-policy')).toContain('sandbox');
       expect(await page.text()).toContain('src="./assets/a.js"');
-      expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/assets/a.js`)).status).toBe(200);
+      const asset = await fetch(`http://127.0.0.1:${previewPort}/${id}/assets/a.js`);
+      expect(asset.status).toBe(200);
+      // A sandboxed iframe has an opaque origin, so its `crossorigin` module script needs CORS to load.
+      expect(asset.headers.get('access-control-allow-origin')).toBe('*');
       expect((await fetch(`http://127.0.0.1:${previewPort}/${id}/..%2Frun.json`)).status).toBe(404);
       const foreignHost = await new Promise<number>((resolve) => {
         httpGet({ host: '127.0.0.1', port: previewPort, path: `/${id}/`, headers: { host: 'evil.example' } }, (res) => {

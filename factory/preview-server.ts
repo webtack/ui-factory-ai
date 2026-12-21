@@ -18,7 +18,14 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * await new Promise((r) => preview.listen(config.previewPort, config.host, r));
  */
 export function createPreviewServer(controller: FactoryController, config: FactoryConfig): Server {
-  const csp = { 'content-security-policy': "sandbox allow-scripts; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" };
+  // The iframe is sandboxed without `allow-same-origin`, so the page has an opaque origin. Vite marks its module
+  // script and stylesheet `crossorigin`, and the browser then fetches them in CORS mode: without
+  // `access-control-allow-origin` they are blocked and the page stays empty. The content is read-only build output
+  // on loopback, so allowing any origin to read it exposes nothing new.
+  const csp = {
+    'content-security-policy': "sandbox allow-scripts; default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+    'access-control-allow-origin': '*',
+  };
   return createServer((req, res) => {
     const deny = (status: number, message: string): void => {
       res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' });
