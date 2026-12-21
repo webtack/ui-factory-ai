@@ -54,13 +54,12 @@ const renderedStyle = (page) =>
 /**
  * Builds a check that compares one computed style property with the ordered value.
  *
- * @param {string} id Check id.
- * @param {string} title Check title.
+ * @param {{id: string, title: string}} definition Check id and title; written as literals at the call site so the factory can read them from the source.
  * @param {'background'|'color'|'size'} name Parameter name.
  * @param {string} prop Key of {@link renderedStyle}.
  * @param {(entry: object) => string} expected Expected computed value of the ordered entry.
  */
-function styleCheck(id, title, name, prop, expected) {
+function styleCheck({ id, title }, name, prop, expected) {
   return {
     id,
     title,
@@ -183,12 +182,12 @@ export const CHECKS = [
       return pass();
     },
   },
-  styleCheck('param-background', 'The computed background colour equals the ordered one', 'background', 'background', (e) => toRgbString(e.value)),
-  styleCheck('param-color', 'The computed text colour equals the ordered one', 'color', 'color', (e) => toRgbString(e.value)),
-  styleCheck('param-size', 'The computed font size equals the ordered size', 'size', 'fontSize', (e) => e.fontSize),
+  styleCheck({ id: 'param-background', title: 'The computed background colour equals the ordered one' }, 'background', 'background', (e) => toRgbString(e.value)),
+  styleCheck({ id: 'param-color', title: 'The computed text colour equals the ordered one' }, 'color', 'color', (e) => toRgbString(e.value)),
+  styleCheck({ id: 'param-size', title: 'The computed font size equals the ordered size' }, 'size', 'fontSize', (e) => e.fontSize),
   {
     id: 'param-contrast',
-    title: `The rendered colour pair has a contrast ratio of at least ${MIN_CONTRAST}:1`,
+    title: 'The rendered colour pair has a contrast ratio of at least 4.5:1',
     async run({ page }) {
       // WCAG relative-luminance ratio of what the browser renders, not of the ordered ids.
       // 4.5:1 applies to every size on purpose (one simple rule; see docs/checker.md).

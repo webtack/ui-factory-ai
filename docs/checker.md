@@ -68,7 +68,7 @@ checker/components/<id>/
 
 A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` is not empty) and a `checks.mjs` that exports at least one check. There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. Today only `button` exists.
 
-A run executes `build`, the checks of the selected component, the shared checks (`a11y-scan`, defined in `checker/lib/checks.mjs`) and `visual-reference`. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
+A run executes `build`, the checks of the selected component, the shared check `a11y-scan` (defined, like `build`, in `checker/lib/checks.mjs`). Every check has an id and a title that states what is verified; the factory shows these titles on the requirement card and in the executor's task. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
 
 To add a component, add a folder `checker/components/<id>/` with the files above; no card, schema or panel change is needed. This is a change of the checker, so the checker digest changes and a run needs a new approval.
 
@@ -104,7 +104,6 @@ The `button` checks use the `data-testid` values of the demo page contract (see 
 | `param-size` (button) | The computed font size is not the ordered size's (14px, 16px or 24px). |
 | `param-contrast` (button) | The WCAG contrast ratio of the colours the browser **renders** (not the ordered ids) is below 4.5:1. |
 | `a11y-scan` (shared) | axe-core reports a serious or critical violation on the demo page. |
-| `visual-reference` (shared) | Always `not-run` for now: no reference image is supported, and `not-run` is never a pass. |
 
 The `param-*` checks compare computed styles with the palette values, each on its own page, and report the expected and the actual value on failure. `param-contrast` uses the WCAG relative-luminance formula, `(L1 + 0.05) / (L2 + 0.05)` with L1 the lighter colour, on the rendered text colour and the rendered background (a translucent colour is composited first). The threshold is 4.5:1 for every size, one simple rule; `xl` would qualify as large text with 3:1, but the stricter rule keeps the check and its report simple. A pair that fails it fails the run even when the ordered colours were rendered exactly: for example white text on a yellow background. axe-core's own colour-contrast rule flags such a pair independently, so `a11y-scan` fails as well. Only the enabled button is checked; the disabled one looks different on purpose.
 
@@ -125,7 +124,7 @@ The `param-*` checks compare computed styles with the palette values, each on it
   "checks": [
     { "id": "build", "status": "passed", "reason": null },
     { "id": "focus-reachable", "status": "passed", "reason": null },
-    { "id": "visual-reference", "status": "not-run", "reason": "No visual reference image was provided" }
+    { "id": "a11y-scan", "status": "passed", "reason": null }
   ],
   "limits": "Automated checks, including axe-core, cover only a subset of …"
 }
@@ -134,6 +133,8 @@ The `param-*` checks compare computed styles with the palette values, each on it
 `verdict` is `passed`, `failed` or `error` and always matches the exit code. `commit.dirty` says whether the working tree had uncommitted changes; refusing dirty runs is the job of the factory controller, not of the checker.
 
 ## What the checks do not prove
+
+The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported. A check that could not execute (for example the browser checks after a failed build) is reported as `not-run`, and `not-run` is never a pass.
 
 Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility (screen-reader behaviour, zoom, high-contrast modes and many other cases are not covered). Only Chromium is used. The parameter and contrast checks cover the rendered text, colour pair and font size of one button on the demo page; they do not prove full accessibility, and a report that checked params says so. Every report repeats this statement, and a human still decides on acceptance.
 

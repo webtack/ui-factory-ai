@@ -94,9 +94,9 @@ test('low-contrast pair rendered exactly as ordered fails param-contrast with th
   assert.equal(s['a11y-scan'], 'failed');
 });
 
-test('visual-reference is not-run without a reference and does not affect the exit code', () => {
+test('a passing run reports no visual-reference check and exits 0', () => {
   const { status, report } = runFixture('good-button');
-  assert.equal(statuses(report)['visual-reference'], 'not-run');
+  assert.equal(report.checks.some((c) => c.id === 'visual-reference'), false);
   assert.equal(status, 0);
 });
 

@@ -4,11 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runChecker, runFixture, fixture, tmpDir, statuses } from './helpers.mjs';
-import { checkIds } from '../lib/checks.mjs';
+import { checkIds, checkList } from '../lib/checks.mjs';
 import { CHECKS } from '../components/button/checks.mjs';
 
 /** Every check id of a default (button) run, in report order. */
 const CHECK_IDS = checkIds(CHECKS);
+
+test('every check of a run has an id and a non-empty title, in report order, build first', () => {
+  const list = checkList(CHECKS);
+  assert.deepEqual(list.map((c) => c.id), CHECK_IDS);
+  assert.equal(list[0].id, 'build');
+  for (const c of list) assert.ok(c.title.trim().length > 0, c.id);
+});
+
+test('no report contains visual-reference', () => {
+  assert.ok(!CHECK_IDS.includes('visual-reference'));
+  const { report, outDir } = runFixture('good-button');
+  assert.ok(!JSON.stringify(report).includes('visual-reference'));
+  assert.ok(!fs.readFileSync(path.join(outDir, 'report.md'), 'utf8').includes('visual-reference'));
+});
 
 const STATUSES = ['passed', 'failed', 'not-run'];
 

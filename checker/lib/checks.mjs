@@ -7,7 +7,11 @@
  *
  * Component-specific checks live in `checker/components/<id>/checks.mjs` and
  * import the helpers exported here. This module also holds the checks that run
- * for every component (`a11y-scan`) and the id list of a whole run.
+ * for every component (`build`, `a11y-scan`) and the id list of a whole run.
+ *
+ * Every check definition is written as `id: '<id>',` followed by `title: '<title>'` with plain string
+ * literals: the factory controller cannot import this module, so it reads the check list from the source
+ * with that exact shape (`factory/core/registry.ts`), so examples in comments must not repeat it.
  */
 import AxeBuilder from '@axe-core/playwright';
 
@@ -72,6 +76,19 @@ export async function readCounter(page, id) {
  */
 
 /**
+ * The build step, reported first in every run. It is not a browser check: the runner executes it
+ * before the browser starts.
+ *
+ * @type {{id: string, title: string}}
+ * @example
+ * BUILD_CHECK.id; // 'build'
+ */
+export const BUILD_CHECK = {
+  id: 'build',
+  title: 'The project builds with npm run build',
+};
+
+/**
  * Browser checks that run for every component, after the component's own checks.
  *
  * @type {BrowserCheck[]}
@@ -92,14 +109,26 @@ export const SHARED_BROWSER_CHECKS = [
 ];
 
 /**
- * Ids of every check of a run in report order: `build`, the component's checks,
- * the shared browser checks, then `visual-reference`.
+ * Ids of every check of a run in report order: `build`, the component's checks, then the shared
+ * browser checks. Checks that cannot execute are still listed (as `not-run`); nothing else is added.
  *
  * @param {BrowserCheck[]} componentChecks The selected component's checks.
  * @returns {string[]}
  * @example
- * checkIds(buttonChecks); // ['build', 'focus-reachable', ..., 'a11y-scan', 'visual-reference']
+ * checkIds(buttonChecks); // ['build', 'focus-reachable', ..., 'a11y-scan']
  */
 export function checkIds(componentChecks) {
-  return ['build', ...componentChecks.map((c) => c.id), ...SHARED_BROWSER_CHECKS.map((c) => c.id), 'visual-reference'];
+  return [BUILD_CHECK.id, ...componentChecks.map((c) => c.id), ...SHARED_BROWSER_CHECKS.map((c) => c.id)];
+}
+
+/**
+ * Id and title of every check of a run in report order (the same order as {@link checkIds}).
+ *
+ * @param {BrowserCheck[]} componentChecks The selected component's checks.
+ * @returns {{id: string, title: string}[]}
+ * @example
+ * checkList(buttonChecks)[0].id; // 'build'
+ */
+export function checkList(componentChecks) {
+  return [BUILD_CHECK, ...componentChecks, ...SHARED_BROWSER_CHECKS].map(({ id, title }) => ({ id, title }));
 }

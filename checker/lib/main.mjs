@@ -91,7 +91,6 @@ export async function main(options, argv) {
         results.set(check.id, await runBrowserCheck(browser, server.url, check, effective));
       }
     }
-    results.set('visual-reference', { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' });
   } catch (error) {
     environmentError = error;
   } finally {
