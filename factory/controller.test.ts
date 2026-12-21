@@ -1,0 +1,240 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadConfig } from './config.ts';
+import type { CheckerReport, CheckerRunner } from './core/checker.ts';
+import { FactoryController } from './controller.ts';
+import { StubExecutor, type StubScript } from './executors/stub.ts';
+import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
+import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
+
+const card = { title: 'Save button', component: 'Save button', requirements: ['Is a native button', 'Works with Enter and Space'] };
+
+let repo: FixtureRepo;
+let snap: Snapshot;
+let runsDir: string;
+
+beforeEach(() => {
+  repo = createFixtureRepo();
+  snap = createSnapshot({ repoRoot: repo.dir, sha: repo.sha });
+  runsDir = mkdtempSync(join(tmpdir(), 'factory-runs-'));
+});
+afterEach(() => {
+  removeSnapshot(repo.dir, repo.sha);
+  rmSync(repo.dir, { recursive: true, force: true });
+  rmSync(runsDir, { recursive: true, force: true });
+});
+
+/** A fake checker: exit codes come from a list, the report carries the workspace's real HEAD SHA. */
+function fakeChecker(exitCodes: number[], opts: { wrongSha?: boolean; calls?: { n: number } } = {}): CheckerRunner {
+  let call = 0;
+  return async ({ workspaceDir, reportDir }) => {
+    if (opts.calls) opts.calls.n++;
+    const exitCode = exitCodes[Math.min(call++, exitCodes.length - 1)];
+    const sha = opts.wrongSha ? 'f'.repeat(40) : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceDir, encoding: 'utf8' }).trim();
+    const report: CheckerReport = {
+      verdict: exitCode === 0 ? 'passed' : exitCode === 1 ? 'failed' : 'error',
+      exitCode: exitCode as 0 | 1 | 2,
+      commit: { sha, dirty: false },
+      command: 'fake checker',
+      checks: [{ id: 'focus-reachable', status: exitCode === 1 ? 'failed' : 'passed', reason: exitCode === 1 ? 'not reachable by Tab' : null }],
+    };
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(join(reportDir, 'report.json'), JSON.stringify(report));
+    writeFileSync(join(reportDir, 'report.md'), '# fake\n');
+    return { exitCode, command: 'fake checker', reportDir, report, stopped: false };
+  };
+}
+
+function setup(checker: CheckerRunner, script?: StubScript, overrides: Record<string, unknown> = {}) {
+  const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir, ...overrides });
+  const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor(script) });
+  return controller;
+}
+
+async function approved(controller: FactoryController, digest = snap.manifest.rootHash) {
+  const run = await controller.createRun({ order: 'a save button', card, checkerDigest: digest });
+  controller.submit(run.id);
+  controller.approve(run.id, run.cardHash);
+  return run.id;
+}
+
+describe('stub run', () => {
+  it('passes through every state without a model call and ends awaiting a human', async () => {
+    const controller = setup(fakeChecker([0]));
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('passed-awaiting-human');
+    expect(run.history.map((h) => h.status)).toEqual(['draft', 'awaiting-approval', 'approved', 'executing', 'checking', 'passed-awaiting-human']);
+    expect(run.attempts).toHaveLength(1);
+    expect(run.attempts[0]).toMatchObject({ verdict: 'passed', invalid: false, checkerManifestHash: snap.manifest.rootHash });
+    expect(run.baseSha).toBe(repo.sha);
+    expect(controller.decide(id, 'accept').status).toBe('accepted');
+  });
+
+  it('writes the evidence layout and an ordered event log', async () => {
+    const controller = setup(fakeChecker([0]));
+    const id = await approved(controller);
+    await controller.start(id);
+    const dir = controller.store.dir(id);
+    for (const f of ['run.json', 'card.json', 'approval.json', 'events.jsonl']) expect(existsSync(join(dir, f)), f).toBe(true);
+    for (const f of ['sha.txt', 'diff.patch', 'executor.log', 'task.md', 'isolation-record.json', 'report/report.json', 'report/report.md']) {
+      expect(existsSync(join(dir, 'attempts', '1', f)), f).toBe(true);
+    }
+    const sha = readFileSync(join(dir, 'attempts', '1', 'sha.txt'), 'utf8').trim();
+    expect(sha).toBe(controller.store.read(id).attempts[0].sha);
+    const events = controller.store.events(id);
+    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['run-created', 'run-started', 'executor-started', 'executor-finished', 'status']));
+    // The run branch holds the committed attempt.
+    const branchSha = execFileSync('git', ['rev-parse', `factory/${id}`], { cwd: repo.dir, encoding: 'utf8' }).trim();
+    expect(branchSha).toBe(sha);
+  });
+});
+
+describe('attempt limit and feedback', () => {
+  it('hands off after the initial attempt and two failed fixes', async () => {
+    const calls = { n: 0 };
+    const seen: (string | null)[] = [];
+    const controller = setup(fakeChecker([1], { calls }), (input) => {
+      seen.push(input.feedback);
+      writeFileSync(join(input.workspaceDir, `change-${input.attempt}.txt`), 'x');
+    });
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('handed-to-human');
+    expect(calls.n).toBe(3);
+    expect(run.attempts.map((a) => a.verdict)).toEqual(['failed', 'failed', 'failed']);
+    expect(new Set(run.attempts.map((a) => a.sha)).size).toBe(3);
+    expect(new Set(run.attempts.map((a) => a.checkerManifestHash)).size).toBe(1);
+    expect(controller.store.events(id).some((e) => e.type === 'attempt-limit-reached')).toBe(true);
+    // Attempt 1 has no feedback; later attempts get failing ids and reasons, no checker files.
+    expect(seen[0]).toBeNull();
+    expect(seen[1]).toContain('focus-reachable: not reachable by Tab');
+    expect(seen[1]).not.toMatch(/run\.mjs|checker\//);
+  });
+
+  it('accepts a second attempt that passes after a rejection', async () => {
+    const controller = setup(fakeChecker([1, 0]));
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('passed-awaiting-human');
+    expect(run.attempts.map((a) => a.verdict)).toEqual(['failed', 'passed']);
+    expect(run.attempts[0].sha).not.toBe(run.attempts[1].sha);
+  });
+});
+
+describe('refusals', () => {
+  it('does not start on a wrong checker digest', async () => {
+    let executed = false;
+    const controller = setup(fakeChecker([0]), () => void (executed = true));
+    const id = await approved(controller, 'deadbeef');
+    await expect(controller.start(id)).rejects.toThrow(/digest mismatch/i);
+    expect(executed).toBe(false);
+    expect(controller.store.read(id).status).toBe('approved');
+  });
+
+  it('refuses a dirty working tree', async () => {
+    let executed = false;
+    const controller = setup(fakeChecker([0]), () => void (executed = true));
+    const id = await approved(controller);
+    writeFileSync(join(repo.dir, 'uncommitted.txt'), 'x');
+    await expect(controller.start(id)).rejects.toThrow(/uncommitted/);
+    expect(executed).toBe(false);
+    expect(controller.store.read(id).status).toBe('approved');
+  });
+
+  it('refuses to start a run that is not approved', async () => {
+    const controller = setup(fakeChecker([0]));
+    const run = await controller.createRun({ order: 'x', card, checkerDigest: snap.manifest.rootHash });
+    await expect(controller.start(run.id)).rejects.toThrow(/not "approved"/);
+  });
+});
+
+describe('checker outcomes', () => {
+  it('maps exit code 2 to environment-error without consuming an attempt', async () => {
+    const controller = setup(fakeChecker([2]));
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('environment-error');
+    expect(run.attempts).toHaveLength(1);
+    expect(run.attempts[0].verdict).toBe('error');
+    expect(run.history.map((h) => h.status)).not.toContain('rejected');
+  });
+
+  it('marks an attempt invalid when the report SHA differs from the attempt SHA', async () => {
+    const controller = setup(fakeChecker([0], { wrongSha: true }));
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('handed-to-human');
+    expect(run.attempts.every((a) => a.invalid && a.verdict === 'invalid')).toBe(true);
+    expect(run.history.map((h) => h.status)).not.toContain('passed-awaiting-human');
+  });
+});
+
+describe('executor failures and budget', () => {
+  it('ends as environment-error when the executor cannot start, without a checker run or a counted attempt', async () => {
+    const calls = { n: 0 };
+    // The stub cannot report a spawn error itself, so use a custom executor.
+    const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
+    const c = new FactoryController(config, {
+      checker: fakeChecker([0], { calls }),
+      executorFor: () => ({ name: 'broken', run: async () => ({ exitCode: null, spawnError: 'spawn claude ENOENT' }) }),
+    });
+    const id = await approved(c);
+    const run = await c.start(id);
+    expect(run.status).toBe('environment-error');
+    expect(calls.n).toBe(0);
+    expect(run.history.map((h) => h.status)).not.toContain('rejected');
+  });
+
+  it('still commits and checks when the executor exits non-zero', async () => {
+    const calls = { n: 0 };
+    const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
+    const c = new FactoryController(config, {
+      checker: fakeChecker([0], { calls }),
+      executorFor: () => ({ name: 'failing', run: async () => ({ exitCode: 7, spawnError: null }) }),
+    });
+    const run = await c.start(await approved(c));
+    expect(calls.n).toBe(1);
+    expect(run.attempts[0]).toMatchObject({ executorExitCode: 7, verdict: 'passed' });
+  });
+
+  it('gives each attempt an equal share of the run budget', () => {
+    const controller = setup(fakeChecker([0]));
+    expect(controller.attemptBudget()).toBe(2); // 6 USD over 1 + 2 attempts
+    expect(controller.attemptBudget() * 3).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('stop', () => {
+  it('ends a long-running executor process and never runs the checker', async () => {
+    const calls = { n: 0 };
+    const controller = setup(fakeChecker([0], { calls }), async (input) => {
+      await input.processes.run({
+        command: 'sleep', args: ['30'], cwd: input.workspaceDir,
+        env: { PATH: process.env.PATH ?? '' }, logFile: input.logFile,
+      });
+    });
+    const id = await approved(controller);
+    const started = Date.now();
+    const running = controller.start(id);
+    await new Promise((r) => setTimeout(r, 800));
+    expect(controller.activeRunId).toBe(id);
+    controller.stop(id);
+    const run = await running;
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(run.status).toBe('stopped');
+    expect(calls.n).toBe(0);
+    expect(controller.store.events(id).some((e) => e.type === 'stop-requested')).toBe(true);
+  });
+
+  it('stops a run that has not started', async () => {
+    const controller = setup(fakeChecker([0]));
+    const id = await approved(controller);
+    expect(controller.stop(id).status).toBe('stopped');
+  });
+});

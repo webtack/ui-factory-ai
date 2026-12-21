@@ -1,0 +1,140 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'node:http';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApi, listen } from './api.ts';
+import { loadConfig } from './config.ts';
+import type { CheckerRunner } from './core/checker.ts';
+import { FactoryController } from './controller.ts';
+import { StubExecutor } from './executors/stub.ts';
+import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
+import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
+
+const card = { title: 'Save', component: 'Save button', requirements: ['Is a native button'] };
+let repo: FixtureRepo;
+let snap: Snapshot;
+let runsDir: string;
+let server: Server;
+let base: string;
+
+const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceDir, encoding: 'utf8' }).trim();
+  const report = { verdict: 'passed' as const, exitCode: 0 as const, commit: { sha, dirty: false }, command: 'fake', checks: [] };
+  mkdirSync(reportDir, { recursive: true });
+  writeFileSync(join(reportDir, 'report.json'), JSON.stringify(report));
+  return { exitCode: 0, command: 'fake', reportDir, report, stopped: false };
+};
+
+beforeEach(async () => {
+  repo = createFixtureRepo();
+  snap = createSnapshot({ repoRoot: repo.dir, sha: repo.sha });
+  runsDir = mkdtempSync(join(tmpdir(), 'factory-api-'));
+  const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0 });
+  const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor() });
+  server = createApi(controller, config);
+  const port = await listen(server, config);
+  base = `http://127.0.0.1:${port}`;
+});
+afterEach(async () => {
+  await new Promise((r) => server.close(r));
+  removeSnapshot(repo.dir, repo.sha);
+  rmSync(repo.dir, { recursive: true, force: true });
+  rmSync(runsDir, { recursive: true, force: true });
+});
+
+const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+  const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+
+async function approvedRun(): Promise<string> {
+  const created = await call('POST', '/runs', { order: 'a save button', card, checkerDigest: snap.manifest.rootHash });
+  expect(created.status).toBe(201);
+  const id = created.body.id as string;
+  expect((await call('POST', `/runs/${id}/submit`)).status).toBe(200);
+  expect((await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash })).status).toBe(200);
+  return id;
+}
+
+async function waitFor(id: string, status: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    if ((await call('GET', `/runs/${id}`)).body.status === status) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`run never reached ${status}`);
+}
+
+describe('local API', () => {
+  it('binds to 127.0.0.1 only', () => {
+    expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
+  });
+
+  it('creates, approves, starts, reports results and records a human decision', async () => {
+    const id = await approvedRun();
+    expect((await call('POST', `/runs/${id}/start`)).status).toBe(202);
+    await waitFor(id, 'passed-awaiting-human');
+    const results = await call('GET', `/runs/${id}/results`);
+    expect(results.body).toMatchObject({ status: 'passed-awaiting-human', awaitingHumanDecision: true, accepted: false });
+    expect(results.body.attempts[0].report.verdict).toBe('passed');
+    expect((await call('POST', `/runs/${id}/decision`, { decision: 'accept' })).body.status).toBe('accepted');
+  });
+
+  it('replays events of a finished run in order', async () => {
+    const id = await approvedRun();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    const all = (await call('GET', `/runs/${id}/events`)).body.events as { seq: number; type: string }[];
+    expect(all.map((e) => e.seq)).toEqual(all.map((_, i) => i + 1));
+    const later = (await call('GET', `/runs/${id}/events?after=2`)).body.events as { seq: number }[];
+    expect(later[0].seq).toBe(3);
+  });
+
+  it('streams events over SSE and ends when the run settles', async () => {
+    const id = await approvedRun();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    const res = await fetch(`${base}/runs/${id}/events/stream`);
+    expect(res.headers.get('content-type')).toBe('text/event-stream');
+    const text = await res.text();
+    expect(text).toContain('event: run-started');
+    expect(text).toContain('event: end');
+  });
+
+  it('stops a run that has not started', async () => {
+    const id = await approvedRun();
+    expect((await call('POST', `/runs/${id}/stop`)).status).toBe(202);
+    expect((await call('GET', `/runs/${id}`)).body.status).toBe('stopped');
+  });
+
+  it('refuses a stale approval and an illegal decision', async () => {
+    const created = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'd' });
+    const id = created.body.id as string;
+    await call('POST', `/runs/${id}/submit`);
+    await call('PUT', `/runs/${id}/card`, { card: { ...card, title: 'Changed' } });
+    expect((await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash })).status).toBe(400);
+    expect((await call('POST', `/runs/${id}/decision`, { decision: 'accept' })).status).toBe(409);
+  });
+
+  it('reports a refused start as 409 and keeps the run approved', async () => {
+    const created = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'wrong' });
+    const id = created.body.id as string;
+    await call('POST', `/runs/${id}/submit`);
+    await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash });
+    const start = await call('POST', `/runs/${id}/start`);
+    expect(start.status).toBe(409);
+    expect(start.body.error).toMatch(/digest mismatch/i);
+    expect((await call('GET', `/runs/${id}`)).body.status).toBe('approved');
+  });
+
+  it('rejects requests whose Origin is not loopback', async () => {
+    expect((await call('GET', '/runs', undefined, { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('answers 404 for an unknown run', async () => {
+    expect((await call('GET', '/runs/run-nope')).status).toBe(404);
+  });
+});

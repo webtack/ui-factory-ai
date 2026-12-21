@@ -1,0 +1,213 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { FactoryConfig } from './config.ts';
+import { FactoryController } from './controller.ts';
+import { IllegalTransitionError, TERMINAL } from './core/states.ts';
+import { PlannerError } from './planner.ts';
+
+/** Error with an HTTP status. */
+class HttpError extends Error {
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+
+  constructor(status: number, message: string, body: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Whether a `Host` or `Origin` header names a loopback host (guards against DNS rebinding and cross-site calls). */
+function isLoopbackHeader(value: string, isOrigin: boolean): boolean {
+  try {
+    const host = new URL(isOrigin ? value : `http://${value}`).hostname;
+    return LOOPBACK_HOSTS.has(host) || LOOPBACK_HOSTS.has(`[${host}]`);
+  } catch {
+    return false;
+  }
+}
+
+/** Reads and parses a JSON request body (at most 1 MiB). */
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > 1024 * 1024) throw new HttpError(413, 'Request body is too large');
+    chunks.push(chunk as Buffer);
+  }
+  if (!size) return {};
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object');
+    return value as Record<string, unknown>;
+  } catch {
+    throw new HttpError(400, 'Request body must be a JSON object');
+  }
+}
+
+const send = (res: ServerResponse, status: number, body: unknown): void => {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body) + '\n');
+};
+
+/** Streams events as Server-Sent Events: replay first, then new events until the run settles or the client leaves. */
+function streamEvents(controller: FactoryController, id: string, after: number, req: IncomingMessage, res: ServerResponse): void {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+  let last = after;
+  const flush = (): void => {
+    for (const event of controller.store.events(id, last)) {
+      res.write(`id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      last = event.seq;
+    }
+    const status = controller.store.read(id).status;
+    const settled = TERMINAL.has(status) || status === 'passed-awaiting-human' || status === 'awaiting-approval' || status === 'draft' || status === 'approved';
+    if (settled && controller.activeRunId !== id) {
+      res.write(`event: end\ndata: ${JSON.stringify({ status })}\n\n`);
+      clearInterval(timer);
+      res.end();
+    }
+  };
+  const timer = setInterval(flush, 250);
+  req.on('close', () => clearInterval(timer));
+  flush();
+}
+
+/**
+ * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
+ *
+ * Endpoints (JSON unless noted):
+ * - `POST /runs` `{order, card?, checkerDigest}`: create (planner drafts the card unless `card` is given)
+ * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
+ * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
+ * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
+ * - `POST /runs/:id/start` (202; the run continues in the background), `POST /runs/:id/stop`
+ * - `POST /runs/:id/decision` `{decision: "accept" | "decline"}`
+ * - `GET /runs/:id/results`: status, attempts and checker reports
+ * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
+ *
+ * @example
+ * const server = createApi(controller, config);
+ * await listen(server, config);
+ */
+export function createApi(controller: FactoryController, config: FactoryConfig): Server {
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const parts = url.pathname.split('/').filter(Boolean);
+    const method = req.method ?? 'GET';
+    if (req.headers.host && !isLoopbackHeader(req.headers.host, false)) throw new HttpError(403, 'Host must be a loopback address');
+    if (typeof req.headers.origin === 'string' && !isLoopbackHeader(req.headers.origin, true)) throw new HttpError(403, 'Cross-origin requests are not allowed');
+
+    if (parts[0] !== 'runs') throw new HttpError(404, 'Not found');
+    if (parts.length === 1) {
+      if (method === 'GET') return send(res, 200, { runs: controller.store.list().map((id) => summary(controller, id)) });
+      if (method === 'POST') {
+        const body = await readJson(req);
+        if (typeof body.order !== 'string' || typeof body.checkerDigest !== 'string') throw new HttpError(400, '"order" and "checkerDigest" are required strings');
+        const run = await controller.createRun({ order: body.order, card: body.card as never, checkerDigest: body.checkerDigest });
+        return send(res, 201, run);
+      }
+      throw new HttpError(405, 'Method not allowed');
+    }
+
+    const id = parts[1];
+    if (!controller.store.has(id)) throw new HttpError(404, `No such run: ${id}`);
+    const action = parts[2];
+    if (!action && method === 'GET') return send(res, 200, controller.store.read(id));
+    if (action === 'card' && method === 'GET') {
+      const run = controller.store.read(id);
+      return send(res, 200, { card: run.card, cardHash: run.cardHash, approval: run.approval });
+    }
+    if (action === 'card' && method === 'PUT') {
+      const body = await readJson(req);
+      return send(res, 200, controller.edit(id, body.card as never));
+    }
+    if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id));
+    if (action === 'events' && method === 'GET') {
+      const after = Number(url.searchParams.get('after') ?? 0) || 0;
+      if (parts[3] === 'stream') return streamEvents(controller, id, after, req, res);
+      return send(res, 200, { events: controller.store.events(id, after) });
+    }
+    if (method === 'POST') {
+      if (action === 'submit') return send(res, 200, controller.submit(id));
+      if (action === 'approve') {
+        const body = await readJson(req);
+        if (typeof body.cardHash !== 'string') throw new HttpError(400, '"cardHash" is required: approve a specific card version');
+        return send(res, 200, controller.approve(id, body.cardHash));
+      }
+      if (action === 'stop') return send(res, 202, controller.stop(id));
+      if (action === 'decision') {
+        const body = await readJson(req);
+        if (body.decision !== 'accept' && body.decision !== 'decline') throw new HttpError(400, '"decision" must be "accept" or "decline"');
+        return send(res, 200, controller.decide(id, body.decision));
+      }
+      if (action === 'start') {
+        // Refusals (dirty tree, digest mismatch, another run) are reported now; the run itself continues in the background.
+        const run = controller.store.read(id);
+        if (run.status !== 'approved') throw new HttpError(409, `Run is "${run.status}", not "approved"`);
+        const started = controller.start(id);
+        started.catch((error: Error) => controller.store.log(id, 'run-crashed', { message: error.message }));
+        await new Promise((r) => setTimeout(r, 50));
+        const refusal = controller.store.events(id).find((e) => e.type === 'start-refused');
+        if (refusal) throw new HttpError(409, String(refusal.data.reason));
+        return send(res, 202, controller.store.read(id));
+      }
+    }
+    throw new HttpError(404, 'Not found');
+  };
+
+  return createServer((req, res) => {
+    handle(req, res).catch((error: unknown) => {
+      if (res.headersSent) return void res.end();
+      if (error instanceof HttpError) return send(res, error.status, { error: error.message, ...error.body });
+      if (error instanceof IllegalTransitionError) return send(res, 409, { error: error.message });
+      if (error instanceof PlannerError) return send(res, 422, { error: error.message, raw: error.raw, hint: 'Create the run again with a hand-written "card".' });
+      const message = (error as Error).message;
+      const status = /Invalid requirement card|Approval refused/.test(message) ? 400 : 500;
+      send(res, status, { error: message });
+    });
+  });
+}
+
+/** Run summary for the list endpoint. */
+function summary(controller: FactoryController, id: string): Record<string, unknown> {
+  const run = controller.store.read(id);
+  return { id, status: run.status, title: run.card.title, attempts: run.attempts.length, cardHash: run.cardHash };
+}
+
+/** Status, attempts and the checker's reports for a run. */
+function results(controller: FactoryController, id: string): Record<string, unknown> {
+  const run = controller.store.read(id);
+  const attempts = run.attempts.map((a) => {
+    const file = join(controller.store.dir(id), 'attempts', String(a.number), 'report', 'report.json');
+    return { ...a, report: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null };
+  });
+  return {
+    id,
+    status: run.status,
+    awaitingHumanDecision: run.status === 'passed-awaiting-human',
+    accepted: run.status === 'accepted',
+    baseSha: run.baseSha,
+    branch: run.branch,
+    attempts,
+  };
+}
+
+/**
+ * Starts listening on the configured loopback address.
+ *
+ * @example
+ * await listen(createApi(controller, config), config); // http://127.0.0.1:4177
+ */
+export function listen(server: Server, config: FactoryConfig): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(config.port, config.host, () => {
+      const address = server.address();
+      resolve(typeof address === 'object' && address ? address.port : config.port);
+    });
+  });
+}

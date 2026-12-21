@@ -1,0 +1,151 @@
+# Factory controller
+
+The controller (`factory/`) runs the pipeline: an approved requirement card goes to an executor agent, the independent checker verifies the result, and a human decides. The agent saying "done" never means "accepted": a run that passes all checks ends as `passed-awaiting-human`, and acceptance is recorded only on an explicit human action. The controller never merges, publishes or releases.
+
+## Configuration
+
+Configuration is validated by `loadConfig` (`factory/config.ts`). Only `budgetUsd` is required; a run without a budget is refused.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `budgetUsd` | none (required) | Spending limit of one run, in US dollars. |
+| `maxFixAttempts` | `2` | Fix attempts after the first failed check: the initial attempt plus two fixes, then the run is handed to a human. |
+| `executor` | `stub` | `stub` (deterministic, no model call) or `claude` (`claude -p`). |
+| `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes. |
+| `runsDir` | `runs` | Evidence directory (git-ignored). |
+| `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
+| `claudeBin` | `claude` | Claude Code executable. |
+| `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor, such as the model credential. |
+
+A run is bounded only by the attempt limit and the budget. There is no wall-clock limit; a human can stop a run at any time.
+
+## Statuses
+
+`draft` -> `awaiting-approval` -> `approved` -> `executing` -> `checking`, then one of:
+
+| Status | Meaning |
+| --- | --- |
+| `rejected` | A check failed; a fix attempt follows while attempts remain. |
+| `passed-awaiting-human` | All executed checks passed. Not accepted yet. |
+| `accepted` / `declined` | The human decision. |
+| `handed-to-human` | The attempt limit was reached. |
+| `environment-error` | The checker could not run (exit code 2). Not a defect and not counted as a fix attempt. |
+| `isolation-violation` | The checker snapshot or the approved digest did not verify. |
+| `stopped` | A human stopped the run. |
+
+Editing the card after approval returns the run to `awaiting-approval`; a human approves a specific card version (its hash).
+
+## Run flow
+
+1. **Create.** A free-text order becomes a requirement card. The planner (a model call, output validated with `zod`) drafts it, or a human writes the card by hand and skips the planner. If the planner output is invalid, no run is created and the error carries the raw text.
+2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
+3. **Start.** The controller refuses to start unless the working tree is clean, no other run is active and the checker snapshot matches the **approved checker digest** (a separate input; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
+4. **Attempts.** Each attempt runs the executor in the worktree, then the **controller** commits the result to the branch `factory/<run-id>` (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
+5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
+6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
+7. **Verification of the report.** The SHA inside `report.json` must equal the attempt's commit SHA; otherwise the attempt is marked `invalid` and cannot pass.
+8. **Stop.** Stopping ends the running process groups; no later stage starts. Process-group termination works on macOS and Linux only.
+9. **Decide.** Only an explicit human action records `accepted` or `declined`.
+
+## Executors
+
+- `stub` (default): deterministic, calls no model, and leaves the workspace unchanged, so the base commit is verified as it is. Used for tests and demos.
+- `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). The executor must not commit; the controller does.
+
+If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is only logged: the workspace is still committed and the checker decides.
+
+The command contract passes `FACTORY_WORKSPACE`, `FACTORY_TASK_FILE` and `FACTORY_PREVIOUS_REPORT` in the environment.
+
+## Evidence layout
+
+```
+runs/<run-id>/
+  run.json            record: card hash, limits, status history, attempts, base SHA, branch
+  card.json           the card with its version hash
+  approval.json       the approved card hash and time
+  decision.json       the human decision (only after one)
+  events.jsonl        every transition and notable event, with timestamps
+  attempts/<n>/
+    sha.txt           commit SHA of the verified code
+    diff.patch        diff against the previous version
+    task.md, feedback.md, executor.log, checker.log, settings.json
+    isolation-record.json   checker manifest hash before/after, policy, result
+    report/report.json, report/report.md   the checker's report for exactly that SHA
+```
+
+The checker snapshot manifest hash is recorded for every attempt in `run.json`; identical hashes across attempts show that the same checker version was used.
+
+## Setup
+
+Requires Node.js 22.12 or newer and the root dependencies (`zod` is one of them):
+
+```
+npm install
+npx playwright install chromium   # once, for the real checker
+```
+
+A run needs a clean working tree and a pinned checker, so commit your work first, then create the checker snapshot and note its root hash. A human approves that hash; it is passed to the run as a separate input:
+
+```
+git status --short                                   # must print nothing
+npm run isolation:verify -- snapshot --sha HEAD      # prints "root hash: <digest>"
+```
+
+Changing `checker/`, `package.json` or the lockfile changes the digest and needs a new approval.
+
+## Running a stub run (no model call)
+
+The stub executor leaves the workspace unchanged, so this verifies the committed project with the real checker. `factory/examples/card.json` is a ready card:
+
+```
+npm run factory -- run \
+  --order "Accessible Save button" \
+  --card factory/examples/card.json \
+  --checker-digest <digest> \
+  --budget 5 \
+  --yes
+```
+
+`--yes` approves the shown card version (without it the CLI asks). It never accepts the result: a passing run ends as `passed-awaiting-human`, and you decide separately:
+
+```
+npm run factory -- status <run-id>
+npm run factory -- decide <run-id> accept      # or decline
+```
+
+Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any other final status (rejected and handed over, environment error, isolation violation, stopped), `2` refused (dirty tree, digest mismatch, no budget, usage error).
+
+## Running a real run
+
+```
+npm run factory -- run --executor claude --order "A Save button that works with the keyboard" \
+  --checker-digest <digest> --budget 5
+```
+
+Without `--card` the planner drafts the card with `claude -p`; if its output is not a valid card, the command prints the raw text and exits with `2`, and you write the card by hand (`--card`). The `claude` executor needs a logged-in Claude Code CLI; pass extra environment variable names it needs through the `executorEnvAllow` configuration. All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
+
+## Local API
+
+`npm run factory -- serve --budget 5` starts the API on `127.0.0.1:4177` (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /runs` `{order, card?, checkerDigest}` | Create a run; without `card` the planner drafts it (`422` with the raw text on invalid output). |
+| `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List, read, read the card and its approval. |
+| `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
+| `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
+| `POST /runs/:id/start` | Start in the background (`409` with the reason when refused). |
+| `POST /runs/:id/stop` | Stop and end running processes. |
+| `POST /runs/:id/decision` `{decision: "accept"\|"decline"}` | The human decision. |
+| `GET /runs/:id/results` | Status, attempts and the checker reports. |
+| `GET /runs/:id/events?after=N` | Replay of the event log. |
+| `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
+
+```
+curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
+  -d '{"order":"Save button","checkerDigest":"<digest>","card":{"title":"Save","requirements":["Is a native button"]}}'
+```
+
+## Limits of what is proven
+
+A passing run means the independent checks passed on one exact commit, not that the component is fully accessible or correct: automated accessibility checks cover only a subset of problems, a check that was not run is reported as `not-run`, and the checker isolation is detection, not a sandbox (see [isolation.md](isolation.md) and [checker.md](checker.md)). A human decides. One run at a time; Windows is not supported.

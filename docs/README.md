@@ -11,6 +11,7 @@ The first component is an accessible **Save button**. The agent saying "done" do
 - [button.md](button.md): the Save button: props, states, keyboard behaviour, demo page contract.
 - [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
+- [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
 
 ## Setup
 
@@ -32,6 +33,7 @@ npm install
 | `npm run check:acceptance` | Builds the project and runs the independent browser checks (needs `npx playwright install chromium` once). |
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
+| `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API (see [factory.md](factory.md)). |
 
 ## Project layout
 
@@ -39,4 +41,5 @@ npm install
 - `demo/`: the demo page (`index.html`, `main.tsx`) that exercises the button.
 - `checker/`: the independent acceptance checker with its fixtures and self-tests.
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
+- `factory/`: the controller (state machine, executors, planner, API, CLI); `runs/` holds its git-ignored evidence.
 - `docs/`: this documentation.

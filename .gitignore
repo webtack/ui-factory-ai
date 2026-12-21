@@ -33,3 +33,6 @@ acceptance-report/
 
 # Read-only checker snapshots (see docs/checker.md)
 .factory/
+
+# Factory run evidence (see docs/factory.md)
+runs/
