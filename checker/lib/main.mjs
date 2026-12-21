@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { chromium } from '@playwright/test';
 import config from '../playwright.config.mjs';
 import { serveDirectory, runBuild } from './server.mjs';
-import { BROWSER_CHECKS, CHECK_IDS, CheckFailure } from './checks.mjs';
+import { SHARED_BROWSER_CHECKS, checkIds, CheckFailure } from './checks.mjs';
+import { loadComponent } from './components.mjs';
 import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
 
 /**
@@ -33,7 +34,7 @@ async function runBrowserCheck(browser, url, check) {
 /**
  * Runs the whole acceptance procedure and writes the reports.
  *
- * @param {{target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
+ * @param {{component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
  * @param {string[]} argv Raw arguments, recorded as the command in the report.
  * @returns {Promise<0|1|2>} The process exit code.
  */
@@ -46,8 +47,14 @@ export async function main(options, argv) {
   let environmentError = null;
   let server = null;
   let browser = null;
+  /** Checks of the selected component; stays empty when it cannot be loaded. */
+  let componentChecks = [];
 
   try {
+    // First step: an unknown or unsupported component is an environment error before anything runs.
+    componentChecks = (await loadComponent(options.component ?? 'button')).checks;
+    const browserChecks = [...componentChecks, ...SHARED_BROWSER_CHECKS];
+
     if (!fs.existsSync(target)) throw new Error(`Target directory does not exist: ${target}`);
 
     let distDir;
@@ -66,14 +73,14 @@ export async function main(options, argv) {
 
     const buildFailed = results.get('build').status === 'failed';
     if (buildFailed) {
-      for (const check of BROWSER_CHECKS) {
+      for (const check of browserChecks) {
         results.set(check.id, { id: check.id, status: 'not-run', reason: 'The build failed' });
       }
     } else {
       if (!fs.existsSync(path.join(distDir, 'index.html'))) throw new Error(`No index.html in ${distDir}`);
       server = await serveDirectory(distDir);
       browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
-      for (const check of BROWSER_CHECKS) {
+      for (const check of browserChecks) {
         results.set(check.id, await runBrowserCheck(browser, server.url, check));
       }
     }
@@ -86,7 +93,7 @@ export async function main(options, argv) {
   }
 
   // After an environment error nothing is a verdict on the target: no check may stay "failed".
-  const checks = CHECK_IDS.map((id) =>
+  const checks = checkIds(componentChecks).map((id) =>
     !environmentError && results.has(id)
       ? results.get(id)
       : { id, status: 'not-run', reason: environmentError ? `Checker error: ${environmentError.message.split('\n')[0]}` : 'Not executed' },
@@ -95,6 +102,7 @@ export async function main(options, argv) {
   const report = {
     verdict,
     exitCode,
+    component: options.component ?? 'button',
     commit,
     command: `node checker/run.mjs ${argv.join(' ')}`.trim(),
     startedAt,

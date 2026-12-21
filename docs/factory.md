@@ -100,6 +100,12 @@ npm run isolation:verify -- snapshot --sha HEAD      # prints "root hash: <diges
 
 Changing `checker/`, `package.json` or the lockfile changes the digest. A supplied digest then needs a new approval; an automatic one is recomputed for the new `HEAD`.
 
+## Cards and components
+
+A requirement card has `title`, `component`, `requirements` and an optional `notes`. `component` is a registry key, not free text: the id of a component folder in `checker/components/` (today only `button`, the Save button; see [checker.md](checker.md)). A card that omits it gets `button`, and the legacy value `Save button` of older cards is read as `button`.
+
+The controller refuses a card for a component the checker does not support, whether the card was drafted by the planner, written by hand, sent to the API, passed to the CLI or edited: the message names the value and the supported ids (`Unsupported component "modal". Supported components: button.`) and no run is created. At creation and in `GET /components` the list is read from the checker committed at `HEAD` (no clean tree needed); when a run starts, the card is checked again against the pinned checker snapshot and the start is refused, with the reason recorded, if it is not supported there. The approved card's component is passed to the checker as `--component`, so the checker never reads card text. Adding a component is a change of the checker (a new folder), not of the card.
+
 ## Running a stub run (no model call)
 
 The stub executor leaves the workspace unchanged, so this verifies the committed project with the real checker. `factory/examples/card.json` is a ready card:
@@ -112,7 +118,7 @@ npm run factory -- run \
   --yes
 ```
 
-The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`.
+The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component; with `--card` it must equal the card's component.
 
 `--yes` approves the shown card version (without it the CLI asks). It never accepts the result: a passing run ends as `passed-awaiting-human`, and you decide separately:
 
@@ -138,7 +144,8 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /runs` `{order, card?, checkerDigest?}` | Create a run; without `card` the planner drafts it (`422` with the raw text on invalid output). Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
+| `GET /components` | The supported components, `{components: [{id, label}]}`, read from the checker at `HEAD`; works on a dirty tree. |
+| `POST /runs` `{order, card?, component?, checkerDigest?}` | Create a run; `component` defaults to `button` and must equal the card's component; an unsupported component is rejected with `400` and no run is created. Without `card` the planner drafts it for that component (`422` with the raw text on invalid output). Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List, read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
 | `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
@@ -153,7 +160,10 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 ```
 curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
-  -d '{"order":"Save button","card":{"title":"Save","requirements":["Is a native button"]}}'
+  -d '{"order":"Save button","card":{"title":"Save","component":"button","requirements":["Is a native button"]}}'
+
+curl -s localhost:4177/components
+# {"components":[{"id":"button","label":"Save button"}]}
 ```
 
 ## Limits of what is proven

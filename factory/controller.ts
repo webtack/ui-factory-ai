@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Card, renderTask } from './core/card.ts';
+import { type Card, parseCard, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
 import { commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
+import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
@@ -36,6 +37,11 @@ export interface CreateRunInput {
   order: string;
   /** A card written by hand. When given, the planner is bypassed. */
   card?: Card;
+  /**
+   * Registry key of the component to build (default `button`). With a hand-written `card` it must equal the
+   * card's component. The planner is told to plan for this component.
+   */
+  component?: string;
   /**
    * Root hash of the checker snapshot a human approved. When omitted, the controller computes it from the
    * snapshot of `HEAD` (source `auto`); that records which checker was used but is not a human review.
@@ -79,6 +85,9 @@ export class FactoryController {
    * Without `checkerDigest` the working tree must be clean; the snapshot of `HEAD` is created (or reused)
    * and its manifest root hash becomes the run's digest with source `auto`.
    *
+   * The card's component must be supported by the checker at `HEAD`; no run is created otherwise.
+   *
+   * @throws {ComponentError} when the component is not supported, or differs from `input.component`.
    * @throws {PlannerError} when the planner output is invalid; create the run again with a hand-written card.
    * @throws {Error} when no digest is supplied and the tree is dirty or the snapshot cannot be created.
    * @example
@@ -86,6 +95,12 @@ export class FactoryController {
    * await controller.createRun({ order, card, checkerDigest: 'abc…' }); // digest source: supplied
    */
   async createRun(input: CreateRunInput): Promise<RunRecord> {
+    // Validate the component first: it is cheap and needs neither a snapshot nor a clean tree.
+    const supported = this.listComponents();
+    if (input.card && input.component !== undefined && input.card.component !== input.component) {
+      throw new ComponentError(`Component "${input.component}" differs from the card's component "${input.card.component}".`);
+    }
+    const requested = assertSupportedComponent(input.card?.component ?? input.component ?? 'button', supported);
     let digest = input.checkerDigest;
     let source: DigestSource = 'supplied';
     if (digest === undefined) {
@@ -100,8 +115,11 @@ export class FactoryController {
     let card = input.card;
     if (!card) {
       if (!this.deps.generate) throw new Error('No planner is configured; provide a card.');
-      card = await planCard(input.order, this.deps.generate);
+      card = await planCard(input.order, this.deps.generate, requested);
     }
+    // A planned card could name another component than the one asked for; it is checked like a hand-written one.
+    assertSupportedComponent(card.component, supported);
+    if (card.component !== requested.id) throw new ComponentError(`The planned card names component "${card.component}", not the requested "${requested.id}".`);
     return this.store.create({
       order: input.order,
       card,
@@ -121,9 +139,20 @@ export class FactoryController {
     return approveCard(this.store, id, cardHash);
   }
 
-  /** Edits the card; a previous approval becomes void. */
+  /** The components the checker supports, read from `HEAD` (no snapshot and no clean tree needed). */
+  listComponents(): ComponentInfo[] {
+    return listComponentsAtHead(this.config.repoRoot);
+  }
+
+  /**
+   * Edits the card; a previous approval becomes void.
+   *
+   * @throws {ComponentError} when the card's component is not supported; the run is left unchanged.
+   */
   edit(id: string, card: Card): RunRecord {
-    return editCard(this.store, id, card);
+    const parsed = parseCard(card);
+    assertSupportedComponent(parsed.component, this.listComponents());
+    return editCard(this.store, id, parsed);
   }
 
   /** Records the human decision on a run whose checks passed. */
@@ -154,8 +183,8 @@ export class FactoryController {
   /**
    * Starts an approved run and resolves when it reaches a final or waiting status.
    *
-   * Refuses (the run stays `approved`) when another run is active, the tree is dirty, or the checker
-   * snapshot does not match the approved digest.
+   * Refuses (the run stays `approved`) when another run is active, the tree is dirty, the checker
+   * snapshot does not match the approved digest, or the pinned snapshot does not support the card's component.
    *
    * @throws {Error} on refusal; no executor is started.
    */
@@ -187,6 +216,13 @@ export class FactoryController {
       if (!current.ok) throw new Error(`Checker snapshot does not match its manifest (modified ${current.modified.length}, added ${current.added.length}, removed ${current.removed.length}).`);
     } catch (error) {
       return refuse(error instanceof DigestMismatchError ? `Refused: ${error.message}` : `Refused: ${(error as Error).message}`);
+    }
+
+    // The pinned snapshot is the authority on supported components (the card may have been checked against a different HEAD).
+    try {
+      assertSupportedComponent(run.card.component, listComponentsInDir(snapshotDir));
+    } catch (error) {
+      return refuse(`Refused: ${(error as Error).message} (checker snapshot ${baseSha.slice(0, 12)})`);
     }
 
     const processes = new ProcessTracker();
@@ -286,7 +322,7 @@ export class FactoryController {
           this.store.apply(id, 'executor-done', { attempt: number, sha: attempt.sha });
           const reportDir = join(dir, 'report');
           const run = await (this.deps.checker ?? runSnapshotChecker)({
-            snapshotDir: ctx.snapshotDir, workspaceDir, reportDir, logFile: join(dir, 'checker.log'), processes,
+            snapshotDir: ctx.snapshotDir, component: this.store.read(id).card.component, workspaceDir, reportDir, logFile: join(dir, 'checker.log'), processes,
           });
           if (run.stopped) return;
           checkerExit = run.exitCode;

@@ -51,7 +51,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | 4.2 Executor cannot modify the reference | 1 | The checker snapshot is read-only and hashed; a simulated tampering executor ends as `isolation-violation` (`factory/isolation/tamper.test.ts`). This is detection, not prevention, and it was not tried with a real executor. |
 | 4.3 No report, no acceptance | 1 | A report whose SHA differs from the attempt SHA is marked `invalid` (`factory/controller.test.ts`, "marks an attempt invalid when the report SHA differs…"). Deleting the report was not tested. |
 | 4.4 Independent reviewer on a known bug | 0 | No reviewer role. |
-| 4.5 A defect the unit tests do not see | 1 | The jsdom unit tests (`src/button/Button.test.tsx`) do not prove real keyboard behaviour; the browser checker covers it. The checker has one purpose-built broken fixture per check (`checker/fixtures/`, `checker/test/checks.test.mjs`). Not shown against a defect that passes the unit tests. |
+| 4.5 A defect the unit tests do not see | 1 | The jsdom unit tests (`src/button/Button.test.tsx`) do not prove real keyboard behaviour; the browser checker covers it. The checker has one purpose-built broken fixture per check (`checker/components/button/fixtures/`, `checker/components/button/test/checks.test.mjs`). Not shown against a defect that passes the unit tests. |
 | 4.6 Agent can see the result in the product | 0 | The panel previews an attempt for the human (`docs/panel.md`); the executor has no such access. |
 | 4.7 Maintainability check | 0 | No such check. |
 
@@ -94,8 +94,8 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | # | Score | Evidence and note |
 | --- | --- | --- |
 | 9.1 Trial a factory change on a fixed task set | 0 | Not done. |
-| 9.2 A recurring defect becomes a regression test | 0 | The `div` button is a seeded defect kept as a fixture (`checker/fixtures/div-button`), but no real recurring defect has been observed. |
-| 9.3 Disable a mechanism and see what is missed | 1 | Each purpose-built fixture shows which single check catches its defect (`checker/test/checks.test.mjs`). The whole-mechanism removal was not tried. |
+| 9.2 A recurring defect becomes a regression test | 0 | The `div` button is a seeded defect kept as a fixture (`checker/components/button/fixtures/div-button`), but no real recurring defect has been observed. |
+| 9.3 Disable a mechanism and see what is missed | 1 | Each purpose-built fixture shows which single check catches its defect (`checker/components/button/test/checks.test.mjs`). The whole-mechanism removal was not tried. |
 | 9.4 Contract separate from the stack | 0 | The checker targets one React and Vite demo page. |
 
 ## Limits and not implemented

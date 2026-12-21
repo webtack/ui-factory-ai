@@ -6,7 +6,9 @@ import { latestPreviewDir } from './core/preview.ts';
 import { serveStatic } from './static.ts';
 import type { FactoryConfig } from './config.ts';
 import { FactoryController } from './controller.ts';
+import { parseCard } from './core/card.ts';
 import { IllegalTransitionError, TERMINAL } from './core/states.ts';
+import { ComponentError } from './core/registry.ts';
 import { PlannerError } from './planner.ts';
 
 /** Error with an HTTP status. */
@@ -89,7 +91,9 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
  *
  * Endpoints (JSON unless noted):
- * - `POST /runs` `{order, card?, checkerDigest?}`: create (planner drafts the card unless `card` is given)
+ * - `GET /components`: the supported components, `{components: [{id, label}]}`, read from the checker at `HEAD` (no clean tree needed)
+ * - `POST /runs` `{order, card?, component?, checkerDigest?}`: create (planner drafts the card unless `card` is given);
+ *   `component` defaults to `button` and must equal the card's component; an unsupported component is rejected with 400
  * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
@@ -113,6 +117,10 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     if (req.headers.host && !isLoopbackHeader(req.headers.host, false)) throw new HttpError(403, 'Host must be a loopback address');
     if (typeof req.headers.origin === 'string' && !isLoopbackHeader(req.headers.origin, true)) throw new HttpError(403, 'Cross-origin requests are not allowed');
 
+    if (parts[0] === 'components' && parts.length === 1) {
+      if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
+      return send(res, 200, { components: controller.listComponents() });
+    }
     if (parts[0] !== 'runs') {
       if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
       const csp = `default-src 'self'; frame-src http://${config.host}:${config.previewPort} http://localhost:${config.previewPort}; img-src 'self' data:; style-src 'self' 'unsafe-inline'`;
@@ -125,7 +133,9 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
         const body = await readJson(req);
         if (typeof body.order !== 'string') throw new HttpError(400, '"order" is a required string');
         if (body.checkerDigest !== undefined && typeof body.checkerDigest !== 'string') throw new HttpError(400, '"checkerDigest" must be a string when given');
-        const run = await controller.createRun({ order: body.order, card: body.card as never, checkerDigest: body.checkerDigest });
+        if (body.component !== undefined && typeof body.component !== 'string') throw new HttpError(400, '"component" must be a string when given');
+        const card = body.card === undefined ? undefined : parseCard(body.card);
+        const run = await controller.createRun({ order: body.order, card, component: body.component, checkerDigest: body.checkerDigest });
         return send(res, 201, run);
       }
       throw new HttpError(405, 'Method not allowed');
@@ -141,7 +151,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     }
     if (action === 'card' && method === 'PUT') {
       const body = await readJson(req);
-      return send(res, 200, controller.edit(id, body.card as never));
+      return send(res, 200, controller.edit(id, parseCard(body.card)));
     }
     if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id, config));
     if (action === 'attempts' && method === 'GET' && /^\d+$/.test(parts[3] ?? '')) {
@@ -189,6 +199,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     handle(req, res).catch((error: unknown) => {
       if (res.headersSent) return void res.end();
       if (error instanceof HttpError) return send(res, error.status, { error: error.message, ...error.body });
+      if (error instanceof ComponentError) return send(res, 400, { error: error.message });
       if (error instanceof IllegalTransitionError) return send(res, 409, { error: error.message });
       if (error instanceof PlannerError) return send(res, 422, { error: error.message, raw: error.raw, hint: 'Create the run again with a hand-written "card".' });
       const message = (error as Error).message;

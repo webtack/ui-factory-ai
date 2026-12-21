@@ -1,4 +1,4 @@
-import type { Attempt, Card, Check, Client, Results, Run, RunEvent, Status } from './api.ts';
+import type { Attempt, Card, Check, Client, Component, Results, Run, RunEvent, Status } from './api.ts';
 
 /** In-memory stand-in for the controller, used by component tests. State changes only when a test or an action says so. */
 export interface FakeServer {
@@ -8,11 +8,15 @@ export interface FakeServer {
   diff: string;
   previewUrl: string | null;
   calls: string[];
+  /** Components the fake controller reports as supported. */
+  components: Component[];
+  /** When set, `getComponents` rejects with this message (the controller cannot be read). */
+  componentsError: string | null;
 }
 
 /** A run record with sensible defaults. */
 export function makeRun(patch: Partial<Run> = {}): Run {
-  const card: Card = { title: 'Accessible Save button', component: 'Save button', requirements: ['Is a native button', 'Works with Enter and Space'] };
+  const card: Card = { title: 'Accessible Save button', component: 'button', requirements: ['Is a native button', 'Works with Enter and Space'] };
   return {
     id: 'run-1', order: 'Save button', status: 'draft', card, cardHash: 'a'.repeat(64), approval: null,
     limits: { maxFixAttempts: 2, budgetUsd: 5 }, checkerDigest: 'c'.repeat(64), checkerDigestSource: 'auto', attempts: [], note: null, ...patch,
@@ -29,6 +33,10 @@ export const attempt = (number: number, sha: string | null = 'f'.repeat(40), ver
 export function fakeClient(server: FakeServer): Client {
   const log = (name: string): void => { server.calls.push(name); };
   return {
+    getComponents: async () => {
+      if (server.componentsError) throw new Error(server.componentsError);
+      return structuredClone(server.components);
+    },
     createRun: async (input) => { log(`createRun ${JSON.stringify(input)}`); return server.run; },
     getRun: async () => structuredClone(server.run),
     getResults: async () => ({
@@ -64,5 +72,6 @@ export function fakeClient(server: FakeServer): Client {
 /** A fake server in the given status. */
 export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run">> & { run?: Partial<Run> } = {}): FakeServer {
   const { run, ...rest } = patch;
-  return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, calls: [], ...rest };
+  return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, calls: [],
+    components: [{ id: 'button', label: 'Save button' }], componentsError: null, ...rest };
 }

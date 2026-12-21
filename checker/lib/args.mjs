@@ -9,6 +9,8 @@ Builds the target project, serves its static output and runs the independent
 acceptance checks in a real Chromium browser.
 
 Options:
+  --component <id>      Component whose checks to run (default: button). The
+                        component folder is checker/components/<id>/.
   --target <dir>        Project to verify (default: current directory).
   --dist <dir>          Serve this prebuilt directory and skip the build.
   --out <dir>           Directory for report.json and report.md
@@ -19,21 +21,22 @@ Options:
 Exit codes:
   0  every executed check passed
   1  at least one check failed
-  2  the checker itself could not run (environment error)
+  2  the checker itself could not run (environment error), for example
+     an unknown component
 `;
 
 /**
  * Parses command-line arguments.
  *
  * @param {string[]} argv Arguments without the node and script paths.
- * @returns {{help: boolean, target: string|null, dist: string|null, out: string|null, browserPath: string|null}}
+ * @returns {{help: boolean, component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null}}
  * @throws {Error} On an unknown option or a missing option value.
  * @example
- * parseArgs(['--target', 'app', '--dist', 'app/dist']);
+ * parseArgs(['--component', 'button', '--target', 'app', '--dist', 'app/dist']);
  */
 export function parseArgs(argv) {
-  const opts = { help: false, target: null, dist: null, out: null, browserPath: null };
-  const valueFlags = { '--target': 'target', '--dist': 'dist', '--out': 'out', '--browser-path': 'browserPath' };
+  const opts = { help: false, component: 'button', target: null, dist: null, out: null, browserPath: null };
+  const valueFlags = { '--component': 'component', '--target': 'target', '--dist': 'dist', '--out': 'out', '--browser-path': 'browserPath' };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') {

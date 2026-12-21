@@ -17,6 +17,14 @@ export interface Card {
   notes?: string;
 }
 
+/** A component the checker supports (`GET /components`). */
+export interface Component {
+  /** Registry key sent in the card, for example `button`. */
+  id: string;
+  /** Name shown to the user, for example "Save button". */
+  label: string;
+}
+
 /** Evidence of one attempt as stored in `run.json`. */
 export interface Attempt {
   number: number;
@@ -97,7 +105,10 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 
 /** Controller API client. */
 export interface Client {
-  createRun(input: { order: string; card?: Card }): Promise<Run>;
+  /** The components the controller supports; the Order screen offers exactly these. */
+  getComponents(): Promise<Component[]>;
+  /** Creates a run. `component` names the component to plan for; a given `card` must name the same one. */
+  createRun(input: { order: string; component?: string; card?: Card }): Promise<Run>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;
@@ -121,7 +132,8 @@ export interface Client {
  * @param fetchFn defaults to the global `fetch`; the panel is served by the controller, so URLs are relative.
  * @example
  * const api = createClient();
- * const run = await api.createRun({ order: 'Save button' }); // the controller computes the checker digest
+ * const [component] = await api.getComponents();
+ * const run = await api.createRun({ order: 'Save button', component: component.id }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
   async function request<T>(method: string, path: string, body?: unknown, parse: 'json' | 'text' = 'json'): Promise<T> {
@@ -144,6 +156,7 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
   }
   const run = (id: string): string => `/runs/${encodeURIComponent(id)}`;
   return {
+    getComponents: async () => (await request<{ components: Component[] }>('GET', '/components')).components,
     createRun: (input) => request('POST', '/runs', input),
     getRun: (id) => request('GET', run(id)),
     getResults: (id) => request('GET', `${run(id)}/results`),

@@ -1,6 +1,6 @@
 {
   "title": "Accessible Save button",
-  "component": "Save button",
+  "component": "button",
   "requirements": [
     "Is a native <button> element with an accessible name",
     "Can be reached with Tab and activated once by Enter and by Space",

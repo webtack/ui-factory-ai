@@ -6,6 +6,8 @@ import type { ProcessTracker } from './process.ts';
 export interface CheckerReport {
   verdict: 'passed' | 'failed' | 'error';
   exitCode: 0 | 1 | 2;
+  /** The component that was checked. */
+  component?: string;
   commit: { sha: string | null; dirty: boolean | null };
   command: string;
   checks: { id: string; status: string; reason: string | null }[];
@@ -27,6 +29,8 @@ export interface CheckerRun {
 export interface CheckerInput {
   /** The read-only checker snapshot directory (`.../<sha>/checker`). */
   snapshotDir: string;
+  /** Registry key of the component to check, taken from the approved card and passed as `--component`. */
+  component: string;
   /** The workspace to verify (the attempt's committed code). */
   workspaceDir: string;
   /** Where `report.json` and `report.md` are written. */
@@ -39,7 +43,9 @@ export interface CheckerInput {
 export type CheckerRunner = (input: CheckerInput) => Promise<CheckerRun>;
 
 /**
- * Runs the pinned checker snapshot against the workspace: `node <snapshot>/run.mjs --target <workspace> --out <dir>`.
+ * Runs the pinned checker snapshot against the workspace:
+ * `node <snapshot>/run.mjs --component <id> --target <workspace> --out <dir>`. The component comes from the
+ * approved card; the checker never reads the card itself.
  * The checker is trusted code and keeps the full environment (it needs a browser).
  * Exit codes map as `0` passed, `1` failed, `2` environment error.
  *
@@ -47,8 +53,8 @@ export type CheckerRunner = (input: CheckerInput) => Promise<CheckerRun>;
  * const run = await runSnapshotChecker({ snapshotDir, workspaceDir, reportDir, logFile, processes });
  */
 export const runSnapshotChecker: CheckerRunner = async (input) => {
-  const args = [join(input.snapshotDir, 'run.mjs'), '--target', input.workspaceDir, '--out', input.reportDir];
-  const command = `node checker/run.mjs --target . --out ${input.reportDir}`;
+  const args = [join(input.snapshotDir, 'run.mjs'), '--component', input.component, '--target', input.workspaceDir, '--out', input.reportDir];
+  const command = `node checker/run.mjs --component ${input.component} --target . --out ${input.reportDir}`;
   const result = await input.processes.run({
     command: process.execPath,
     args,

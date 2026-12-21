@@ -2,7 +2,7 @@
 
 A crash-course project about "software factories": a controlled pipeline that creates a UI component and independently proves that it can be accepted. *A good-looking component is not yet a correct one.*
 
-The first component is an accessible **Save button**. The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
+The first component is an accessible **Save button** (component id `button`). The factory accepts a requirement card only for a component the checker has checks for ([checker.md](checker.md)). The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
 
 ## Documents
 
@@ -62,7 +62,7 @@ npm install
 
 - `src/button/`: the `Button` component, its CSS and its unit tests.
 - `demo/`: the demo page (`index.html`, `main.tsx`) that exercises the button.
-- `checker/`: the independent acceptance checker with its fixtures and self-tests.
+- `checker/`: the independent acceptance checker: shared code in `lib/`, one folder per supported component in `components/<id>/` with its checks, fixtures and self-tests.
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `factory/`: the controller (state machine, executors, planner, API, CLI); `runs/` holds its git-ignored evidence.
 - `panel/`: the web panel (npm workspace) with its tests and end-to-end flow.

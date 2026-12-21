@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runFixture, statuses } from './helpers.mjs';
+import { runFixture, statuses } from '../../../test/helpers.mjs';
 
 const BROWSER = ['focus-reachable', 'focus-visible', 'activate-enter', 'activate-space', 'disabled-inert', 'no-form-submit', 'a11y-scan'];
 
@@ -45,8 +45,8 @@ test('visual-reference is not-run without a reference and does not affect the ex
 
 test('fixtures open in a browser and the counter responds to the mouse', async () => {
   const { chromium } = await import('@playwright/test');
-  const { serveDirectory } = await import('../lib/server.mjs');
-  const { fixture } = await import('./helpers.mjs');
+  const { serveDirectory } = await import('../../../lib/server.mjs');
+  const { fixture } = await import('../../../test/helpers.mjs');
   const browser = await chromium.launch();
   try {
     for (const name of ['good-button', 'div-button']) {

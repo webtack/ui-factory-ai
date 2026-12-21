@@ -40,7 +40,7 @@ export function Example() {
 
 ## Demo page contract
 
-`npm run dev` serves the demo page at `/`; `npm run build` writes it to `dist/`. The independent acceptance checker drives this page in a real browser, so the `data-testid` values below are a public contract. Changing them requires a spec change.
+`npm run dev` serves the demo page at `/`; `npm run build` writes it to `dist/`. The independent acceptance checker drives this page in a real browser, so the `data-testid` values below are a public contract. Changing them requires a spec change. The button's checks live in `checker/components/button/` (component id `button`); see [checker.md](checker.md).
 
 | `data-testid` | Element | Initial state |
 | --- | --- | --- |

@@ -11,7 +11,7 @@ import { generatePolicy } from './isolation/policy.ts';
 import { PlannerError, type Generate } from './planner.ts';
 
 const USAGE = `Usage:
-  factory run --order <text> [--checker-digest <hash>] --budget <usd> [--card <file.json>] [--yes] [options]
+  factory run --order <text> [--component <id>] [--checker-digest <hash>] --budget <usd> [--card <file.json>] [--yes] [options]
       Create a run, show the card, ask for approval (or --yes), execute, check, and print the result.
   factory decide <run-id> accept|decline [options]
       Record the human decision on a run whose checks passed.
@@ -26,6 +26,8 @@ Options:
   --runs <dir>             Evidence directory (default runs).
   --port <n>               API port (serve).
   --preview-port <n>       Preview server port (serve, default 4178).
+  --component <id>         Component to build (default button); must be supported by the checker
+                           and, with --card, equal the card's component.
   --card <file>            Hand-written card JSON; skips the planner.
   --yes                    Approve the shown card without asking. It never accepts the result.
 
@@ -46,7 +48,7 @@ function claudeGenerator(config: FactoryConfig): Generate {
  * CLI entry point (`npm run factory -- <command>`).
  *
  * @example
- * npm run factory -- run --order "A Save button" --card card.json --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
+ * npm run factory -- run --order "A Save button" --component button --card card.json --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
  */
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -57,7 +59,7 @@ async function main(argv: string[]): Promise<number> {
       allowPositionals: true,
       options: {
         order: { type: 'string' }, 'checker-digest': { type: 'string' }, budget: { type: 'string' },
-        card: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
+        card: { type: 'string' }, component: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
         'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
@@ -121,7 +123,7 @@ async function main(argv: string[]): Promise<number> {
       return 2;
     }
     const card = values.card ? parseCard(JSON.parse(readFileSync(values.card, 'utf8'))) : undefined;
-    const run = await controller.createRun({ order: values.order, card, checkerDigest: values['checker-digest'] });
+    const run = await controller.createRun({ order: values.order, card, component: values.component, checkerDigest: values['checker-digest'] });
     controller.submit(run.id);
     console.log(`run ${run.id}\ncard (${run.cardHash}):\n${JSON.stringify(run.card, null, 2)}`);
     let approve = values.yes;

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ApiError, type Card, type Client, type Run } from './api.ts';
+import { useEffect, useState } from 'react';
+import { ApiError, type Card, type Client, type Component, type Run } from './api.ts';
 import { STAGE_LABEL } from './wording.ts';
 
 /** Stacks the factory can build for. Only one exists today. */
@@ -16,7 +16,7 @@ export interface OrderScreenProps {
   onChanged(): Promise<void> | void;
 }
 
-/** A card as the editor shows it: requirements are one per line. */
+/** A card as the editor shows it: requirements are one per line. `component` is a registry key chosen from the dropdown. */
 interface Draft {
   title: string;
   component: string;
@@ -28,13 +28,15 @@ const toDraft = (card: Card): Draft => ({ title: card.title, component: card.com
 
 const toCard = (draft: Draft): Card => ({
   title: draft.title.trim(),
-  component: draft.component.trim() || 'Save button',
+  component: draft.component,
   requirements: draft.requirements.split('\n').map((r) => r.trim()).filter(Boolean),
   ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}),
 });
 
 /**
- * Screen 1, order: a free-text request and a stack start a run (the controller computes the checker digest;
+ * Screen 1, order: a free-text request, a component and a stack start a run. The component is chosen from a
+ * dropdown of the components the controller reports as supported (preselected when there is only one); when the
+ * list cannot be loaded, an error is shown and no run can be created. A run (the controller computes the checker digest;
  * it is shown read-only once the run exists); the generated
  * (or hand-written) requirement card is reviewed, edited and approved as one specific version.
  * Editing a card voids its approval, and running always goes through an explicit approval.
@@ -50,15 +52,32 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
   const [order, setOrder] = useState('');
   const [stack, setStack] = useState(STACKS[0]);
   const [manual, setManual] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ title: '', component: 'Save button', requirements: '', notes: '' });
+  const [draft, setDraft] = useState<Draft>({ title: '', component: '', requirements: '', notes: '' });
+  /** `null` while loading; the supported components once loaded. */
+  const [components, setComponents] = useState<Component[] | null>(null);
+  const [componentsError, setComponentsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; raw?: string } | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    client.getComponents().then(
+      (list) => {
+        if (!current) return;
+        setComponents(list);
+        // With exactly one supported component there is nothing to choose: it is preselected.
+        if (list.length === 1) setDraft((d) => ({ ...d, component: list[0].id }));
+      },
+      (e: Error) => current && setComponentsError(e.message),
+    );
+    return () => { current = false; };
+  }, [client]);
 
   async function create(): Promise<void> {
     setBusy(true);
     setError(null);
     try {
-      const run = await client.createRun({ order: `${order.trim()}\n\nStack: ${stack}`, ...(manual ? { card: toCard(draft) } : {}) });
+      const run = await client.createRun({ order: `${order.trim()}\n\nStack: ${stack}`, component: draft.component, ...(manual ? { card: toCard(draft) } : {}) });
       onCreated(run.id);
     } catch (e) {
       const raw = e instanceof ApiError && typeof e.body.raw === 'string' ? e.body.raw : undefined;
@@ -69,12 +88,20 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
     }
   }
 
-  const ready = order.trim() && (!manual || (draft.title.trim() && toCard(draft).requirements.length));
+  const ready = order.trim() && draft.component && components?.some((c) => c.id === draft.component) && (!manual || (draft.title.trim() && toCard(draft).requirements.length));
   return (
     <section aria-labelledby="order-h">
       <h2 id="order-h">1. Order</h2>
       <label htmlFor="order">What should be built?</label>
       <textarea id="order" rows={3} value={order} onChange={(e) => setOrder(e.target.value)} placeholder="An accessible Save button" />
+      <label htmlFor="component">Component</label>
+      <select id="component" value={draft.component} disabled={components === null} onChange={(e) => setDraft({ ...draft, component: e.target.value })}>
+        {components !== null && components.length !== 1 && <option value="">Choose a component</option>}
+        {(components ?? []).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+      </select>
+      {componentsError !== null && (
+        <p role="alert" className="error">The supported components could not be loaded ({componentsError}). A run cannot be created until the controller answers; reload the page to try again.</p>
+      )}
       <label htmlFor="stack">Stack</label>
       <select id="stack" value={stack} onChange={(e) => setStack(e.target.value)}>
         {STACKS.map((s) => <option key={s}>{s}</option>)}
@@ -93,14 +120,13 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
   );
 }
 
+/** The editable parts of a card. The component is not editable here: it is chosen on the order and fixed for the run. */
 function CardFields({ draft, onChange }: { draft: Draft; onChange(d: Draft): void }) {
   const set = (patch: Partial<Draft>): void => onChange({ ...draft, ...patch });
   return (
     <>
       <label htmlFor="card-title">Card title</label>
       <input id="card-title" value={draft.title} onChange={(e) => set({ title: e.target.value })} />
-      <label htmlFor="card-component">Component</label>
-      <input id="card-component" value={draft.component} onChange={(e) => set({ component: e.target.value })} />
       <label htmlFor="card-reqs">Behaviour, constraints and acceptance criteria (one per line)</label>
       <textarea id="card-reqs" rows={6} value={draft.requirements} onChange={(e) => set({ requirements: e.target.value })} />
       <label htmlFor="card-notes">Notes for the executor (optional)</label>
@@ -151,6 +177,7 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
         Checker digest <code title={run.checkerDigest}>{run.checkerDigest.slice(0, 12)}</code>, source:{' '}
         {run.checkerDigestSource === 'supplied' ? 'supplied by the caller' : 'automatic (computed from HEAD; it records which checker was used and is not a human review)'}
       </p>
+      <p data-testid="card-component">Component: <code>{run.card.component}</code></p>
       <CardFields draft={draft} onChange={setDraft} />
       {dirty && <p className="notice">You have unsaved edits. Save them to get a new card version; any earlier approval is void.</p>}
       {error && <p role="alert" className="error">{error}</p>}

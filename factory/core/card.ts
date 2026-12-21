@@ -1,11 +1,22 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
+/** Free-text component value that cards used before the component registry; read as `button`. */
+const LEGACY_BUTTON = 'Save button';
+
 /** The requirement card a human approves: what the executor is asked to build. */
 export const CardSchema = z.object({
   title: z.string().min(1),
-  /** Component class; only the Save button is in scope. */
-  component: z.string().min(1).default('Save button'),
+  /**
+   * Registry key of the component (a folder under `checker/components/`, today only `button`). Omitted means
+   * `button`. The legacy free-text value `Save button` of older cards is read as `button`. Whether the key is
+   * supported is decided by the controller against the checker's registry, not by this schema.
+   */
+  component: z
+    .string()
+    .min(1)
+    .transform((value) => (value === LEGACY_BUTTON ? 'button' : value))
+    .default('button'),
   /** Concrete, checkable requirements. */
   requirements: z.array(z.string().min(1)).min(1),
   /** Optional free-text notes for the executor. */
@@ -32,14 +43,15 @@ function canonical(value: unknown): unknown {
  * so any later edit changes the hash and voids the approval.
  *
  * @example
- * hashCard({ title: 'Save', component: 'Save button', requirements: ['Is a button'] });
+ * hashCard({ title: 'Save', component: 'button', requirements: ['Is a button'] });
  */
 export function hashCard(card: Card): string {
   return createHash('sha256').update(JSON.stringify(canonical(card))).digest('hex');
 }
 
 /**
- * Validates untrusted card data.
+ * Validates untrusted card data. The component is only checked for shape and defaulted/mapped here;
+ * use the registry (`assertSupportedComponent`) to check that it is supported.
  *
  * @throws {Error} with the list of problems when the data is not a valid card.
  */

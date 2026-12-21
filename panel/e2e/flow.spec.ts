@@ -10,13 +10,16 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The order is submitted without a digest: the controller computes it from the snapshot of HEAD.
   await page.goto('/');
 
-  // Screen 1: order with a hand-written card.
+  // Screen 1: order with a hand-written card. The component comes from the controller's list.
+  await expect(page.getByLabel('Component')).toHaveValue('button');
+  await expect(page.getByLabel('Component').locator('option')).toHaveText(['Save button']);
   await page.getByLabel('What should be built?').fill('An accessible Save button');
   await page.getByLabel(/I write the requirement card myself/).check();
   await page.getByLabel('Card title').fill('Accessible Save button');
   await page.getByLabel(/Behaviour, constraints/).fill('Is a native button\nReachable with Tab');
   await page.getByRole('button', { name: 'Create run with this card' }).click();
   await expect(page.getByText('Not approved')).toBeVisible();
+  await expect(page.getByTestId('card-component')).toContainText('button');
   await expect(page.getByTestId('checker-digest')).toContainText(digest.slice(0, 12));
   await expect(page.getByTestId('checker-digest')).toContainText('automatic');
   await page.getByRole('button', { name: 'Approve and run' }).click();
@@ -49,4 +52,13 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByRole('button', { name: 'Decline' })).toBeEnabled();
   await page.getByRole('button', { name: 'Accept' }).click();
   await expect(verdict).toContainText('Accepted by a human');
+});
+
+/** When the supported components cannot be read, the panel shows an error and creates no run. */
+test('components that cannot be loaded block the order', async ({ page }) => {
+  await page.route('**/components', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"controller down"}' }));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('controller down');
+  await page.getByLabel('What should be built?').fill('An accessible Save button');
+  await expect(page.getByRole('button', { name: 'Draft the card' })).toBeDisabled();
 });

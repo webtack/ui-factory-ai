@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import type { CheckerReport, CheckerRunner } from './core/checker.ts';
 import { FactoryController } from './controller.ts';
+import { parseCard } from './core/card.ts';
+import { ComponentError } from './core/registry.ts';
 import { StubExecutor, type StubScript } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
 
-const card = { title: 'Save button', component: 'Save button', requirements: ['Is a native button', 'Works with Enter and Space'] };
+const card = { title: 'Save button', component: 'button', requirements: ['Is a native button', 'Works with Enter and Space'] };
 
 let repo: FixtureRepo;
 let snap: Snapshot;
@@ -291,5 +293,67 @@ describe('stop', () => {
     const controller = setup(fakeChecker([0]));
     const id = await approved(controller);
     expect(controller.stop(id).status).toBe('stopped');
+  });
+});
+
+describe('component registry', () => {
+  it('rejects an unsupported component at creation and creates no run', async () => {
+    const controller = setup(fakeChecker([0]));
+    const error = await controller.createRun({ order: 'x', card: { ...card, component: 'modal' }, checkerDigest: snap.manifest.rootHash }).catch((e) => e);
+    expect(error).toBeInstanceOf(ComponentError);
+    expect(error.message).toBe('Unsupported component "modal". Supported components: button.');
+    expect(controller.store.list()).toHaveLength(0);
+  });
+
+  it('accepts button, defaults a missing component and reads the legacy value as button', async () => {
+    const controller = setup(fakeChecker([0]));
+    const given = await controller.createRun({ order: 'x', card, checkerDigest: 'd' });
+    expect(given.card.component).toBe('button');
+    const { component: _omitted, ...withoutComponent } = card;
+    expect((await controller.createRun({ order: 'x', card: parseCard(withoutComponent), checkerDigest: 'd' })).card.component).toBe('button');
+    expect((await controller.createRun({ order: 'x', card: parseCard({ ...card, component: 'Save button' }), checkerDigest: 'd' })).card.component).toBe('button');
+  });
+
+  it('refuses a requested component that differs from the card', async () => {
+    const controller = setup(fakeChecker([0]));
+    await expect(controller.createRun({ order: 'x', card, component: 'modal', checkerDigest: 'd' })).rejects.toThrow('Component "modal" differs from the card\'s component "button".');
+    expect(controller.store.list()).toHaveLength(0);
+  });
+
+  it('rejects an edit to an unsupported component and leaves the run unchanged', async () => {
+    const controller = setup(fakeChecker([0]));
+    const id = await approved(controller);
+    const before = controller.store.read(id);
+    expect(() => controller.edit(id, { ...card, component: 'modal' })).toThrow(/Unsupported component "modal"/);
+    expect(controller.store.read(id)).toEqual(before);
+  });
+
+  it('refuses to start when the pinned snapshot does not support the component, and starts no executor', async () => {
+    let executors = 0;
+    const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
+    const controller = new FactoryController(config, { checker: fakeChecker([0]), executorFor: () => (executors++, new StubExecutor()) });
+    const id = await approved(controller);
+    const run = controller.store.read(id);
+    run.card = { ...run.card, component: 'modal' };
+    controller.store.save(run);
+    await expect(controller.start(id)).rejects.toThrow(/Unsupported component "modal"/);
+    expect(executors).toBe(0);
+    expect(controller.store.read(id).status).toBe('approved');
+    expect(controller.store.events(id).find((e) => e.type === 'start-refused')?.data.reason).toMatch(/Unsupported component "modal"/);
+  });
+
+  it('passes the approved card component to the checker', async () => {
+    const seen: string[] = [];
+    const inner = fakeChecker([0]);
+    const controller = setup(async (input) => (seen.push(input.component), inner(input)));
+    await controller.start(await approved(controller));
+    expect(seen).toEqual(['button']);
+  });
+
+  it('lists the supported components on a dirty working tree', () => {
+    const controller = setup(fakeChecker([0]));
+    writeFileSync(join(repo.dir, 'untracked.txt'), 'x');
+    writeFileSync(join(repo.dir, 'checker', 'components', 'button', 'component.json'), '{}');
+    expect(controller.listComponents()).toEqual([{ id: 'button', label: 'Save button' }]);
   });
 });

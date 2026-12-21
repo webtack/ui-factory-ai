@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CHECKER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const fixture = (name) => path.join(CHECKER_DIR, 'fixtures', name);
+/** Path of a fixture page of a component (`button` unless given). */
+export const fixture = (name, component = 'button') => path.join(CHECKER_DIR, 'components', component, 'fixtures', name);
 
 /** Creates an empty temporary directory. */
 export const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'checker-test-'));

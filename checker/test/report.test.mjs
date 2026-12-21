@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runChecker, runFixture, fixture, tmpDir, statuses } from './helpers.mjs';
-import { CHECK_IDS } from '../lib/checks.mjs';
+import { checkIds } from '../lib/checks.mjs';
+import { CHECKS } from '../components/button/checks.mjs';
+
+/** Every check id of a default (button) run, in report order. */
+const CHECK_IDS = checkIds(CHECKS);
 
 const STATUSES = ['passed', 'failed', 'not-run'];
 
@@ -14,6 +18,7 @@ function assertReportShape(report) {
   assert.ok([0, 1, 2].includes(report.exitCode));
   assert.ok(report.commit && 'sha' in report.commit && 'dirty' in report.commit);
   assert.equal(typeof report.command, 'string');
+  assert.equal(report.component, 'button');
   assert.ok(!Number.isNaN(Date.parse(report.startedAt)) && !Number.isNaN(Date.parse(report.finishedAt)));
   assert.deepEqual(report.checks.map((c) => c.id), CHECK_IDS);
   for (const c of report.checks) {
@@ -32,6 +37,7 @@ test('report.json is valid, report.md mentions limits, verdict matches exit code
   const md = fs.readFileSync(path.join(outDir, 'report.md'), 'utf8');
   assert.match(md, /do not prove full accessibility/);
   assert.match(md, /awaiting human acceptance/);
+  assert.match(md, /Component: button/);
 });
 
 test('exit 2 for an unreachable browser, no check failed, report still written', () => {

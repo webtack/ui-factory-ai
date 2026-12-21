@@ -15,7 +15,7 @@ import { exportEvidence } from './evidence.ts';
 /** The requirement card of the demo: the same Save button card the factory examples use. */
 const DEMO_CARD: Card = {
   title: 'Accessible Save button',
-  component: 'Save button',
+  component: 'button',
   requirements: [
     'Is a native <button> element with an accessible name',
     'Can be reached with Tab and activated once by Enter and by Space',

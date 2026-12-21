@@ -1,6 +1,6 @@
 # Acceptance checker
 
-The checker (`checker/`) decides with code, not with a model's opinion, whether a built Save button can be accepted. It builds the project, serves the static output, drives the demo page in a real Chromium browser (real `Tab`, `Enter`, `Space` and mouse events) and writes a report tied to the verified commit. A passing run means "checks passed, awaiting human acceptance", never "published".
+The checker (`checker/`) decides with code, not with a model's opinion, whether a built component (today only the Save button, component id `button`) can be accepted. It builds the project, serves the static output, drives the demo page in a real Chromium browser (real `Tab`, `Enter`, `Space` and mouse events) and writes a report tied to the verified commit. A passing run means "checks passed, awaiting human acceptance", never "published".
 
 ## Setup
 
@@ -27,6 +27,7 @@ Options of `node checker/run.mjs`:
 
 | Option | Meaning |
 | --- | --- |
+| `--component <id>` | Component whose checks run (default `button`). An unknown component, or a folder without checks, ends the run with exit code 2. |
 | `--target <dir>` | Project to verify (default: current directory). |
 | `--dist <dir>` | Serve a prebuilt directory and skip the build (the `build` check is then `not-run`). |
 | `--out <dir>` | Report directory (default `./acceptance-report`). |
@@ -35,7 +36,7 @@ Options of `node checker/run.mjs`:
 Example against the bundled fixture, without a build:
 
 ```
-node checker/run.mjs --target checker/fixtures/good-button --dist checker/fixtures/good-button --out /tmp/report
+node checker/run.mjs --component button --target checker/components/button/fixtures/good-button --dist checker/components/button/fixtures/good-button --out /tmp/report
 ```
 
 ## Exit codes
@@ -44,23 +45,41 @@ node checker/run.mjs --target checker/fixtures/good-button --dist checker/fixtur
 | --- | --- |
 | `0` | Every executed check passed. |
 | `1` | At least one check failed. |
-| `2` | The checker could not run (browser cannot start, target cannot be served, report cannot be written). No check is reported as `failed` in this case. |
+| `2` | The checker could not run (browser cannot start, target cannot be served, unknown component, report cannot be written). No check is reported as `failed` in this case. |
+
+## Components
+
+The checker is organised by component. Each supported component has a folder:
+
+```
+checker/components/<id>/
+  component.json   {"id": "button", "label": "Save button"}
+  checks.mjs       exports CHECKS, the component's browser checks
+  fixtures/        purpose-built pages used by the self-tests
+  test/            self-tests of the component's checks
+```
+
+A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` is not empty) and a `checks.mjs` that exports at least one check. There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. Today only `button` exists.
+
+A run executes `build`, the checks of the selected component, the shared checks (`a11y-scan`, defined in `checker/lib/checks.mjs`) and `visual-reference`. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
+
+To add a component, add a folder `checker/components/<id>/` with the files above; no card, schema or panel change is needed. This is a change of the checker, so the checker digest changes and a run needs a new approval.
 
 ## Checks
 
-The checks use the `data-testid` values of the demo page contract (see [button.md](button.md)). Each browser check runs on a fresh page, so one failure does not hide the others.
+The `button` checks use the `data-testid` values of the demo page contract (see [button.md](button.md)). Each browser check runs on a fresh page, so one failure does not hide the others.
 
 | Check | Fails when |
 | --- | --- |
 | `build` | `npm run build` of the target exits non-zero (the browser checks are then `not-run`). |
-| `focus-reachable` | The save button does not become the active element through `Tab` presses alone. |
-| `focus-visible` | Keyboard focus changes none of the outline, box-shadow or border. |
-| `activate-enter` | One `Enter` press does not change the counter by exactly one. |
-| `activate-space` | One `Space` press does not change the counter by exactly one. |
-| `disabled-inert` | A mouse click on the disabled button changes its counter, or it receives focus through `Tab`. |
-| `no-form-submit` | The button, moved into a form, submits it when activated. |
-| `a11y-scan` | axe-core reports a serious or critical violation on the demo page. |
-| `visual-reference` | Always `not-run` for now: no reference image is supported, and `not-run` is never a pass. |
+| `focus-reachable` (button) | The save button does not become the active element through `Tab` presses alone. |
+| `focus-visible` (button) | Keyboard focus changes none of the outline, box-shadow or border. |
+| `activate-enter` (button) | One `Enter` press does not change the counter by exactly one. |
+| `activate-space` (button) | One `Space` press does not change the counter by exactly one. |
+| `disabled-inert` (button) | A mouse click on the disabled button changes its counter, or it receives focus through `Tab`. |
+| `no-form-submit` (button) | The button, moved into a form, submits it when activated. |
+| `a11y-scan` (shared) | axe-core reports a serious or critical violation on the demo page. |
+| `visual-reference` (shared) | Always `not-run` for now: no reference image is supported, and `not-run` is never a pass. |
 
 ## Report
 
@@ -70,6 +89,7 @@ The checks use the `data-testid` values of the demo page contract (see [button.m
 {
   "verdict": "passed",
   "exitCode": 0,
+  "component": "button",
   "commit": { "sha": "4b835ae…", "dirty": false },
   "command": "node checker/run.mjs --target .",
   "startedAt": "2026-12-21T18:00:00.000Z",
@@ -91,8 +111,10 @@ Automated checks, including axe-core, cover only a subset of accessibility probl
 
 ## Self-tests
 
-The checker is tested against fixtures in `checker/fixtures/`: `good-button` (correct), `div-button` (a `div` that imitates a button and cannot be reached with `Tab`) and four purpose-built broken pages, one per check.
+The checker is tested against fixtures in `checker/components/button/fixtures/`: `good-button` (correct), `div-button` (a `div` that imitates a button and cannot be reached with `Tab`) and four purpose-built broken pages, one per check.
 
 ```
 npm run test:checker
 ```
+
+The self-tests of the shared code (report, server, arguments, component loading) are in `checker/test/`; those of a component's checks are in `checker/components/<id>/test/`.

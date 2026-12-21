@@ -56,6 +56,7 @@ export function renderMarkdown(report) {
     '',
     verdictLine,
     '',
+    `- Component: ${report.component}`,
     `- Commit: ${report.commit.sha ?? 'unknown'}${report.commit.dirty ? ' (working tree dirty)' : ''}`,
     `- Command: \`${report.command}\``,
     `- Started: ${report.startedAt}`,

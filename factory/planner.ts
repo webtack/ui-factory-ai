@@ -1,4 +1,5 @@
 import { type Card, CardSchema } from './core/card.ts';
+import type { ComponentInfo } from './core/registry.ts';
 
 /** Thrown when the planner's output is not a valid card. The human then edits the card manually. */
 export class PlannerError extends Error {
@@ -14,11 +15,17 @@ export class PlannerError extends Error {
 /** Text generator behind the planner (a model call in production, a fake in tests). */
 export type Generate = (prompt: string) => Promise<string>;
 
-/** Builds the planner prompt for a free-text order. */
-export function plannerPrompt(order: string): string {
+/**
+ * Builds the planner prompt for a free-text order. The component comes from the registry, so the prompt
+ * names its label and its id and never a component the checker does not support.
+ *
+ * @example
+ * plannerPrompt('A Save button', { id: 'button', label: 'Save button' });
+ */
+export function plannerPrompt(order: string, component: ComponentInfo): string {
   return [
-    'Turn the order below into a requirement card for one UI component (a "Save" button).',
-    'Answer with JSON only: {"title": string, "component": "Save button", "requirements": string[], "notes"?: string}.',
+    `Turn the order below into a requirement card for one UI component (${component.label}).`,
+    `Answer with JSON only: {"title": string, "component": "${component.id}", "requirements": string[], "notes"?: string}.`,
     'Requirements must be concrete and checkable (keyboard behaviour, disabled state, visible focus, accessible name).',
     '',
     `Order: ${order}`,
@@ -39,10 +46,10 @@ function extractJson(text: string): unknown {
  *
  * @throws {PlannerError} when the output is not valid JSON or does not match the card schema.
  * @example
- * const card = await planCard('A Save button that works with the keyboard', generate);
+ * const card = await planCard('A Save button that works with the keyboard', generate, { id: 'button', label: 'Save button' });
  */
-export async function planCard(order: string, generate: Generate): Promise<Card> {
-  const raw = await generate(plannerPrompt(order));
+export async function planCard(order: string, generate: Generate, component: ComponentInfo): Promise<Card> {
+  const raw = await generate(plannerPrompt(order, component));
   let data: unknown;
   try {
     data = extractJson(raw);

@@ -60,6 +60,7 @@ describe('order screen', () => {
     const server = fakeServer('draft');
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await waitFor(() => expect((screen.getByLabelText('Component') as HTMLSelectElement).value).toBe('button'));
     await userEvent.type(screen.getByLabelText('What should be built?'), 'Save button');
     await userEvent.click(screen.getByLabelText(/I write the requirement card myself/));
     await userEvent.type(screen.getByLabelText('Card title'), 'Save');
@@ -68,8 +69,42 @@ describe('order screen', () => {
     await waitFor(() => expect(server.calls[0]).toContain('createRun'));
     expect(server.calls[0]).not.toContain('checkerDigest');
     expect(screen.queryByLabelText(/checker digest/i)).toBeNull();
+    expect(server.calls[0]).toContain('"component":"button"');
     expect(server.calls[0]).toContain('"requirements":["Is a button"]');
     expect(server.calls[0]).toContain('Stack: React + TypeScript (Vite)');
+  });
+
+  it('offers only the supported components and preselects the only one', async () => {
+    const server = fakeServer('draft');
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    const select = (await screen.findByRole('option', { name: 'Save button' })).closest('select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['Save button']);
+    expect(select.value).toBe('button');
+    expect(screen.queryByLabelText('Card title')).toBeNull();
+  });
+
+  it('asks to choose when several components are supported and sends the choice', async () => {
+    const server = fakeServer('draft', { components: [{ id: 'button', label: 'Save button' }, { id: 'toggle', label: 'Toggle switch' }] });
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await screen.findByRole('option', { name: 'Toggle switch' });
+    await userEvent.type(screen.getByLabelText('What should be built?'), 'A toggle');
+    const create = screen.getByRole('button', { name: 'Draft the card' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText('Component'), 'toggle');
+    await userEvent.click(create);
+    await waitFor(() => expect(server.calls.at(-1)).toContain('"component":"toggle"'));
+  });
+
+  it('shows an error and blocks creating a run when the components cannot be loaded', async () => {
+    const server = fakeServer('draft', { componentsError: 'connection refused' });
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('connection refused');
+    await userEvent.type(screen.getByLabelText('What should be built?'), 'A button');
+    expect((screen.getByRole('button', { name: 'Draft the card' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(server.calls.some((c) => c.startsWith('createRun'))).toBe(false);
   });
 });
 

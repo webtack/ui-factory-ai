@@ -27,9 +27,9 @@ The screen follows the run status reported by the controller; reloading the page
 
 ### 1. Order
 
-1. Type the request and choose the stack. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
+1. Type the request, choose the component and the stack. The component is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Save button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
 2. Press **Draft the card** to let the planner draft the requirement card. If the planner is not available or its output is not a valid card, the panel shows the raw text and the error; tick **I write the requirement card myself**, fill the title and the requirements (one per line) and press **Create run with this card**.
-3. The card is shown with its behaviour, constraints and acceptance criteria, its version (a hash) and a badge, **Approved** or **Not approved**. Edit it if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
+3. The card is shown with its component (read-only: it is fixed by the order), its behaviour, constraints and acceptance criteria, its version (a hash) and a badge, **Approved** or **Not approved**. Edit it if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
 4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits.
 
 Reference image upload is not supported: no visual reference is given to the checker, so the visual comparison is reported as `not run`.
@@ -59,7 +59,7 @@ Automated accessibility checks cover only a subset of problems; a green run does
 
 With the committed project (clean working tree):
 
-1. Open <http://127.0.0.1:4177/>. Order: "An accessible Save button", stack "React + TypeScript (Vite)".
+1. Open <http://127.0.0.1:4177/>. Order: "An accessible Save button", component "Save button", stack "React + TypeScript (Vite)".
 2. Tick "I write the requirement card myself" and enter the title `Accessible Save button` and the requirements from `factory/examples/card.json`, one per line. Press **Create run with this card**.
 3. Read the card, see **Not approved**, press **Approve and run**.
 4. On the run screen watch `build passed`, then each browser check. If a check fails, the next attempt starts (up to two fixes).
@@ -71,7 +71,8 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /` and other non-`/runs` paths | The built panel (`panel/dist`), `index.html` as the fallback. |
+| `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
+| `GET /` and other paths outside `/runs` and `/components` | The built panel (`panel/dist`), `index.html` as the fallback. |
 | `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text). |
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |

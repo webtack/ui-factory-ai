@@ -15,7 +15,7 @@ import { StubExecutor } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
 
-const card = { title: 'Save', component: 'Save button', requirements: ['Is a native button'] };
+const card = { title: 'Save', component: 'button', requirements: ['Is a native button'] };
 let repo: FixtureRepo;
 let snap: Snapshot;
 let runsDir: string;
@@ -82,6 +82,32 @@ describe('local API', () => {
     const supplied = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'd' });
     expect(supplied.body).toMatchObject({ checkerDigest: 'd', checkerDigestSource: 'supplied' });
     expect((await call('POST', '/runs', { order: 'x', card, checkerDigest: 5 })).status).toBe(400);
+  });
+
+  it('lists the supported components, also on a dirty tree', async () => {
+    writeFileSync(join(repo.dir, 'untracked.txt'), 'x');
+    expect(await call('GET', '/components')).toEqual({ status: 200, body: { components: [{ id: 'button', label: 'Save button' }] } });
+    expect((await call('POST', '/components', {})).status).toBe(405);
+  });
+
+  it('rejects an unsupported component with a message naming it and creates no run', async () => {
+    for (const body of [{ order: 'x', card: { ...card, component: 'modal' } }, { order: 'x', component: 'modal' }]) {
+      const res = await call('POST', '/runs', body);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Unsupported component "modal". Supported components: button.');
+    }
+    const mismatch = await call('POST', '/runs', { order: 'x', card, component: 'modal' });
+    expect(mismatch.status).toBe(400);
+    expect((await call('GET', '/runs')).body.runs).toHaveLength(0);
+  });
+
+  it('accepts button, with or without an explicit component, and rejects an unsupported edit', async () => {
+    const created = await call('POST', '/runs', { order: 'x', card, component: 'button' });
+    expect(created.status).toBe(201);
+    expect(created.body.card.component).toBe('button');
+    const edit = await call('PUT', `/runs/${created.body.id}/card`, { card: { ...card, component: 'modal' } });
+    expect(edit.status).toBe(400);
+    expect(edit.body.error).toContain('"modal"');
   });
 
   it('binds to 127.0.0.1 only', () => {
