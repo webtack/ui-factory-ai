@@ -34,7 +34,8 @@ const toCard = (draft: Draft): Card => ({
 });
 
 /**
- * Screen 1, order: a free-text request, a stack and the checker digest start a run; the generated
+ * Screen 1, order: a free-text request and a stack start a run (the controller computes the checker digest;
+ * it is shown read-only once the run exists); the generated
  * (or hand-written) requirement card is reviewed, edited and approved as one specific version.
  * Editing a card voids its approval, and running always goes through an explicit approval.
  *
@@ -48,7 +49,6 @@ export function OrderScreen({ client, run, onCreated, onChanged }: OrderScreenPr
 function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: string): void }) {
   const [order, setOrder] = useState('');
   const [stack, setStack] = useState(STACKS[0]);
-  const [digest, setDigest] = useState('');
   const [manual, setManual] = useState(false);
   const [draft, setDraft] = useState<Draft>({ title: '', component: 'Save button', requirements: '', notes: '' });
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
     setBusy(true);
     setError(null);
     try {
-      const run = await client.createRun({ order: `${order.trim()}\n\nStack: ${stack}`, checkerDigest: digest.trim(), ...(manual ? { card: toCard(draft) } : {}) });
+      const run = await client.createRun({ order: `${order.trim()}\n\nStack: ${stack}`, ...(manual ? { card: toCard(draft) } : {}) });
       onCreated(run.id);
     } catch (e) {
       const raw = e instanceof ApiError && typeof e.body.raw === 'string' ? e.body.raw : undefined;
@@ -69,7 +69,7 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
     }
   }
 
-  const ready = order.trim() && digest.trim() && (!manual || (draft.title.trim() && toCard(draft).requirements.length));
+  const ready = order.trim() && (!manual || (draft.title.trim() && toCard(draft).requirements.length));
   return (
     <section aria-labelledby="order-h">
       <h2 id="order-h">1. Order</h2>
@@ -79,8 +79,6 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
       <select id="stack" value={stack} onChange={(e) => setStack(e.target.value)}>
         {STACKS.map((s) => <option key={s}>{s}</option>)}
       </select>
-      <label htmlFor="digest">Approved checker digest</label>
-      <input id="digest" value={digest} onChange={(e) => setDigest(e.target.value)} placeholder="from: npm run isolation:verify -- snapshot --sha HEAD" />
       <label><input type="checkbox" style={{ width: 'auto' }} checked={manual} onChange={(e) => setManual(e.target.checked)} /> I write the requirement card myself (skip the planner)</label>
       {manual && <CardFields draft={draft} onChange={setDraft} />}
       {error && (
@@ -148,6 +146,10 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
         Run <code>{run.id}</code>, version <code title={run.cardHash}>{run.cardHash.slice(0, 12)}</code>{' '}
         {approved ? <span className="badge ok">Approved</span> : <span className="badge warn">Not approved</span>}{' '}
         <span>{STAGE_LABEL[run.status]}</span>
+      </p>
+      <p data-testid="checker-digest">
+        Checker digest <code title={run.checkerDigest}>{run.checkerDigest.slice(0, 12)}</code>, source:{' '}
+        {run.checkerDigestSource === 'supplied' ? 'supplied by the caller' : 'automatic (computed from HEAD; it records which checker was used and is not a human review)'}
       </p>
       <CardFields draft={draft} onChange={setDraft} />
       {dirty && <p className="notice">You have unsaved edits. Save them to get a new card version; any earlier approval is void.</p>}

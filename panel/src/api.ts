@@ -34,6 +34,10 @@ export interface Run {
   cardHash: string;
   approval: { cardHash: string; approvedAt: string } | null;
   limits: { maxFixAttempts: number; budgetUsd: number };
+  /** Root hash of the checker the run is pinned to. */
+  checkerDigest: string;
+  /** `auto` when the controller computed the digest (not a human review), `supplied` when a caller gave it. */
+  checkerDigestSource: 'auto' | 'supplied';
   attempts: Attempt[];
   note: string | null;
 }
@@ -93,7 +97,7 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 
 /** Controller API client. */
 export interface Client {
-  createRun(input: { order: string; card?: Card; checkerDigest: string }): Promise<Run>;
+  createRun(input: { order: string; card?: Card }): Promise<Run>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;
@@ -117,7 +121,7 @@ export interface Client {
  * @param fetchFn defaults to the global `fetch`; the panel is served by the controller, so URLs are relative.
  * @example
  * const api = createClient();
- * const run = await api.createRun({ order: 'Save button', checkerDigest });
+ * const run = await api.createRun({ order: 'Save button' }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
   async function request<T>(method: string, path: string, body?: unknown, parse: 'json' | 'text' = 'json'): Promise<T> {

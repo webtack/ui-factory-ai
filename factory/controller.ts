@@ -14,6 +14,7 @@ import type { Executor } from './executors/types.ts';
 import { ClaudeExecutor } from './executors/claude.ts';
 import { StubExecutor } from './executors/stub.ts';
 import { runGuarded } from './isolation/guard.ts';
+import type { DigestSource } from './isolation/record.ts';
 import { assertApprovedDigest, DigestMismatchError, verifyManifest } from './isolation/manifest.ts';
 import { generatePolicy, type ExecutorPolicy } from './isolation/policy.ts';
 import { createSnapshot, createWorkspace, readStoredManifest, removeWorkspace, snapshotRoot } from './isolation/snapshot.ts';
@@ -35,8 +36,11 @@ export interface CreateRunInput {
   order: string;
   /** A card written by hand. When given, the planner is bypassed. */
   card?: Card;
-  /** Root hash of the checker snapshot a human approved. */
-  checkerDigest: string;
+  /**
+   * Root hash of the checker snapshot a human approved. When omitted, the controller computes it from the
+   * snapshot of `HEAD` (source `auto`); that records which checker was used but is not a human review.
+   */
+  checkerDigest?: string;
 }
 
 /**
@@ -47,7 +51,7 @@ export interface CreateRunInput {
  *
  * @example
  * const controller = new FactoryController(config);
- * const run = await controller.createRun({ order, card, checkerDigest });
+ * const run = await controller.createRun({ order, card }); // digest computed from HEAD (source 'auto')
  * controller.submit(run.id);
  * controller.approve(run.id, run.cardHash);
  * await controller.start(run.id);
@@ -72,9 +76,27 @@ export class FactoryController {
   /**
    * Creates a run in `draft`. With `card` the planner is bypassed; otherwise the planner drafts it.
    *
+   * Without `checkerDigest` the working tree must be clean; the snapshot of `HEAD` is created (or reused)
+   * and its manifest root hash becomes the run's digest with source `auto`.
+   *
    * @throws {PlannerError} when the planner output is invalid; create the run again with a hand-written card.
+   * @throws {Error} when no digest is supplied and the tree is dirty or the snapshot cannot be created.
+   * @example
+   * await controller.createRun({ order, card });                       // digest source: auto
+   * await controller.createRun({ order, card, checkerDigest: 'abc…' }); // digest source: supplied
    */
   async createRun(input: CreateRunInput): Promise<RunRecord> {
+    let digest = input.checkerDigest;
+    let source: DigestSource = 'supplied';
+    if (digest === undefined) {
+      const repo = this.config.repoRoot;
+      const dirty = dirtyFiles(repo);
+      if (dirty.length) throw new Error(`Refused: the working tree has uncommitted changes (${dirty.length} paths, first: ${dirty[0]}). Commit or stash them, or pass an explicit checker digest.`);
+      const sha = headSha(repo);
+      const stored = existsSync(join(snapshotRoot(repo, sha), 'manifest.json'));
+      digest = (stored ? readStoredManifest(repo, sha) : createSnapshot({ repoRoot: repo, sha }).manifest).rootHash;
+      source = 'auto';
+    }
     let card = input.card;
     if (!card) {
       if (!this.deps.generate) throw new Error('No planner is configured; provide a card.');
@@ -84,7 +106,8 @@ export class FactoryController {
       order: input.order,
       card,
       limits: { maxFixAttempts: this.config.maxFixAttempts, budgetUsd: this.config.budgetUsd },
-      checkerDigest: input.checkerDigest,
+      checkerDigest: digest,
+      checkerDigestSource: source,
     });
   }
 
@@ -243,7 +266,7 @@ export class FactoryController {
 
       const outcome = await runGuarded({
         repoRoot: this.config.repoRoot, sha: ctx.baseSha, snapshotDir: ctx.snapshotDir, manifest: ctx.manifest,
-        approvedDigest: this.store.read(id).checkerDigest, policy, evidenceDir: dir,
+        approvedDigest: this.store.read(id).checkerDigest, approvedDigestSource: this.store.read(id).checkerDigestSource ?? 'supplied', policy, evidenceDir: dir,
         executor: async () => {
           this.store.log(id, 'executor-started', { attempt: number, executor: executor.name });
           const result = await executor.run({

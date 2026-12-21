@@ -13,11 +13,10 @@ npm run factory -- serve --budget 5        # API, panel and preview server
 
 Then open <http://127.0.0.1:4177/>. The controller serves the panel build (`panel/dist`) at its root; if the build is missing, `GET /` answers `404` with the hint to build it. The preview server listens on `127.0.0.1:4178` (`--preview-port` changes it). Both servers accept loopback hosts only.
 
-A run needs a clean working tree and the approved checker digest (see [factory.md](factory.md) and [isolation.md](isolation.md)):
+A run needs a clean working tree (see [factory.md](factory.md) and [isolation.md](isolation.md)). The panel does not ask for a checker digest: the controller computes it from the snapshot of `HEAD` when the run is created and the panel shows it, with its source `auto`, once the run exists. An `auto` digest records which checker was used; it is not a human review.
 
 ```
 git status --short                                   # must print nothing
-npm run isolation:verify -- snapshot --sha HEAD      # prints "root hash: <digest>"
 ```
 
 For panel development, `npm run dev -w panel` serves the page with live reload and proxies `/runs` to a controller on port 4177.
@@ -28,7 +27,7 @@ The screen follows the run status reported by the controller; reloading the page
 
 ### 1. Order
 
-1. Type the request, choose the stack and paste the approved checker digest.
+1. Type the request and choose the stack. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
 2. Press **Draft the card** to let the planner draft the requirement card. If the planner is not available or its output is not a valid card, the panel shows the raw text and the error; tick **I write the requirement card myself**, fill the title and the requirements (one per line) and press **Create run with this card**.
 3. The card is shown with its behaviour, constraints and acceptance criteria, its version (a hash) and a badge, **Approved** or **Not approved**. Edit it if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
 4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits.
@@ -58,9 +57,9 @@ Automated accessibility checks cover only a subset of problems; a green run does
 
 ## Worked example: the "Save" button
 
-With the committed project and the digest from `isolation:verify`:
+With the committed project (clean working tree):
 
-1. Open <http://127.0.0.1:4177/>. Order: "An accessible Save button", stack "React + TypeScript (Vite)", the digest.
+1. Open <http://127.0.0.1:4177/>. Order: "An accessible Save button", stack "React + TypeScript (Vite)".
 2. Tick "I write the requirement card myself" and enter the title `Accessible Save button` and the requirements from `factory/examples/card.json`, one per line. Press **Create run with this card**.
 3. Read the card, see **Not approved**, press **Approve and run**.
 4. On the run screen watch `build passed`, then each browser check. If a check fails, the next attempt starts (up to two fixes).

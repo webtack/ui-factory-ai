@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -92,6 +92,61 @@ describe('stub run', () => {
     // The run branch holds the committed attempt.
     const branchSha = execFileSync('git', ['rev-parse', `factory/${id}`], { cwd: repo.dir, encoding: 'utf8' }).trim();
     expect(branchSha).toBe(sha);
+  });
+});
+
+describe('automatic checker digest', () => {
+  it('computes the digest from the snapshot of HEAD and records its source in both records', async () => {
+    const controller = setup(fakeChecker([0]));
+    const created = await controller.createRun({ order: 'a save button', card });
+    expect(created.checkerDigest).toBe(snap.manifest.rootHash);
+    expect(created.checkerDigestSource).toBe('auto');
+    controller.submit(created.id);
+    controller.approve(created.id, created.cardHash);
+    const run = await controller.start(created.id);
+    expect(run.status).toBe('passed-awaiting-human');
+    expect(run.checkerDigestSource).toBe('auto');
+    const record = JSON.parse(readFileSync(join(controller.store.dir(created.id), 'attempts', '1', 'isolation-record.json'), 'utf8'));
+    expect(record).toMatchObject({ approvedDigest: snap.manifest.rootHash, approvedDigestSource: 'auto' });
+  });
+
+  it('creates the snapshot when none exists yet', async () => {
+    removeSnapshot(repo.dir, repo.sha);
+    const controller = setup(fakeChecker([0]));
+    const created = await controller.createRun({ order: 'x', card });
+    expect(created.checkerDigest).toBe(snap.manifest.rootHash);
+    expect(existsSync(join(repo.dir, '.factory', 'snapshots', repo.sha, 'manifest.json'))).toBe(true);
+  });
+
+  it('refuses to compute a digest on a dirty tree', async () => {
+    const controller = setup(fakeChecker([0]));
+    writeFileSync(join(repo.dir, 'uncommitted.txt'), 'x');
+    await expect(controller.createRun({ order: 'x', card })).rejects.toThrow(/uncommitted/);
+  });
+
+  it('records a supplied digest as supplied and still refuses a mismatch', async () => {
+    const controller = setup(fakeChecker([0]));
+    const id = await approved(controller, 'deadbeef');
+    expect(controller.store.read(id).checkerDigestSource).toBe('supplied');
+    await expect(controller.start(id)).rejects.toThrow(/digest mismatch/i);
+  });
+
+  it('ends as isolation-violation when a snapshot file changes during the executor phase', async () => {
+    let checkerCalls = 0;
+    const checker: CheckerRunner = async (input) => { checkerCalls++; return fakeChecker([0])(input); };
+    const controller = setup(checker, () => {
+      const file = join(snap.snapshotDir, 'lib', 'checks.mjs');
+      chmodSync(file, 0o644);
+      writeFileSync(file, 'export const checks = [];\n');
+    });
+    const created = await controller.createRun({ order: 'x', card });
+    controller.submit(created.id);
+    controller.approve(created.id, created.cardHash);
+    const run = await controller.start(created.id);
+    expect(run.status).toBe('isolation-violation');
+    expect(checkerCalls).toBe(0);
+    const record = JSON.parse(readFileSync(join(controller.store.dir(created.id), 'attempts', '1', 'isolation-record.json'), 'utf8'));
+    expect(record).toMatchObject({ result: 'isolation-violation', approvedDigestSource: 'auto' });
   });
 });
 

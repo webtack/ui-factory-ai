@@ -61,12 +61,13 @@ describe('order screen', () => {
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await userEvent.type(screen.getByLabelText('What should be built?'), 'Save button');
-    await userEvent.type(screen.getByLabelText('Approved checker digest'), 'abc123');
     await userEvent.click(screen.getByLabelText(/I write the requirement card myself/));
     await userEvent.type(screen.getByLabelText('Card title'), 'Save');
     await userEvent.type(screen.getByLabelText(/Behaviour, constraints/), 'Is a button');
     await userEvent.click(screen.getByRole('button', { name: 'Create run with this card' }));
-    await waitFor(() => expect(server.calls[0]).toContain('"checkerDigest":"abc123"'));
+    await waitFor(() => expect(server.calls[0]).toContain('createRun'));
+    expect(server.calls[0]).not.toContain('checkerDigest');
+    expect(screen.queryByLabelText(/checker digest/i)).toBeNull();
     expect(server.calls[0]).toContain('"requirements":["Is a button"]');
     expect(server.calls[0]).toContain('Stack: React + TypeScript (Vite)');
   });

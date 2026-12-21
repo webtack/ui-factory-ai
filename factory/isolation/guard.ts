@@ -1,6 +1,6 @@
 import { assertApprovedDigest, DigestMismatchError, verifyManifest, type Manifest } from './manifest.ts';
 import type { ExecutorPolicy } from './policy.ts';
-import { buildRecord, writeRecord, type IsolationRecord } from './record.ts';
+import { buildRecord, writeRecord, type DigestSource, type IsolationRecord } from './record.ts';
 
 /** Inputs of {@link runGuarded}. */
 export interface GuardInput {
@@ -11,6 +11,8 @@ export interface GuardInput {
   manifest: Manifest;
   /** Root hash a human approved for this checker. */
   approvedDigest: string;
+  /** Whether the digest was supplied by a caller or computed by the controller. */
+  approvedDigestSource: DigestSource;
   policy: ExecutorPolicy;
   evidenceDir: string;
   /** The executor phase. It may do anything its own permissions allow. */
@@ -42,6 +44,7 @@ export async function runGuarded(input: GuardInput): Promise<GuardOutcome> {
     snapshotPath: input.snapshotDir,
     sha: input.sha,
     approvedDigest: input.approvedDigest,
+    approvedDigestSource: input.approvedDigestSource,
     before: input.manifest,
     policy: input.policy,
   };

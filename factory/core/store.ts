@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { type Card, hashCard, parseCard } from './card.ts';
+import type { DigestSource } from '../isolation/record.ts';
 import { type RunEvent, type Status, transition } from './states.ts';
 
 /** One entry of the status history. */
@@ -41,8 +42,10 @@ export interface RunRecord {
   /** Hash of the card version a human approved; `null` when no approval is in force. */
   approval: { cardHash: string; approvedAt: string } | null;
   limits: { maxFixAttempts: number; budgetUsd: number };
-  /** Root hash of the checker snapshot a human approved. */
+  /** Root hash of the checker snapshot this run is pinned to. */
   checkerDigest: string;
+  /** Where the digest came from: `supplied` by the caller or `auto` (computed by the controller). */
+  checkerDigestSource: DigestSource;
   baseSha: string | null;
   branch: string | null;
   attempts: AttemptRecord[];
@@ -71,7 +74,7 @@ export function newRunId(now = new Date()): string {
  *
  * @example
  * const store = new RunStore('runs');
- * const run = store.create({ order, card, limits, checkerDigest });
+ * const run = store.create({ order, card, limits, checkerDigest, checkerDigestSource: 'supplied' });
  * store.apply(run.id, 'submit');
  */
 export class RunStore {
@@ -93,7 +96,7 @@ export class RunStore {
   }
 
   /** Creates a run in status `draft` and writes `card.json`. */
-  create(input: { order: string; card: Card; limits: RunRecord['limits']; checkerDigest: string }): RunRecord {
+  create(input: { order: string; card: Card; limits: RunRecord['limits']; checkerDigest: string; checkerDigestSource: DigestSource }): RunRecord {
     const id = newRunId();
     const card = parseCard(input.card);
     const now = new Date().toISOString();
@@ -106,6 +109,7 @@ export class RunStore {
       approval: null,
       limits: input.limits,
       checkerDigest: input.checkerDigest,
+      checkerDigestSource: input.checkerDigestSource,
       baseSha: null,
       branch: null,
       attempts: [],

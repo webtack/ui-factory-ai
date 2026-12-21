@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const make = () => store.create({ order: 'make a save button', card, limits: { maxFixAttempts: 2, budgetUsd: 5 }, checkerDigest: 'd' });
+const make = () => store.create({ order: 'make a save button', card, limits: { maxFixAttempts: 2, budgetUsd: 5 }, checkerDigest: 'd', checkerDigestSource: 'supplied' });
 
 describe('approval gate', () => {
   it('approves a specific version and records it', () => {

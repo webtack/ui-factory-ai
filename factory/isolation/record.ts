@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import type { Manifest, VerificationResult } from './manifest.ts';
 import type { ExecutorPolicy } from './policy.ts';
 
+/** Where a run's checker digest came from: given by the caller or computed by the controller. */
+export type DigestSource = 'supplied' | 'auto';
+
 /** Final status of the isolation part of a run. */
 export type IsolationStatus = 'verified' | 'isolation-violation' | 'digest-mismatch';
 
@@ -11,6 +14,8 @@ export interface IsolationRecord {
   snapshotPath: string;
   sha: string;
   approvedDigest: string;
+  /** Source of `approvedDigest`; an `auto` digest identifies the checker used but is not a human review. */
+  approvedDigestSource: DigestSource;
   /** Manifest root hash when the snapshot was created / before the executor started. */
   rootHashBefore: string;
   /** Manifest root hash recomputed after the executor finished; `null` when the executor never ran. */
@@ -35,6 +40,7 @@ export interface RecordInput {
   snapshotPath: string;
   sha: string;
   approvedDigest: string;
+  approvedDigestSource: DigestSource;
   before: Manifest;
   /** Result of the post-executor verification, or `null` if not performed. */
   after: VerificationResult | null;
@@ -47,7 +53,7 @@ export interface RecordInput {
  * Builds the isolation record and decides its result.
  *
  * @example
- * const record = buildRecord({ snapshotPath, sha, approvedDigest, before, after, policy });
+ * const record = buildRecord({ snapshotPath, sha, approvedDigest, approvedDigestSource: 'auto', before, after, policy });
  */
 export function buildRecord(input: RecordInput): IsolationRecord {
   const { after } = input;
@@ -60,6 +66,7 @@ export function buildRecord(input: RecordInput): IsolationRecord {
     snapshotPath: input.snapshotPath,
     sha: input.sha,
     approvedDigest: input.approvedDigest,
+    approvedDigestSource: input.approvedDigestSource,
     rootHashBefore: input.before.rootHash,
     rootHashAfter: after ? after.rootHash : null,
     policy: { settings: input.policy.settings, envAllowList: input.policy.envAllowList },

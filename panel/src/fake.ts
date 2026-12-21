@@ -15,7 +15,7 @@ export function makeRun(patch: Partial<Run> = {}): Run {
   const card: Card = { title: 'Accessible Save button', component: 'Save button', requirements: ['Is a native button', 'Works with Enter and Space'] };
   return {
     id: 'run-1', order: 'Save button', status: 'draft', card, cardHash: 'a'.repeat(64), approval: null,
-    limits: { maxFixAttempts: 2, budgetUsd: 5 }, attempts: [], note: null, ...patch,
+    limits: { maxFixAttempts: 2, budgetUsd: 5 }, checkerDigest: 'c'.repeat(64), checkerDigestSource: 'auto', attempts: [], note: null, ...patch,
   };
 }
 

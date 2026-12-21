@@ -29,6 +29,7 @@ const context = (overrides: { approvedDigest?: string } = {}) => ({
   snapshotDir: snap.snapshotDir,
   manifest: snap.manifest,
   approvedDigest: overrides.approvedDigest ?? snap.manifest.rootHash,
+  approvedDigestSource: 'supplied' as const,
   policy: generatePolicy({ workspaceDir: join(evidence, 'ws'), repoRoot: repo.dir, snapshotDir: snap.snapshotDir, sourceEnv: {} }),
   evidenceDir: evidence,
 });

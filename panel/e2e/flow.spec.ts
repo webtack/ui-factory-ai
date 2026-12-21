@@ -7,16 +7,18 @@ import { expect, test } from '@playwright/test';
  */
 test('order, approve, rejected attempt, passing attempt, accept', async ({ page }) => {
   const { digest } = JSON.parse(readFileSync(process.env.E2E_STATE!, 'utf8')) as { digest: string };
+  // The order is submitted without a digest: the controller computes it from the snapshot of HEAD.
   await page.goto('/');
 
   // Screen 1: order with a hand-written card.
   await page.getByLabel('What should be built?').fill('An accessible Save button');
-  await page.getByLabel('Approved checker digest').fill(digest);
   await page.getByLabel(/I write the requirement card myself/).check();
   await page.getByLabel('Card title').fill('Accessible Save button');
   await page.getByLabel(/Behaviour, constraints/).fill('Is a native button\nReachable with Tab');
   await page.getByRole('button', { name: 'Create run with this card' }).click();
   await expect(page.getByText('Not approved')).toBeVisible();
+  await expect(page.getByTestId('checker-digest')).toContainText(digest.slice(0, 12));
+  await expect(page.getByTestId('checker-digest')).toContainText('automatic');
   await page.getByRole('button', { name: 'Approve and run' }).click();
 
   // Screen 2 (may be short-lived with the stub), then screen 3 once attempt 2 passed.

@@ -11,7 +11,7 @@ import { generatePolicy } from './isolation/policy.ts';
 import { PlannerError, type Generate } from './planner.ts';
 
 const USAGE = `Usage:
-  factory run --order <text> --checker-digest <hash> --budget <usd> [--card <file.json>] [--yes] [options]
+  factory run --order <text> [--checker-digest <hash>] --budget <usd> [--card <file.json>] [--yes] [options]
       Create a run, show the card, ask for approval (or --yes), execute, check, and print the result.
   factory decide <run-id> accept|decline [options]
       Record the human decision on a run whose checks passed.
@@ -46,7 +46,7 @@ function claudeGenerator(config: FactoryConfig): Generate {
  * CLI entry point (`npm run factory -- <command>`).
  *
  * @example
- * npm run factory -- run --order "A Save button" --card card.json --checker-digest <hash> --budget 5 --yes
+ * npm run factory -- run --order "A Save button" --card card.json --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
  */
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -116,8 +116,8 @@ async function main(argv: string[]): Promise<number> {
     }
 
     // run
-    if (!values.order || !values['checker-digest']) {
-      console.error('--order and --checker-digest are required.\n\n' + USAGE);
+    if (!values.order) {
+      console.error('--order is required.\n\n' + USAGE);
       return 2;
     }
     const card = values.card ? parseCard(JSON.parse(readFileSync(values.card, 'utf8'))) : undefined;

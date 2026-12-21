@@ -75,6 +75,15 @@ async function waitFor(id: string, status: string): Promise<void> {
 }
 
 describe('local API', () => {
+  it('creates a run without a checker digest and states its source', async () => {
+    const auto = await call('POST', '/runs', { order: 'x', card });
+    expect(auto.status).toBe(201);
+    expect(auto.body).toMatchObject({ checkerDigest: snap.manifest.rootHash, checkerDigestSource: 'auto' });
+    const supplied = await call('POST', '/runs', { order: 'x', card, checkerDigest: 'd' });
+    expect(supplied.body).toMatchObject({ checkerDigest: 'd', checkerDigestSource: 'supplied' });
+    expect((await call('POST', '/runs', { order: 'x', card, checkerDigest: 5 })).status).toBe(400);
+  });
+
   it('binds to 127.0.0.1 only', () => {
     expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
   });

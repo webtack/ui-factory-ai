@@ -89,7 +89,7 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
  *
  * Endpoints (JSON unless noted):
- * - `POST /runs` `{order, card?, checkerDigest}`: create (planner drafts the card unless `card` is given)
+ * - `POST /runs` `{order, card?, checkerDigest?}`: create (planner drafts the card unless `card` is given)
  * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
@@ -123,7 +123,8 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
       if (method === 'GET') return send(res, 200, { runs: controller.store.list().map((id) => summary(controller, id)) });
       if (method === 'POST') {
         const body = await readJson(req);
-        if (typeof body.order !== 'string' || typeof body.checkerDigest !== 'string') throw new HttpError(400, '"order" and "checkerDigest" are required strings');
+        if (typeof body.order !== 'string') throw new HttpError(400, '"order" is a required string');
+        if (body.checkerDigest !== undefined && typeof body.checkerDigest !== 'string') throw new HttpError(400, '"checkerDigest" must be a string when given');
         const run = await controller.createRun({ order: body.order, card: body.card as never, checkerDigest: body.checkerDigest });
         return send(res, 201, run);
       }

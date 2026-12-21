@@ -40,7 +40,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 1. **Create.** A free-text order becomes a requirement card. The planner (a model call, output validated with `zod`) drafts it, or a human writes the card by hand and skips the planner. If the planner output is invalid, no run is created and the error carries the raw text.
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
-3. **Start.** The controller refuses to start unless the working tree is clean, no other run is active and the checker snapshot matches the **approved checker digest** (a separate input; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
+3. **Start.** The controller refuses to start unless the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
 4. **Attempts.** Each attempt runs the executor in the worktree, then the **controller** commits the result to the branch `factory/<run-id>` (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
@@ -86,14 +86,19 @@ npm install
 npx playwright install chromium   # once, for the real checker
 ```
 
-A run needs a clean working tree and a pinned checker, so commit your work first, then create the checker snapshot and note its root hash. A human approves that hash; it is passed to the run as a separate input:
+A run needs a clean working tree and a pinned checker, so commit your work first:
 
 ```
 git status --short                                   # must print nothing
+```
+
+When you create a run without a checker digest, the controller exports the checker snapshot of `HEAD` itself and uses its root hash as the run's digest (source `auto`). This records which checker version was used; it does not show that a human reviewed it. To pin a checker you reviewed, create the snapshot yourself and pass its root hash explicitly (source `supplied`):
+
+```
 npm run isolation:verify -- snapshot --sha HEAD      # prints "root hash: <digest>"
 ```
 
-Changing `checker/`, `package.json` or the lockfile changes the digest and needs a new approval.
+Changing `checker/`, `package.json` or the lockfile changes the digest. A supplied digest then needs a new approval; an automatic one is recomputed for the new `HEAD`.
 
 ## Running a stub run (no model call)
 
@@ -103,10 +108,11 @@ The stub executor leaves the workspace unchanged, so this verifies the committed
 npm run factory -- run \
   --order "Accessible Save button" \
   --card factory/examples/card.json \
-  --checker-digest <digest> \
   --budget 5 \
   --yes
 ```
+
+The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`.
 
 `--yes` approves the shown card version (without it the CLI asks). It never accepts the result: a passing run ends as `passed-awaiting-human`, and you decide separately:
 
@@ -121,7 +127,7 @@ Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any o
 
 ```
 npm run factory -- run --executor claude --order "A Save button that works with the keyboard" \
-  --checker-digest <digest> --budget 5
+  --budget 5
 ```
 
 Without `--card` the planner drafts the card with `claude -p`; if its output is not a valid card, the command prints the raw text and exits with `2`, and you write the card by hand (`--card`). The `claude` executor needs a logged-in Claude Code CLI; pass extra environment variable names it needs through the `executorEnvAllow` configuration. All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
@@ -132,7 +138,7 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /runs` `{order, card?, checkerDigest}` | Create a run; without `card` the planner drafts it (`422` with the raw text on invalid output). |
+| `POST /runs` `{order, card?, checkerDigest?}` | Create a run; without `card` the planner drafts it (`422` with the raw text on invalid output). Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List, read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
 | `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
@@ -147,7 +153,7 @@ Without `--card` the planner drafts the card with `claude -p`; if its output is 
 
 ```
 curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
-  -d '{"order":"Save button","checkerDigest":"<digest>","card":{"title":"Save","requirements":["Is a native button"]}}'
+  -d '{"order":"Save button","card":{"title":"Save","requirements":["Is a native button"]}}'
 ```
 
 ## Limits of what is proven
