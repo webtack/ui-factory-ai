@@ -14,6 +14,7 @@
     "check:acceptance": "node checker/run.mjs --target .",
     "test:checker": "node --test checker/test/*.test.mjs",
     "isolation:verify": "node --experimental-strip-types --disable-warning=ExperimentalWarning factory/isolation/cli.ts",
+    "demo": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/demo/run-demo.ts",
     "factory": "node --experimental-strip-types --disable-warning=ExperimentalWarning factory/cli.ts"
   },
   "dependencies": {

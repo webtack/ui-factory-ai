@@ -14,6 +14,6 @@ export default defineConfig({
     // The Vite root is `demo/`, but tests live next to the components in `src/`.
     root: '.',
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}', 'factory/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'factory/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });

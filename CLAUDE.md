@@ -40,6 +40,7 @@ The change `button-component` is implemented and archived: the project scaffold 
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy, isolation record (`npm run isolation:verify`; tests `npm test -- factory/isolation`; `docs/isolation.md`).
 - `checker/`: the independent acceptance checker (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
 - `factory/`: the controller (`controller.ts`, `core/`, `executors/`, `planner.ts`, `api.ts`, `cli.ts`; `npm run factory -- run|decide|status|serve`; tests `npm test -- factory`; `docs/factory.md`). Run evidence goes to git-ignored `runs/`.
+- `scripts/demo/`: the seeded defect demo (`npm run demo`; tests `npm test -- scripts`; `docs/demo.md`); the defective button lives on the branch `demo/defect`, the recorded runs in `evidence/`.
 - `panel/`: the web panel (npm workspace; `npm run build -w panel`, `npm test -w panel`, `npm run test:e2e -w panel`); `factory serve` serves it; `docs/panel.md` describes it.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.
 

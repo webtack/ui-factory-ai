@@ -13,6 +13,7 @@ The first component is an accessible **Save button**. The agent saying "done" do
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
 - [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
 - [panel.md](panel.md): the web panel: start, the three screens, status meanings, a worked example.
+- [demo.md](demo.md): the seeded defect demo: rejection of a `div` button and acceptance of the fix by the same checker.
 
 ## Setup
 
@@ -35,6 +36,7 @@ npm install
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
+| `npm run demo` | Runs the seeded defect demo and writes `evidence/` (see [demo.md](demo.md)). |
 | `npm run build -w panel` | Builds the panel into `panel/dist`, which `factory serve` serves (see [panel.md](panel.md)). |
 | `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow against the stub executor. |
 
@@ -46,4 +48,5 @@ npm install
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `factory/`: the controller (state machine, executors, planner, API, CLI); `runs/` holds its git-ignored evidence.
 - `panel/`: the web panel (npm workspace) with its tests and end-to-end flow.
+- `scripts/demo/`: the seeded defect demo runner and its evidence export; `evidence/` holds the committed recorded runs.
 - `docs/`: this documentation.

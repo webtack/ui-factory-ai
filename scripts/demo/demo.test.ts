@@ -1,0 +1,115 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CheckerReport, CheckerRunner } from '../../factory/core/checker.ts';
+import type { AttemptRecord, RunRecord } from '../../factory/core/store.ts';
+import { createFixtureRepo, type FixtureRepo } from '../../factory/isolation/fixture.ts';
+import { removeSnapshot } from '../../factory/isolation/snapshot.ts';
+import { assertSameCheckerHash, verifyDemoOutcome, type DemoReport } from './checks.ts';
+import { runDemo } from './run-demo.ts';
+
+const attempt = (number: number, over: Partial<AttemptRecord> = {}): AttemptRecord => ({
+  number, sha: `sha${number}`, reportSha: `sha${number}`, invalid: false, checkerCommand: 'cmd', checkerExitCode: number === 1 ? 1 : 0,
+  checkerManifestHash: 'hash-a', executorExitCode: 0, verdict: number === 1 ? 'failed' : 'passed', startedAt: '', finishedAt: '', ...over,
+});
+const runOf = (attempts: AttemptRecord[], status = 'passed-awaiting-human'): RunRecord => ({ id: 'run-1', status, attempts }) as unknown as RunRecord;
+const failing: DemoReport = { verdict: 'failed', checks: [{ id: 'focus-reachable', status: 'failed', reason: 'not reachable' }] };
+const passing: DemoReport = { verdict: 'passed', checks: [{ id: 'focus-reachable', status: 'passed', reason: null }, { id: 'visual-reference', status: 'not-run', reason: 'no reference' }] };
+
+describe('assertSameCheckerHash', () => {
+  it('returns the shared hash when the attempts used one snapshot', () => {
+    expect(assertSameCheckerHash([attempt(1), attempt(2)])).toBe('hash-a');
+  });
+  it('fails when the snapshot differs between attempts', () => {
+    expect(() => assertSameCheckerHash([attempt(1), attempt(2, { checkerManifestHash: 'hash-b' })])).toThrow(/different checker snapshots/);
+  });
+  it('fails when a hash was not recorded', () => {
+    expect(() => assertSameCheckerHash([attempt(1), attempt(2, { checkerManifestHash: null })])).toThrow(/no checker manifest hash/);
+  });
+});
+
+describe('verifyDemoOutcome', () => {
+  it('accepts the specified outcome', () => {
+    expect(verifyDemoOutcome(runOf([attempt(1), attempt(2)]), { 1: failing, 2: passing })).toEqual([]);
+  });
+  it('reports a defect that was rejected for another reason', () => {
+    const other: DemoReport = { verdict: 'failed', checks: [{ id: 'a11y-scan', status: 'failed', reason: 'x' }] };
+    expect(verifyDemoOutcome(runOf([attempt(1), attempt(2)]), { 1: other, 2: passing }).join('\n')).toMatch(/focus-reachable should be "failed"/);
+  });
+  it('reports an environment error instead of treating it as a rejection', () => {
+    const run = runOf([attempt(1, { checkerExitCode: 2, verdict: 'error' }), attempt(2)]);
+    expect(verifyDemoOutcome(run, { 1: failing, 2: passing }).join('\n')).toMatch(/Attempt 1 should be rejected/);
+  });
+  it('reports a differing checker hash and a wrong final status', () => {
+    const run = runOf([attempt(1), attempt(2, { checkerManifestHash: 'hash-b' })], 'handed-to-human');
+    const text = verifyDemoOutcome(run, { 1: failing, 2: passing }).join('\n');
+    expect(text).toMatch(/different checker snapshots/);
+    expect(text).toMatch(/passed-awaiting-human/);
+  });
+});
+
+describe('runDemo (fixture repository, fake browser checker)', () => {
+  let repo: FixtureRepo;
+  let work: string;
+  beforeEach(() => {
+    repo = createFixtureRepo();
+    work = mkdtempSync(join(tmpdir(), 'demo-test-'));
+    const git = (...args: string[]): string => execFileSync('git', args, { cwd: repo.dir, encoding: 'utf8' }).trim();
+    mkdirSync(join(repo.dir, 'src/button'), { recursive: true });
+    writeFileSync(join(repo.dir, 'src/button/Button.tsx'), 'export const Button = "native";\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'button');
+    git('checkout', '-q', '-b', 'demo/defect');
+    writeFileSync(join(repo.dir, 'src/button/Button.tsx'), 'export const Button = "DEFECT div";\n');
+    git('commit', '-q', '-am', 'defect');
+    git('checkout', '-q', '-');
+  });
+  afterEach(() => {
+    removeSnapshot(repo.dir, execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo.dir, encoding: 'utf8' }).trim());
+    rmSync(repo.dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  /** Fake checker: rejects a workspace whose button contains DEFECT, like focus-reachable would. */
+  const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
+    const defective = readFileSync(join(workspaceDir, 'src/button/Button.tsx'), 'utf8').includes('DEFECT');
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceDir, encoding: 'utf8' }).trim();
+    const report: CheckerReport = {
+      verdict: defective ? 'failed' : 'passed', exitCode: defective ? 1 : 0, commit: { sha, dirty: false }, command: 'fake checker',
+      checks: [
+        { id: 'focus-reachable', status: defective ? 'failed' : 'passed', reason: defective ? 'not reachable by Tab' : null },
+        { id: 'visual-reference', status: 'not-run', reason: 'no reference' },
+      ],
+    };
+    mkdirSync(reportDir, { recursive: true });
+    writeFileSync(join(reportDir, 'report.json'), JSON.stringify(report));
+    writeFileSync(join(reportDir, 'report.md'), '# fake\n');
+    return { exitCode: report.exitCode, command: 'fake checker', reportDir, report, stopped: false };
+  };
+
+  it('rejects the defect, passes the fix with one checker hash, and exports the evidence', async () => {
+    const result = await runDemo({ repoRoot: repo.dir, runsDir: join(work, 'runs'), evidenceDir: join(work, 'evidence'), defectRef: 'demo/defect', budgetUsd: 3, deps: { checker } });
+    expect(result.problems).toEqual([]);
+    expect(result.run.status).toBe('passed-awaiting-human');
+    expect(result.run.attempts.map((a) => a.verdict)).toEqual(['failed', 'passed']);
+
+    const evidence = join(work, 'evidence');
+    for (const label of ['defective', 'corrected']) {
+      for (const file of ['sha.txt', 'command.txt', 'manifest-hash.txt', 'isolation-record.json', 'report/report.json', 'report/report.md']) {
+        expect(existsSync(join(evidence, label, file)), `${label}/${file}`).toBe(true);
+      }
+    }
+    const index = readFileSync(join(evidence, 'INDEX.md'), 'utf8');
+    expect(index).toContain('Seeded defect');
+    expect(index).toContain(result.defectSha.slice(0, 12));
+    expect(index).toContain('`focus-reachable`');
+    expect(readFileSync(join(evidence, 'defective/manifest-hash.txt'), 'utf8')).toBe(readFileSync(join(evidence, 'corrected/manifest-hash.txt'), 'utf8'));
+  });
+
+  it('fails clearly when the defective ref does not exist', async () => {
+    await expect(runDemo({ repoRoot: repo.dir, runsDir: join(work, 'runs'), evidenceDir: join(work, 'evidence'), defectRef: 'nope', budgetUsd: 3, deps: { checker } })).rejects.toThrow(/does not exist/);
+  });
+});
