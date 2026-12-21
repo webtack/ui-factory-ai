@@ -10,4 +10,4 @@
 
 - [x] 2.1 Implement the evidence export and `evidence/INDEX.md` (SHA to verdict, seeded-defect statement); verify the bundle contains reports, commands, isolation records and hashes for both runs.
 - [x] 2.2 Write `docs/demo.md` (clean-clone steps, expected output, how to read the evidence, how to run the real-executor variant); verify by following it in a fresh clone in a temporary directory.
-- [ ] 2.3 Record the real-executor run of the corrected version as additional evidence if budget allows; verify its report and SHA are linked in `evidence/INDEX.md`.
+- [ ] 2.3 Record the real-executor run of the corrected version as additional evidence if budget allows; verify its report and SHA are linked in `evidence/INDEX.md`. Skipped by owner decision (budget); not run.
