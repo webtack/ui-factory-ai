@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `"source": "src/button/Button.tsx"` to `checker/components/button/component.json`, read it in `checker/lib/components.mjs`, and reject a declaration without it; add English JSDoc and a checker self-test (`npm run test:checker`) for both cases.
 - [x] 1.2 Return `source` from the controller registry (`factory/core/registry.ts`) and `GET /components` (`factory/api.ts`) and include it in the panel's `Component` type (`panel/src/api.ts`); verify with `npm test -- factory`, with JSDoc updated.
-- [ ] 1.3 Regenerate the isolation snapshot and manifest for the changed checker and verify with `npm run isolation:verify` and `npm test -- factory/isolation`.
+- [x] 1.3 Regenerate the isolation snapshot and manifest for the changed checker and verify with `npm run isolation:verify` and `npm test -- factory/isolation`.
 - [x] 1.4 Document the `source` field and the listing in `docs/checker.md` and `docs/factory.md` with a concrete example response; verify the example matches `GET /components` output.
 
 ## 2. Result screen shows the component

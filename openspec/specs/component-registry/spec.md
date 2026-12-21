@@ -116,3 +116,14 @@ Every check the checker runs, including `build` and the shared checks, SHALL hav
 #### Scenario: Every listed check has a title
 - **WHEN** the components are listed
 - **THEN** every check in the response has a non-empty id and a non-empty title
+
+### Requirement: Components declare their source file
+Each supported component SHALL declare in the checker the repository path of its source file, and the components listing SHALL return it.
+
+#### Scenario: Button source
+- **WHEN** a client requests the components
+- **THEN** the `button` entry carries the path `src/button/Button.tsx`
+
+#### Scenario: Missing source
+- **WHEN** a component's declaration has no source path
+- **THEN** it is not listed as supported and the reason names the missing field
