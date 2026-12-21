@@ -22,3 +22,5 @@ Checker manifest hash (identical for every attempt): `c03dba088ddcd35ce8ca697391
 - `index.json`: this index in machine-readable form.
 
 The automated checks do not prove full accessibility; `visual-reference` is `not-run` because no reference image was provided.
+
+Local absolute paths in the recorded files were replaced by `<repo>` (the checkout) and `<tmp>` (the temporary workspace) before publication. A fresh `npm run demo` writes real paths.

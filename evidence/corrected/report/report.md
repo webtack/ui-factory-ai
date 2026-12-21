@@ -5,7 +5,7 @@
 Checks passed — awaiting human acceptance.
 
 - Commit: db5f14efd9ecdfceb5b3a46d5e45e14254b52635
-- Command: `node checker/run.mjs --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-lkQ34a/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/2/report`
+- Command: `node checker/run.mjs --target <tmp>/workspace --out <repo>/runs/run-20261221-191157-96ee9c/attempts/2/report`
 - Started: 2026-12-21T19:11:59.271Z
 - Finished: 2026-12-21T19:12:00.248Z
 

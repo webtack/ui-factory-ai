@@ -14,6 +14,24 @@ The first component is an accessible **Save button**. The agent saying "done" do
 - [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
 - [panel.md](panel.md): the web panel: start, the three screens, status meanings, a worked example.
 - [demo.md](demo.md): the seeded defect demo: rejection of a `div` button and acceptance of the fix by the same checker.
+- [submission-checklist.md](submission-checklist.md): what the course asks for in the submission and where each item lives.
+- [video-script.md](video-script.md): the script and shot list of the demo video.
+- [pull-request.md](pull-request.md): the draft pull request description.
+- [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
+- [../evidence/INDEX.md](../evidence/INDEX.md): the recorded runs, from SHA to verdict.
+
+## Quick start
+
+See the whole idea in two minutes: the factory rejects a button that looks right but cannot be reached with `Tab`, then accepts the correct one with the same checker.
+
+```
+npm install
+npx playwright install chromium    # once
+git fetch origin demo/defect:demo/defect   # the defective version (needs a clone with that branch)
+npm run demo
+```
+
+The last line says `Demo OK` and the evidence is written to `evidence/INDEX.md`. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
 
 ## Setup
 

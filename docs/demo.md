@@ -74,6 +74,8 @@ evidence/
     checker.log, diff.patch  the checker output and the diff against the previous version
 ```
 
+The committed `evidence/` has local paths replaced by `<repo>` and `<tmp>`; a fresh `npm run demo` writes the real paths of your machine.
+
 Identical `manifest-hash.txt` files in `defective/` and `corrected/` show that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
 
 ## Real-executor variant

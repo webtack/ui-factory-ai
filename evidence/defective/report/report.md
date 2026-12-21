@@ -5,7 +5,7 @@
 Checks failed — rejected, back to the executor.
 
 - Commit: 851d2dedc8367fe929378d6c2f944aeb328fd559
-- Command: `node checker/run.mjs --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-lkQ34a/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-191157-96ee9c/attempts/1/report`
+- Command: `node checker/run.mjs --target <tmp>/workspace --out <repo>/runs/run-20261221-191157-96ee9c/attempts/1/report`
 - Started: 2026-12-21T19:11:57.582Z
 - Finished: 2026-12-21T19:11:58.926Z
 
