@@ -44,8 +44,9 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(verdict).toContainText('Checks passed, awaiting human acceptance');
   await expect(page.getByTestId('verdict')).not.toContainText(/published|accepted/i);
 
-  // The checks table has no visual-reference row.
-  await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('passed');
+  // The progress table has no visual-reference row.
+  await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('failed');
+  await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('fixed');
   await expect(page.getByRole('row', { name: /visual-reference/ })).toHaveCount(0);
   await expect(page.getByText(/3 passed, 0 failed, 0 not run/)).toBeVisible();
 
@@ -55,7 +56,8 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByRole('list', { name: 'Component files' })).toContainText('Button.tsx');
   await expect(page.getByTestId('component-source')).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Changed files' })).toHaveCount(0);
-  await expect(page.getByLabel('Diff')).toHaveCount(0);
+  // A diff is shown only when the person opens one.
+  await expect(page.getByRole('region', { name: /Code diff/ })).toHaveCount(0);
   await expect(page.getByText(/Changed by the executor|Technical details/)).toHaveCount(0);
   // The scripted executor is the stub class, so nothing was spent.
   await expect(page.getByTestId('cost-total')).toContainText('No model was called');
@@ -64,8 +66,12 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByTestId('instruction')).toHaveText('Label it Pay');
   await expect(page.getByText(/No automated check verified this instruction/)).toBeVisible();
 
-  await expect(page.getByRole('link', { name: 'report.md' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'checker.log' })).toBeVisible();
+  // The evidence and the diff of each attempt open inside the panel.
+  await page.getByRole('button', { name: 'report.md of attempt 1' }).click();
+  await expect(page.getByRole('region', { name: 'report.md of attempt 1' })).toContainText('verdict: failed');
+  await page.getByRole('button', { name: 'Show diff of attempt 2' }).click();
+  await expect(page.getByRole('region', { name: 'Code diff of attempt 2, compared with attempt 1' })).toContainText('+attempt 2');
+  await expect(page.getByRole('button', { name: 'checker.log of attempt 2' })).toBeVisible();
   await expect(page.getByTestId('sha')).toHaveText(/^[0-9a-f]{40}$/);
 
   // Attempt 1 was rejected by the checker, so the verified result is the fix attempt 2.

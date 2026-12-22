@@ -51,6 +51,18 @@ export function formatElapsed(ms: number): string {
 const text = (value: unknown): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 /**
+ * What an `executor-activity` event reports: the action and the file.
+ *
+ * @example
+ * describeActivity({ action: 'edit', path: 'src/button/button.css' }); // "edits src/button/button.css"
+ */
+export function describeActivity(data: Record<string, unknown>): string {
+  const verb = data.action === 'edit' ? 'edits' : data.action === 'search' ? 'searches' : 'reads';
+  const target = data.path === '.' ? 'the workspace' : text(data.path) || (data.action === 'search' ? 'files' : 'a file outside the workspace');
+  return `${verb} ${target}`;
+}
+
+/**
  * One event-log entry as a readable line. Only controller events are described; the agent's own
  * conversation is never shown.
  *
@@ -64,11 +76,7 @@ export function describeEvent(event: RunEvent): string {
     case 'run-started': return 'Run started';
     case 'status': return `Stage: ${STAGE_LABEL[d.status as Status] ?? text(d.status)}${d.attempt ? ` (attempt ${text(d.attempt)})` : ''}`;
     case 'executor-started': return `Attempt ${text(d.attempt)}: executor started`;
-    case 'executor-activity': {
-      const verb = d.action === 'edit' ? 'edits' : d.action === 'search' ? 'searches' : 'reads';
-      const target = d.path === '.' ? 'the workspace' : text(d.path) || (d.action === 'search' ? 'files' : 'a file outside the workspace');
-      return `Attempt ${text(d.attempt)}: executor ${verb} ${target}`;
-    }
+    case 'executor-activity': return `Attempt ${text(d.attempt)}: executor ${describeActivity(d)}`;
     case 'executor-finished': return `Attempt ${text(d.attempt)}: executor finished`;
     case 'check-result': return `${text(d.check)} ${CHECK_LABEL[d.status as CheckStatus] ?? text(d.status)}${d.reason ? ` (${text(d.reason)})` : ''}`;
     case 'preview-ready': return `Attempt ${text(d.attempt)}: preview is ready`;

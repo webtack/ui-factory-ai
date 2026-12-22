@@ -1,4 +1,4 @@
-import type { Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status, Usage } from './api.ts';
+import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status, Usage } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
@@ -28,6 +28,10 @@ export interface FakeServer {
   executor: Executor;
   /** When set, `getExecutor` rejects with this message. */
   executorError: string | null;
+  /** Evidence texts keyed `<attempt>/<file>`; a missing key cannot be read. */
+  evidence: Record<string, string>;
+  /** The record in `evidence/`, or `null` when there is none. */
+  demo: { run: Run; events: RunEvent[]; summary: string } | null;
 }
 
 /** A run record with sensible defaults. */
@@ -41,7 +45,11 @@ export function makeRun(patch: Partial<Run> = {}): Run {
 
 /** An attempt record. */
 export const attempt = (number: number, sha: string | null = 'f'.repeat(40), verdict: Attempt['verdict'] = 'passed', usage?: Usage): Attempt =>
-  ({ number, sha, invalid: false, verdict, ...(usage ? { usage } : {}) });
+  ({ number, sha, invalid: false, verdict, startedAt: '2026-12-21T10:00:00Z', finishedAt: verdict ? '2026-12-21T10:01:05Z' : null, ...(usage ? { usage } : {}) });
+
+/** The `check-result` events the controller logs for one attempt; `firstSeq` keeps several attempts apart. */
+export const checkEvents = (number: number, checks: Check[], firstSeq = 100 * number): RunEvent[] =>
+  checks.map((c, i) => ({ seq: firstSeq + i, at: '2026-12-21T10:01:00Z', type: 'check-result', data: { attempt: number, check: c.id, status: c.status, reason: c.reason } }));
 
 /**
  * A fake controller client over a mutable {@link FakeServer}. Card edits, approval and start behave
@@ -49,6 +57,16 @@ export const attempt = (number: number, sha: string | null = 'f'.repeat(40), ver
  */
 export function fakeClient(server: FakeServer): Client {
   const log = (name: string): void => { server.calls.push(name); };
+  const read = (attempt: number, file: string): string => {
+    log(`evidence ${attempt}/${file}`);
+    const text = server.evidence[`${attempt}/${file}`];
+    if (text === undefined) throw new ApiError(404, `No ${file} for attempt ${attempt}`);
+    return text;
+  };
+  const demo = (): NonNullable<FakeServer['demo']> => {
+    if (!server.demo) throw new ApiError(404, 'No demo record in evidence/');
+    return server.demo;
+  };
   return {
     getComponents: async () => {
       if (server.componentsError) throw new Error(server.componentsError);
@@ -84,7 +102,15 @@ export function fakeClient(server: FakeServer): Client {
       server.run = { ...server.run, status: decision === 'accept' ? 'accepted' : 'declined' };
       return server.run;
     },
-    evidenceUrl: (id, n, file) => `/runs/${id}/attempts/${n}/evidence/${file}`,
+    getEvidence: async (_id, n, file) => read(n, file),
+    getDemoRun: async () => structuredClone(demo().run),
+    getDemoResults: async () => ({
+      id: demo().run.id, status: demo().run.status, awaitingHumanDecision: false, accepted: false, baseSha: null, limits: demo().run.limits,
+      previewUrl: null, component: null, attempts: demo().run.attempts.map((a) => ({ ...a, report: null })),
+    }),
+    getDemoEvents: async () => demo().events,
+    getDemoSummary: async () => demo().summary,
+    getDemoEvidence: async (n, file) => read(n, file),
     streamUrl: (id, after) => `/runs/${id}/events/stream?after=${after}`,
   };
 }
@@ -94,5 +120,5 @@ export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run"
   const { run, ...rest } = patch;
   return { run: makeRun({ status, ...run }), events: [], checks: [], previewUrl: null, result: null, calls: [],
     components: [BUTTON_COMPONENT], componentsError: null,
-    executor: { name: 'claude', followsInstructions: true }, executorError: null, ...rest };
+    executor: { name: 'claude', followsInstructions: true }, executorError: null, evidence: {}, demo: null, ...rest };
 }

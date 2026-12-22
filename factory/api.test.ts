@@ -378,3 +378,52 @@ describe('component result', () => {
     expect(component.files).toEqual(['Button.test.tsx', 'Button.tsx', 'button.css', 'note.txt']);
   });
 });
+
+describe('demo record', () => {
+  /** A minimal record in `evidence/` of the fixture project. */
+  const record = (): string => {
+    const dir = join(repo.dir, 'evidence');
+    mkdirSync(join(dir, 'attempts', '1', 'report'), { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ id: 'run-demo', status: 'passed-awaiting-human', card, cardHash: 'h', approval: null, limits: {}, baseSha: null, attempts: [{ number: 1 }] }));
+    writeFileSync(join(dir, 'events.jsonl'), JSON.stringify({ seq: 1, at: '', type: 'run-created', data: {} }) + '\n');
+    writeFileSync(join(dir, 'demo.md'), '# demo');
+    writeFileSync(join(dir, 'attempts', '1', 'report', 'report.json'), '{"verdict":"failed"}');
+    writeFileSync(join(dir, 'attempts', '1', 'executor.log'), 'secret');
+    return dir;
+  };
+  const text = async (path: string) => {
+    const res = await fetch(base + path);
+    return { status: res.status, body: await res.text() };
+  };
+
+  it('serves the record, results, events, summary and evidence', async () => {
+    record();
+    expect((await call('GET', '/demo')).body.status).toBe('passed-awaiting-human');
+    expect((await call('GET', '/demo/results')).body.attempts[0].report).toEqual({ verdict: 'failed' });
+    expect((await call('GET', '/demo/events')).body.events).toHaveLength(1);
+    expect(await text('/demo/summary')).toEqual({ status: 200, body: '# demo' });
+    expect(await text('/demo/attempts/1/evidence/report.json')).toEqual({ status: 200, body: '{"verdict":"failed"}' });
+  });
+
+  it('refuses the executor log', async () => {
+    record();
+    const res = await text('/demo/attempts/1/evidence/executor.log');
+    expect(res.status).toBe(404);
+    expect(res.body).not.toContain('secret');
+  });
+
+  it('says that there is no record', async () => {
+    const res = await call('GET', '/demo');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/No demo record/);
+  });
+
+  it('refuses a decision or a start and leaves the files unchanged', async () => {
+    const file = join(record(), 'run.json');
+    const before = readFileSync(file, 'utf8');
+    expect((await call('POST', '/demo/decision', { decision: 'accept' })).status).toBe(405);
+    expect((await call('POST', '/demo/start')).status).toBe(405);
+    expect((await call('POST', '/runs/run-demo/decision', { decision: 'accept' })).status).toBe(404);
+    expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+});

@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import type { Check, Client, Results, Run } from './api.ts';
+import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
-import { CHECK_LABEL, STAGE_LABEL } from './wording.ts';
+import { ProgressTable, useProgress } from './ProgressTable.tsx';
+import { STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link ResultScreen}. */
 export interface ResultScreenProps {
   client: Client;
   run: Run;
   results: Results | null;
+  /** Controller events in order; the source of the check results. */
+  events: RunEvent[];
   onChanged(): Promise<void> | void;
 }
 
@@ -57,12 +60,12 @@ export function instructionNotice(status: Run['status']): { heading: string; tex
 }
 
 /**
- * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the cost of the
- * attempts, the verified commit SHA, the built component (sandboxed preview), the folder and files of the
- * result, the links to the evidence and the human accept or decline decision. It shows no source path, list
- * of changed files or diff. When the card has an instruction it is shown next to the decision, stated as not
- * checked automatically and worded by the run status (see {@link instructionNotice}); it is never a row of the
- * checks table, which has a "Reason" column only when some check has a reason.
+ * Screen 4, result: the verdict, the progress table of all attempts with the counts of the latest one
+ * (`passed` / `failed` / `not run`), the cost of the attempts, the verified commit SHA, the built component
+ * (sandboxed preview) with the folder and files of the result, and the human accept or decline decision. A
+ * diff and evidence files are shown only when the person opens them in the table. When the card has an
+ * instruction it is shown next to the decision, stated as not checked automatically and worded by the run
+ * status (see {@link instructionNotice}); it is never a row of the table.
  *
  * A green run reads "Checks passed, awaiting human acceptance"; neither choice is preselected, and
  * the words "accepted" and "published" appear only after a human recorded the decision.
@@ -70,18 +73,18 @@ export function instructionNotice(status: Run['status']): { heading: string; tex
  * @example
  * <ResultScreen client={client} run={run} results={results} onChanged={refresh} />
  */
-export function ResultScreen({ client, run, results, onChanged }: ResultScreenProps) {
+export function ResultScreen({ client, run, results, events, onChanged }: ResultScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<'accept' | 'decline' | null>(null);
   const attempts = results?.attempts ?? [];
   const last = attempts.length ? attempts.reduce((a, b) => (b.number > a.number ? b : a)) : null;
-  const checks: Check[] = last?.report?.checks ?? [];
-  const count = (s: Check['status']): number => checks.filter((c) => c.status === s).length;
+  const progress = useProgress(client, run, events);
+  const latest = progress.columns.findIndex((c) => c.number === last?.number);
+  const cells = latest < 0 ? [] : progress.rows.map((r) => r.cells[latest]);
+  const count = (s: 'passed' | 'failed' | 'not-run'): number => cells.filter((c) => c === s).length;
+  const checked = progress.columns[latest]?.hasResults ?? false;
   const handoff = handoffMessage(run);
   const instruction = instructionNotice(run.status);
-  // Decided by the data, not by the check status, so that no reason is ever hidden.
-  const hasReasons = checks.some((c) => c.reason);
-
   // A build exists only for a verified commit with a preview; otherwise no component is shown.
   const built = Boolean(last?.sha && results?.previewUrl);
 
@@ -109,19 +112,10 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
       </p>
 
       <h3>Checks{last ? ` (attempt ${last.number})` : ''}</h3>
-      {checks.length ? (
-        <>
-          <p>{count('passed')} passed, {count('failed')} failed, {count('not-run')} not run. A check that did not run is not a pass.</p>
-          <table>
-            <thead><tr><th>Check</th><th>Status</th>{hasReasons && <th>Reason</th>}</tr></thead>
-            <tbody>
-              {checks.map((c) => (
-                <tr key={c.id}><td>{c.id}</td><td className={`st-${c.status}`}>{CHECK_LABEL[c.status]}</td>{hasReasons && <td>{c.reason ?? ''}</td>}</tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      ) : <p>No checker report is available for this run.</p>}
+      {checked
+        ? <p>{count('passed')} passed, {count('failed')} failed, {count('not-run')} not run. A check that did not run is not a pass.</p>
+        : <p>No checker report is available for this run.</p>}
+      {progress.columns.length > 0 && <ProgressTable progress={progress} load={(n, file) => client.getEvidence(run.id, n, file)} />}
       <p className="notice">Automated accessibility checks cover only a subset of problems; a passing run does not prove the component is fully accessible.</p>
 
       <CostSummary run={run} />
@@ -138,15 +132,6 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
           <p>Component folder: <code data-testid="component-folder">{results.component.path}</code></p>
           <ul aria-label="Component files">
             {results.component.files.map((f) => <li key={f}><code>{f}</code></li>)}
-          </ul>
-        </>
-      )}
-
-      {last?.sha && (
-        <>
-          <h3>Evidence</h3>
-          <ul>
-            {['report.md', 'report.json', 'checker.log'].map((f) => <li key={f}><a href={client.evidenceUrl(run.id, last.number, f)} target="_blank" rel="noreferrer">{f}</a></li>)}
           </ul>
         </>
       )}

@@ -105,7 +105,11 @@ export class RunStore {
     this.set({ runId: null, run: null, results: null, events: [], connection: 'idle', error: null });
   }
 
-  /** Refetches the run and results (calls made while one is in flight are coalesced into one more fetch). */
+  /**
+   * Refetches the run and results (calls made while one is in flight are coalesced into one more fetch). With
+   * no stream open it also refetches the event log, after them, so a run that ended before a stream was opened
+   * still has all its check results.
+   */
   refresh(): Promise<void> {
     if (this.refreshing) {
       this.refreshAgain = true;
@@ -120,6 +124,11 @@ export class RunStore {
           this.refreshAgain = false;
           const [run, results] = await Promise.all([this.client.getRun(runId), this.client.getResults(runId)]);
           if (generation !== this.generation) return;
+          if (!this.stream) {
+            const events = await this.client.getEvents(runId, 0);
+            if (generation !== this.generation) return;
+            this.merge(events);
+          }
           this.set({ run, results, error: null });
         } while (this.refreshAgain);
         this.ensureStream();

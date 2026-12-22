@@ -105,6 +105,17 @@ describe('RunStore', () => {
     expect(store.getState().connection).toBe('live');
   });
 
+  it('refetches the log when the run ended before any stream was opened', async () => {
+    const { store, sources, server } = setup({ status: 'approved', events: [ev(1)] });
+    await store.attach('run-1');
+    // Started and finished before the panel looked again.
+    server.status = 'passed-awaiting-human';
+    server.events.push(ev(2, 'check-result', { check: 'build', status: 'passed' }));
+    await store.refresh();
+    expect(store.getState().events.map((e) => e.seq)).toEqual([1, 2]);
+    expect(sources).toHaveLength(0);
+  });
+
   it('reports a load error instead of guessing', async () => {
     const { store, client } = setup({ status: 'executing', events: [] });
     (client.getRun as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('No such run: run-1'));

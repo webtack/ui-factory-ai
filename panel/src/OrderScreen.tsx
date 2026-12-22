@@ -44,7 +44,7 @@ export function OrderScreen({ client, run, onCreated, onChanged }: OrderScreenPr
  *
  * @returns `components` (`null` while loading) and `error` (set when the controller could not be read).
  */
-function useComponents(client: Client): { components: Component[] | null; error: string | null } {
+export function useComponents(client: Client): { components: Component[] | null; error: string | null } {
   const [components, setComponents] = useState<Component[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

@@ -3,12 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Check, RunEvent, Status } from './api.ts';
 import { App } from './App.tsx';
-import { attempt, BUTTON_CHECKS, BUTTON_COMPONENT, fakeClient, fakeServer, type FakeServer } from './fake.ts';
+import { attempt, BUTTON_CHECKS, BUTTON_COMPONENT, checkEvents, fakeClient, fakeServer, makeRun, type FakeServer } from './fake.ts';
 import { RunStore, type EventSourceLike } from './store.ts';
 
 const noStream = (): EventSourceLike => ({ addEventListener: () => {}, close: () => {} });
 
 async function open(server: FakeServer) {
+  if (server.events.length === 0 && server.checks.length) {
+    const last = Math.max(...server.run.attempts.map((a) => a.number));
+    server.events = checkEvents(last, server.checks);
+  }
   window.location.hash = `run=${server.run.id}`;
   const client = fakeClient(server);
   const store = new RunStore({ client, openStream: noStream });
@@ -280,12 +284,10 @@ describe('result screen', () => {
     expect(document.body.textContent).not.toContain('visual-reference');
   });
 
-  it('shows the verified SHA and the evidence links', async () => {
+  it('shows the verified SHA and offers the evidence of the attempt', async () => {
     await open(green());
     expect(screen.getByTestId('sha').textContent).toBe(sha);
-    expect(screen.getByRole('link', { name: 'report.md' }).getAttribute('href')).toBe('/runs/run-1/attempts/1/evidence/report.md');
-    expect(screen.getByRole('link', { name: 'report.json' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'checker.log' })).toBeTruthy();
+    for (const file of ['report.md', 'report.json', 'checker.log']) expect(screen.getByRole('button', { name: `${file} of attempt 1` })).toBeTruthy();
   });
 
   it('shows the sandboxed preview of the build', async () => {
@@ -344,18 +346,10 @@ describe('result screen', () => {
     expect(notice.classList.contains('good')).toBe(status === 'accepted');
   });
 
-  it('has no "Reason" column when no check has a reason', async () => {
+  it('lists no reasons when no check has one', async () => {
     await open(green());
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Check', 'Status']);
-    expect(within(screen.getByRole('row', { name: /keyboard/ })).getAllByRole('cell')).toHaveLength(2);
-  });
-
-  it('shows the "Reason" column when a check has a reason, next to its check', async () => {
-    const mixed: Check[] = [checks[0], { id: 'keyboard', status: 'failed', reason: 'no focus ring' }];
-    await open(fakeServer('handed-to-human', { run: { attempts: [attempt(1, sha, 'failed')] }, checks: mixed }));
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Check', 'Status', 'Reason']);
-    expect(within(screen.getByRole('row', { name: /keyboard/ })).getByText('no focus ring')).toBeTruthy();
-    expect(within(screen.getByRole('row', { name: /build/ })).getAllByRole('cell')).toHaveLength(3);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Step', 'Attempt 1']);
+    expect(screen.queryByRole('list', { name: 'Reasons' })).toBeNull();
   });
 
   it('says nothing about an instruction on the result when the card has none', async () => {
@@ -534,5 +528,131 @@ describe('pending requests', () => {
     expect((screen.getByRole('button', { name: 'Starting…' }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => gate.release());
     expect(await screen.findByRole('heading', { name: '3. Run' })).toBeTruthy();
+  });
+});
+
+const failed: Check[] = [
+  { id: 'build', status: 'passed', reason: null },
+  { id: 'focus-reachable', status: 'failed', reason: 'no focus ring' },
+];
+const fixed: Check[] = [
+  { id: 'build', status: 'passed', reason: null },
+  { id: 'focus-reachable', status: 'passed', reason: null },
+];
+const sha = 'f'.repeat(40);
+/** The cell texts of one table row. */
+const cells = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map((c) => c.textContent);
+const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent);
+/** A run whose first attempt was rejected and whose second passed. */
+const fixedRun = (patch: Parameters<typeof fakeServer>[1] = {}) => fakeServer('passed-awaiting-human', {
+  run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha)] },
+  events: [...checkEvents(1, failed), ...checkEvents(2, fixed)],
+  ...patch,
+});
+
+describe('progress table', () => {
+  it('shows both attempts with verdict, duration, change and the reason of the first', async () => {
+    await open(fixedRun());
+    expect(headers()).toEqual(['Step', 'Attempt 1', 'Attempt 2', 'Change']);
+    expect(cells('focus-reachable')).toEqual(['failed', 'passed', 'fixed']);
+    expect(cells('build')).toEqual(['passed', 'passed', '=']);
+    expect(cells('Verdict')).toEqual(['failed', 'passed', '']);
+    expect(cells('Duration')).toEqual(['1 min 5 s', '1 min 5 s', '']);
+    // Checks of the component without a result are listed, not passed.
+    expect(await screen.findByRole('row', { name: /^activate-enter/ })).toBeTruthy();
+    expect(cells('activate-enter')).toEqual(['-', '-', '-']);
+    const reasons = within(screen.getByRole('list', { name: 'Reasons' })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(reasons).toEqual(['focus-reachable, attempt 1: no focus ring']);
+  });
+
+  it('reads "checking" for the attempt the checker is running', async () => {
+    await open(fakeServer('checking', { run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha, null)] }, events: checkEvents(1, failed) }));
+    expect(cells('focus-reachable')).toEqual(['failed', 'checking']);
+    expect(headers()).not.toContain('Change');
+  });
+
+  it('reads "-" for a stopped attempt and "invalid" for an invalid one', async () => {
+    await open(fakeServer('stopped', {
+      run: { attempts: [{ ...attempt(1, sha, 'invalid'), invalid: true }, attempt(2, null, 'stopped')] },
+      events: checkEvents(1, fixed),
+    }));
+    expect(cells('focus-reachable')).toEqual(['passed', '-']);
+    expect(cells('Verdict')).toEqual(['invalid', 'stopped']);
+    expect(cells('Code diff')).toEqual(['Show diff', '-']);
+    expect(headers()).not.toContain('Change');
+  });
+
+  it('shows the latest activity in the executor cell', async () => {
+    await open(fakeServer('executing', {
+      run: { attempts: [attempt(1, null, null)] },
+      events: events(['executor-activity', { attempt: 1, action: 'read', path: 'a.ts' }], ['executor-activity', { attempt: 1, action: 'edit', path: 'src/button/button.css' }]),
+    }));
+    expect(cells('Executor')).toEqual(['edits src/button/button.css']);
+  });
+});
+
+describe('code diff and evidence', () => {
+  const patch = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-<div>\n+<button>\n';
+  const openFile = async (file: string, number: number) => userEvent.click(screen.getByRole('button', { name: `${file === 'diff.patch' ? 'Show diff' : file} of attempt ${number}` }));
+
+  it('opens a diff only on request, with added and removed lines marked, as text', async () => {
+    const server = fixedRun({ evidence: { '2/diff.patch': patch, '1/diff.patch': '' } });
+    await open(server);
+    expect(server.calls.some((c) => c.startsWith('evidence'))).toBe(false);
+    await openFile('diff.patch', 2);
+    const viewer = screen.getByRole('region', { name: 'Code diff of attempt 2, compared with attempt 1' });
+    await waitFor(() => expect(viewer.querySelector('.add')?.textContent).toBe('+<button>\n'));
+    expect([...viewer.querySelectorAll('.del')].map((e) => e.textContent)).toEqual(['-<div>\n']);
+    expect(viewer.querySelector('button.add, pre button')).toBeNull();
+
+    await openFile('diff.patch', 1);
+    const first = screen.getByRole('region', { name: 'Code diff of attempt 1, compared with the version the run started from' });
+    expect(await within(first).findByText('Attempt 1 changed nothing.')).toBeTruthy();
+    await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: /Code diff/ })).toBeNull();
+  });
+
+  it('opens a report naming its attempt, and shows an error for a file that cannot be read', async () => {
+    await open(fixedRun({ evidence: { '1/report.md': '# Report of one' } }));
+    await openFile('report.md', 1);
+    expect(await within(screen.getByRole('region', { name: 'report.md of attempt 1' })).findByText('# Report of one')).toBeTruthy();
+    await openFile('diff.patch', 2);
+    const viewer = screen.getByRole('region', { name: /Code diff of attempt 2/ });
+    expect((await within(viewer).findByRole('alert')).textContent).toMatch(/could not be loaded/);
+    expect(viewer.querySelector('pre')).toBeNull();
+  });
+
+  it('offers feedback only for a fix attempt, no report before the checker ended and never an executor log', async () => {
+    await open(fakeServer('checking', { run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha, null)] }, events: checkEvents(1, failed) }));
+    const offered = screen.getAllByRole('button', { name: / of attempt / }).map((b) => b.getAttribute('aria-label'));
+    expect(offered).toContain('feedback.md of attempt 2');
+    expect(offered).not.toContain('feedback.md of attempt 1');
+    expect(offered).not.toContain('report.md of attempt 2');
+    expect(offered.join()).not.toContain('executor.log');
+  });
+});
+
+describe('demo record page', () => {
+  const demo = { run: makeRun({ id: 'run-demo', status: 'passed-awaiting-human', attempts: [attempt(1, sha, 'failed'), attempt(2, sha)] }), events: [...checkEvents(1, failed), ...checkEvents(2, fixed)], summary: '# Seeded defect demo' };
+  const show = (server: FakeServer) => {
+    window.location.hash = 'demo';
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+  };
+
+  it('shows the record with both attempts, the seeded-defect statement and no action', async () => {
+    show(fakeServer('draft', { demo, evidence: { '2/diff.patch': '' } }));
+    expect((await screen.findByTestId('seeded')).textContent).toMatch(/not an agent mistake/);
+    expect(cells('focus-reachable')).toEqual(['failed', 'passed', 'fixed']);
+    expect(screen.getByTestId('verdict').textContent).toBe('Checks passed, awaiting human acceptance');
+    expect(screen.getByText('# Seeded defect demo')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /accept|decline|stop|run|create/i })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show diff of attempt 2' }));
+    expect(await screen.findByText('Attempt 2 changed nothing.')).toBeTruthy();
+  });
+
+  it('says that there is no record and how to create one', async () => {
+    show(fakeServer('draft'));
+    expect((await screen.findByText(/There is no demo record/)).textContent).toContain('npm run demo');
   });
 });

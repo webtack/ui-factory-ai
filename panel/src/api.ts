@@ -54,6 +54,11 @@ export interface Attempt {
   verdict: 'passed' | 'failed' | 'error' | 'invalid' | 'stopped' | null;
   /** Absent until the executor returns, and on runs recorded before usage was; both mean unknown. */
   usage?: Usage;
+  startedAt: string;
+  /** `null` while the attempt is running. */
+  finishedAt: string | null;
+  /** Set once the checker has exited; absent or `null` when it has not run to the end. */
+  checkerExitCode?: number | null;
 }
 
 /** The run record (`GET /runs/:id`). */
@@ -144,8 +149,22 @@ export interface Client {
   start(id: string): Promise<Run>;
   stop(id: string): Promise<Run>;
   decide(id: string, decision: 'accept' | 'decline'): Promise<Run>;
-  /** URL of a read-only evidence file of one attempt (`report.md`, `report.json`, `diff.patch`, `checker.log`). */
-  evidenceUrl(id: string, attempt: number, file: string): string;
+  /**
+   * A read-only evidence file of one attempt as text (`task.md`, `feedback.md`, `report.md`, `report.json`,
+   * `checker.log`, `sha.txt`, `diff.patch`). Rejects with {@link ApiError} when it cannot be read.
+   *
+   * @example
+   * const diff = await client.getEvidence(run.id, 2, 'diff.patch');
+   */
+  getEvidence(id: string, attempt: number, file: string): Promise<string>;
+  /** The run recorded in `evidence/`; rejects with a 404 {@link ApiError} when there is none. */
+  getDemoRun(): Promise<Run>;
+  getDemoResults(): Promise<Results>;
+  getDemoEvents(): Promise<RunEvent[]>;
+  /** The record's `demo.md`. */
+  getDemoSummary(): Promise<string>;
+  /** Like {@link Client.getEvidence}, for the demo record. */
+  getDemoEvidence(attempt: number, file: string): Promise<string>;
   /** URL of the server-sent event stream, replaying events after `after`. */
   streamUrl(id: string, after: number): string;
 }
@@ -160,7 +179,7 @@ export interface Client {
  * const run = await api.createRun({ component: component.id, instruction: 'Label it Pay' }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function requestText(method: string, path: string, body?: unknown): Promise<string> {
     const res = await fetchFn(path, {
       method,
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
@@ -176,7 +195,10 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
       }
       throw new ApiError(res.status, typeof payload.error === 'string' ? payload.error : text || `HTTP ${res.status}`, payload);
     }
-    return JSON.parse(text) as T;
+    return text;
+  }
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return JSON.parse(await requestText(method, path, body)) as T;
   }
   const run = (id: string): string => `/runs/${encodeURIComponent(id)}`;
   return {
@@ -192,7 +214,12 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
     start: (id) => request('POST', `${run(id)}/start`),
     stop: (id) => request('POST', `${run(id)}/stop`),
     decide: (id, decision) => request('POST', `${run(id)}/decision`, { decision }),
-    evidenceUrl: (id, attempt, file) => `${run(id)}/attempts/${attempt}/evidence/${file}`,
+    getEvidence: (id, attempt, file) => requestText('GET', `${run(id)}/attempts/${attempt}/evidence/${file}`),
+    getDemoRun: () => request('GET', '/demo'),
+    getDemoResults: () => request('GET', '/demo/results'),
+    getDemoEvents: async () => (await request<{ events: RunEvent[] }>('GET', '/demo/events')).events,
+    getDemoSummary: () => requestText('GET', '/demo/summary'),
+    getDemoEvidence: (attempt, file) => requestText('GET', `/demo/attempts/${attempt}/evidence/${file}`),
     streamUrl: (id, after) => `${run(id)}/events/stream?after=${after}`,
   };
 }

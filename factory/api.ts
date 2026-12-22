@@ -3,10 +3,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { latestPreviewDir } from './core/preview.ts';
+import { EVIDENCE_DIR } from './core/git.ts';
+import type { RunRecord } from './core/store.ts';
 import { serveStatic } from './static.ts';
 import type { FactoryConfig } from './config.ts';
 import { FactoryController, InstructionError } from './controller.ts';
-import { parseCard } from './core/card.ts';
+import { parseCard, readStoredCard } from './core/card.ts';
 import { IllegalTransitionError, TERMINAL } from './core/states.ts';
 import { ComponentError } from './core/registry.ts';
 
@@ -27,6 +29,50 @@ const DEFAULT_PANEL_DIR = fileURLToPath(new URL('../panel/dist', import.meta.url
 
 /** Attempt evidence files the panel may read (never executor logs, settings or isolation records). */
 const EVIDENCE_FILES = new Set(['report.md', 'report.json', 'diff.patch', 'checker.log', 'sha.txt', 'task.md', 'feedback.md']);
+
+/** The evidence file a request names (`diff`, or `evidence/<name>`), if the panel may read it. */
+function evidenceFile(kind: string | undefined, name: string | undefined): string {
+  const file = kind === 'diff' ? 'diff.patch' : kind === 'evidence' ? (name ?? '') : '';
+  if (!EVIDENCE_FILES.has(file)) throw new HttpError(404, 'Not found');
+  return file;
+}
+
+/** Sends one evidence file of an attempt under `dir` (a run directory or the demo record) as plain text. */
+function sendEvidence(res: ServerResponse, dir: string, number: string, file: string): void {
+  sendText(res, join(dir, 'attempts', number, file === 'report.md' || file === 'report.json' ? join('report', file) : file), `No ${file} for attempt ${number}`);
+}
+
+/** Sends a file as plain text, or 404 with `missing`. */
+function sendText(res: ServerResponse, path: string, missing: string): void {
+  if (!existsSync(path)) throw new HttpError(404, missing);
+  res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(readFileSync(path));
+}
+
+/**
+ * The run recorded in `evidence/` of the project, read from disk and never written:
+ * `GET /demo` (the record), `/demo/results`, `/demo/events`, `/demo/summary` (`demo.md`) and
+ * `/demo/attempts/:n/evidence/:file` (the same files as for a run; no executor logs). It answers 404 when
+ * there is no record. It has no preview, because the record keeps no builds.
+ */
+function demoRoutes(res: ServerResponse, parts: string[], config: FactoryConfig): void {
+  const dir = resolve(config.repoRoot, EVIDENCE_DIR);
+  const recordFile = join(dir, 'run.json');
+  if (!existsSync(recordFile)) throw new HttpError(404, `No demo record in ${EVIDENCE_DIR}/`);
+  const run = JSON.parse(readFileSync(recordFile, 'utf8')) as RunRecord;
+  run.card = readStoredCard(run.card);
+  const [, route, number, kind, name] = parts;
+  if (parts.length === 1) return send(res, 200, run);
+  if (route === 'results' && parts.length === 2) return send(res, 200, resultsOf(run, dir, config, null));
+  if (route === 'events' && parts.length === 2) {
+    const file = join(dir, 'events.jsonl');
+    const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+    return send(res, 200, { events: lines.map((line) => JSON.parse(line)) });
+  }
+  if (route === 'summary' && parts.length === 2) return sendText(res, join(dir, 'demo.md'), 'The demo record has no summary');
+  if (route === 'attempts' && /^\d+$/.test(number ?? '')) return sendEvidence(res, dir, number, evidenceFile(kind, name));
+  throw new HttpError(404, 'Not found');
+}
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -105,6 +151,8 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `GET /runs/:id/results`: status, attempts, checker reports and `component` (`{path, files}` of a passed run, else `null`)
  * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
  * - `GET /runs/:id/attempts/:n/diff`, `GET /runs/:id/attempts/:n/evidence/:file`: read-only evidence as text
+ * - `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`: the record in
+ *   `evidence/`, read-only (404 when there is none, 405 for any other method)
  * - any other `GET`: the built panel (`options.panelDir`, default `panel/dist`), with `index.html` as fallback
  *
  * @example
@@ -127,6 +175,10 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     if (parts[0] === 'executor' && parts.length === 1) {
       if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
       return send(res, 200, controller.executorSetup);
+    }
+    if (parts[0] === 'demo') {
+      if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
+      return demoRoutes(res, parts, config);
     }
     if (parts[0] !== 'runs') {
       if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
@@ -163,12 +215,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     }
     if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id, config));
     if (action === 'attempts' && method === 'GET' && /^\d+$/.test(parts[3] ?? '')) {
-      const file = parts[4] === 'diff' ? 'diff.patch' : parts[4] === 'evidence' ? (parts[5] ?? '') : '';
-      if (!EVIDENCE_FILES.has(file)) throw new HttpError(404, 'Not found');
-      const path = join(controller.store.dir(id), 'attempts', parts[3], file === 'report.md' || file === 'report.json' ? join('report', file) : file);
-      if (!existsSync(path)) throw new HttpError(404, `No ${file} for attempt ${parts[3]}`);
-      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-      return void res.end(readFileSync(path));
+      return sendEvidence(res, controller.store.dir(id), parts[3], evidenceFile(parts[4], parts[5]));
     }
     if (action === 'events' && method === 'GET') {
       const after = Number(url.searchParams.get('after') ?? 0) || 0;
@@ -224,10 +271,10 @@ function summary(controller: FactoryController, id: string): Record<string, unkn
 
 /**
  * The component a passed run produced: its folder (relative to the project when inside it) and the files in it,
- * or `null` when the run has no result.
+ * or `null` when the run directory `runDir` has no result.
  */
-function componentResult(controller: FactoryController, id: string, config: FactoryConfig): { path: string; files: string[] } | null {
-  const dir = resolve(controller.store.dir(id), 'component');
+function componentResult(runDir: string, config: FactoryConfig): { path: string; files: string[] } | null {
+  const dir = resolve(runDir, 'component');
   if (!existsSync(dir)) return null;
   const inProject = relative(resolve(config.repoRoot), dir);
   const path = inProject.startsWith('..') || isAbsolute(inProject) ? dir : inProject;
@@ -241,20 +288,27 @@ function componentResult(controller: FactoryController, id: string, config: Fact
 /** Status, attempts and the checker's reports for a run. */
 function results(controller: FactoryController, id: string, config: FactoryConfig): Record<string, unknown> {
   const run = controller.store.read(id);
+  const dir = controller.store.dir(id);
+  /** URL of the sandboxed preview of the newest built attempt, or `null` before the first build. */
+  const previewUrl = latestPreviewDir(dir, run.attempts.map((a) => a.number)) ? `http://${config.host}:${config.previewPort}/${id}/` : null;
+  return resultsOf(run, dir, config, previewUrl);
+}
+
+/** The results of the record `run` stored in `dir`. */
+function resultsOf(run: RunRecord, dir: string, config: FactoryConfig, previewUrl: string | null): Record<string, unknown> {
   const attempts = run.attempts.map((a) => {
-    const file = join(controller.store.dir(id), 'attempts', String(a.number), 'report', 'report.json');
+    const file = join(dir, 'attempts', String(a.number), 'report', 'report.json');
     return { ...a, report: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null };
   });
   return {
-    id,
+    id: run.id,
     status: run.status,
     awaitingHumanDecision: run.status === 'passed-awaiting-human',
     accepted: run.status === 'accepted',
     baseSha: run.baseSha,
     limits: run.limits,
-    component: componentResult(controller, id, config),
-    /** URL of the sandboxed preview of the newest built attempt, or `null` before the first build. */
-    previewUrl: latestPreviewDir(controller.store.dir(id), run.attempts.map((a) => a.number)) ? `http://${config.host}:${config.previewPort}/${id}/` : null,
+    component: componentResult(dir, config),
+    previewUrl,
     attempts,
   };
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
+import { ProgressTable, useProgress } from './ProgressTable.tsx';
 import { ACTIVE_STATUSES, describeEvent, formatElapsed, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link RunScreen}. */
@@ -50,7 +51,11 @@ function EventList({ events }: { events: RunEvent[] }) {
   useEffect(() => {
     if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [events.length]);
+  // A collapsed list has no height, so it is scrolled to the end when it is opened.
+  const toEnd = (): void => { if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight; };
   return (
+    <details onToggle={toEnd}>
+    <summary>Event log</summary>
     <ol
       className="events"
       aria-label="Run events"
@@ -59,14 +64,15 @@ function EventList({ events }: { events: RunEvent[] }) {
     >
       {events.map((e) => <li key={e.seq}>{describeEvent(e)}</li>)}
     </ol>
+    </details>
   );
 }
 
 /**
  * Screen 3, run: current stage with an activity indicator and the time spent in it, attempt number with its
- * limit, the cost of the attempts, a sandboxed live preview of the built component, the executor's file
- * actions and the check results as readable events (never the agent's conversation) and a stop button that
- * shows "Stopping" until the controller reports `stopped`.
+ * limit, the cost of the attempts, a sandboxed live preview of the built component, the progress table
+ * (executor activity and check results by attempt), the collapsed event log as readable lines (never the
+ * agent's conversation) and a stop button that shows "Stopping" until the controller reports `stopped`.
  *
  * @example
  * <RunScreen client={client} run={run} results={results} events={events} connection="live" onChanged={refresh} />
@@ -76,6 +82,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
   const [error, setError] = useState<string | null>(null);
   const attempt = run.attempts.length ? Math.max(...run.attempts.map((a) => a.number)) : 1;
   const limit = 1 + run.limits.maxFixAttempts;
+  const progress = useProgress(client, run, events);
 
   async function stop(): Promise<void> {
     setStopping(true);
@@ -104,6 +111,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
         : <p>The preview appears after the first build.</p>}
 
       <h3>Progress</h3>
+      <ProgressTable progress={progress} load={(n, file) => client.getEvidence(run.id, n, file)} />
       <EventList events={events} />
 
       {error && <p role="alert" className="error">{error}</p>}

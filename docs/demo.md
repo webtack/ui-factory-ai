@@ -92,6 +92,8 @@ evidence/  (or runs/<run-id>/)
   component/                 the component folder of the passed version
 ```
 
+To see a record in the browser, start `npm run factory -- serve` and open <http://127.0.0.1:4177/#demo>: the [Demo record page](panel.md#demo-record) shows both attempts side by side, with their diffs and evidence, read-only. Its data comes from `GET /demo` and the routes under it, for example `curl http://127.0.0.1:4177/demo/results`.
+
 The committed record is [`evidence/`](../evidence/demo.md) (SHAs, verdicts and hashes are as recorded; it has no preview builds). The commands quoted in it name `runs/<run-id>/`, where the run really happened. A run of your own gets another run id and other commit SHAs; compare the verdicts, the failed checks and the manifest hash, and the `demo/defect` source SHA.
 
 Before committing a new record, review its diff for private data, and update the run id, SHAs and checker manifest hash quoted in `factory-assessment.md`, `docs/pull-request.md` and `docs/project-card.md`.
