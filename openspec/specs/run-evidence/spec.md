@@ -90,11 +90,11 @@ For each edit or write step of an executor that reports its actions, the system 
 - **THEN** no file content is recorded
 
 ### Requirement: Code behind a step is readable
-The system SHALL provide, read-only, the source of each check and of the executor adapter as committed at the run's base commit, with the line range of the check when it can be located. A request SHALL NOT be able to name a file path.
+The system SHALL provide, read-only, the source of each check and of the executor adapter as committed at the run's base commit. The source of a check SHALL be the file that holds only that check. A request SHALL NOT be able to name a file path.
 
 #### Scenario: Check source
 - **WHEN** the source of `focus-reachable` is requested
-- **THEN** the file that defines it is returned with the lines of that check
+- **THEN** the file that defines only that check is returned
 
 #### Scenario: Checker changed later
 - **WHEN** the checker was changed after the run

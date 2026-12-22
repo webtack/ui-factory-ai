@@ -331,7 +331,7 @@ Selecting the file of a row SHALL open its code in a drawer beside the tables, w
 
 #### Scenario: Check code
 - **WHEN** the person opens the file of the `activate-enter` row
-- **THEN** the drawer shows that file scrolled to the check, with its lines highlighted
+- **THEN** the drawer shows the file of that check only, from its first line, with no lines marked
 
 #### Scenario: Executor start
 - **WHEN** the person opens the file of the executor start row

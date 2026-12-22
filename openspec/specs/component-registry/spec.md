@@ -49,8 +49,8 @@ The local API SHALL provide the supported components with their ids, labels and 
 - **THEN** the response lists each supported component's id, label and checks, with no parameter declaration
 
 #### Scenario: Checks come from the checker
-- **WHEN** a check is added to the checker's `button` folder and committed
-- **THEN** the next listing includes it without any other file being edited
+- **WHEN** a check file is added to the checker's `button` folder, listed there and committed
+- **THEN** the next listing includes it without any file outside that folder being edited
 
 ### Requirement: Checks have titles
 Every check the checker runs, including `build` and the shared checks, SHALL have an id and a human-readable title that states what is verified, so that a person approving a card and the executor can read what will be checked.
@@ -69,3 +69,19 @@ Each supported component SHALL declare in the checker the repository path of its
 #### Scenario: Missing source
 - **WHEN** a component's declaration has no source path
 - **THEN** it is not listed as supported and the reason names the missing field
+
+### Requirement: One file per check
+The checker SHALL hold each check in its own file, named by the check's id. A component whose list names a check file that is missing or defines another id SHALL NOT be supported.
+
+#### Scenario: One check in a file
+- **WHEN** the file of a listed check is read
+- **THEN** it defines that check and no other
+
+#### Scenario: Report order
+- **WHEN** the `button` component is checked
+- **THEN** the report lists `build`, `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`, `disabled-inert`, `no-form-submit`, `a11y-scan` in this order
+
+#### Scenario: Name and definition disagree
+- **GIVEN** a listed check file whose name carries another id than it defines
+- **WHEN** the supported components are listed
+- **THEN** that component is not in the list
