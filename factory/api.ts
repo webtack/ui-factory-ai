@@ -168,13 +168,13 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Endpoints (JSON unless noted):
  * - `GET /components`: the supported components, `{components: [{id, label, source, checks}]}` (`checks` is `[{id, title}]`, every check the checker reports for
  *   the component, `build` first), read from the checker at `HEAD` (no clean tree needed)
- * - `GET /executor`: the configured executor, `{name, followsInstructions}`; with `followsInstructions` false, a card
+ * - `GET /executor`: the configured executor, `{name, followsInstructions}` (and `seededDefect: {ref, sha}` in seeded defect mode); with `followsInstructions` false, a card
  *   with an instruction is refused at creation and edit (400) and at start (409)
  * - `POST /runs` `{component?, instruction?, checkerDigest?}`: create a run whose card is the component with that
  *   instruction (no language model; other fields such as `params`, `card` or `requirements` are rejected with 400);
  *   `component` defaults to `button`; an unsupported component or an instruction over 2000 characters is rejected with 400
  * - `GET /runs`: every stored run, oldest first, `{runs: [{id, status, component, instruction?, createdAt, attempts,
- *   cardHash, active}]}`; a record that cannot be read is `{id, unreadable: true}`
+ *   cardHash, active, seededDefect?}]}` (`seededDefect: true` on a seeded run); a record that cannot be read is `{id, unreadable: true}`
  * - `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
@@ -302,7 +302,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
 
 /**
  * Run summary for the list endpoint. `createdAt` is the time of the first history entry, `instruction` is
- * present only when the card has one, and `active` says whether this server is executing the run now (a run
+ * present only when the card has one, `seededDefect` only on a seeded run, and `active` says whether this server is executing the run now (a run
  * started by another process, such as the CLI, is not). A record that cannot be read is `{id, unreadable: true}`,
  * so one damaged run does not fail the list.
  */
@@ -318,6 +318,7 @@ function summary(controller: FactoryController, id: string): Record<string, unkn
       attempts: run.attempts.length,
       cardHash: run.cardHash,
       active: controller.activeRunId === id,
+      seededDefect: run.seededDefect ? true : undefined,
     };
   } catch {
     return { id, unreadable: true };

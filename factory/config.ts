@@ -20,6 +20,11 @@ const ConfigSchema = z.object({
   timeLimitSeconds: z.number().positive().max(2_147_483).default(600),
   /** `stub` is deterministic and calls no model; `claude` runs `claude -p`. */
   executor: z.enum(['stub', 'claude']).default('stub'),
+  /**
+   * Seeded defect mode (`--seed-defect`): the stub applies the defective component of `demo/defect` in every
+   * attempt and never fixes it, so the checker rejects them all. `stub` only.
+   */
+  seedDefect: z.boolean().default(false),
   /** Checkout the runs are created from. */
   repoRoot: z.string().default('.'),
   /** Directory for run evidence (git-ignored). */
@@ -57,13 +62,18 @@ function ignoreStubBudget(raw: unknown): unknown {
 /**
  * Validates raw configuration and resolves paths.
  *
- * @throws {Error} when `executor` is `claude` and `budgetUsd` is missing or not positive, when another
- * value is invalid, or when `host` is not a loopback address.
+ * @throws {Error} when `executor` is `claude` and `budgetUsd` is missing or not positive, when `seedDefect`
+ * comes with an executor other than `stub`, when another value is invalid, or when `host` is not a loopback address.
  * @example
  * loadConfig({}).budgetUsd;                                        // 0: the stub spends nothing
  * loadConfig({ executor: 'claude', budgetUsd: 5 }).maxFixAttempts; // 2
  */
 export function loadConfig(raw: unknown): FactoryConfig {
+  // Checked first, so that the refusal names both options instead of, say, the missing budget of `claude`.
+  const asked = (raw ?? {}) as { seedDefect?: unknown; executor?: unknown };
+  if (asked.seedDefect === true && (asked.executor ?? 'stub') !== 'stub') {
+    throw new Error(`Invalid factory configuration: --seed-defect works with the stub executor only, not --executor ${String(asked.executor)}`);
+  }
   const parsed = ConfigSchema.safeParse(ignoreStubBudget(raw));
   if (!parsed.success) {
     throw new Error(`Invalid factory configuration: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'config'}: ${i.message}`).join('; ')}`);

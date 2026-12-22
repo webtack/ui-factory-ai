@@ -3,6 +3,7 @@ import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
 import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
+import { SeededDefectLabel } from './SeededDefectLabel.tsx';
 import { ACTIVE_STATUSES, describeEvent, formatElapsed, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link RunScreen}. */
@@ -121,6 +122,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
   return (
     <section aria-labelledby="run-h">
       <h2 id="run-h">3. Run</h2>
+      {run.seededDefect && <SeededDefectLabel />}
       <p><strong>Stage:</strong> <span data-testid="stage">{STAGE_LABEL[run.status]}</span></p>
       <p><strong>Attempt:</strong> <span data-testid="attempt">{attempt} of {limit}</span> (the initial attempt plus {run.limits.maxFixAttempts} fixes, then a human decides)</p>
       {ACTIVE_STATUSES.has(run.status) && (

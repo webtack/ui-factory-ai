@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../../factory/config.ts';
 import { FactoryController, type ControllerDeps } from '../../factory/controller.ts';
+import { applyVersion, DEFECT_REF, defectFiles, resolveDefect } from '../../factory/core/defect.ts';
 import { EVIDENCE_DIR, headSha } from '../../factory/core/git.ts';
 import type { RunRecord } from '../../factory/core/store.ts';
 import { StubExecutor, type StubScript } from '../../factory/executors/stub.ts';
@@ -48,37 +48,13 @@ export interface DemoResult {
   problems: string[];
 }
 
-const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-
 /**
  * Builds the stub script: attempt 1 applies the files of the defective version, every later attempt
- * applies the corrected (base) version. Only the files the defective branch itself changed (its diff from the
- * merge base with `HEAD`) are touched, never the checker or the dependency manifests. The defective files are
- * taken whole, so the branch must be kept in step with `HEAD` for those files.
+ * applies the corrected (base) version (see {@link defectFiles}).
  */
 function versionScript(repoRoot: string, baseSha: string, defectSha: string): StubScript {
-  const mergeBase = git(repoRoot, ['merge-base', baseSha, defectSha]);
-  const changed = git(repoRoot, ['diff', '--name-only', '-z', mergeBase, defectSha]).split('\0').filter(Boolean);
-  const forbidden = changed.filter((f) => f.startsWith('checker/') || f === 'package.json' || f === 'package-lock.json');
-  if (forbidden.length) throw new Error(`The defective version changes protected files: ${forbidden.join(', ')}.`);
-  if (!changed.length) throw new Error('The defective version does not change any file.');
-  return ({ attempt, workspaceDir }) => {
-    const ref = attempt === 1 ? defectSha : baseSha;
-    for (const file of changed) {
-      const target = join(workspaceDir, file);
-      let content: Buffer | null = null;
-      try {
-        content = execFileSync('git', ['show', `${ref}:${file}`], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-      } catch {
-        content = null; // the file does not exist in that version
-      }
-      if (content === null) rmSync(target, { force: true });
-      else {
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, content);
-      }
-    }
-  };
+  const files = defectFiles(repoRoot, baseSha, defectSha);
+  return ({ attempt, workspaceDir }) => applyVersion(repoRoot, attempt === 1 ? defectSha : baseSha, files, workspaceDir);
 }
 
 /** Returns the approved checker digest for `sha`, creating the snapshot when it does not exist yet. */
@@ -107,12 +83,7 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
     throw new Error(`${EVIDENCE_DIR}/ already holds a demo record. Pass --overwrite to replace it (npm run demo -- --overwrite).`);
   }
   const baseSha = headSha(repoRoot);
-  let defectSha: string;
-  try {
-    defectSha = git(repoRoot, ['rev-parse', '--verify', `${options.defectRef}^{commit}`]);
-  } catch {
-    throw new Error(`The defective version "${options.defectRef}" does not exist in ${repoRoot}. Fetch the branch first (see docs/demo.md).`);
-  }
+  const defectSha = resolveDefect(repoRoot, options.defectRef).sha;
   const script = versionScript(repoRoot, baseSha, defectSha);
   const config = loadConfig({ budgetUsd: options.budgetUsd, repoRoot, runsDir: resolve(repoRoot, options.runsDir), executor: 'stub' });
   const controller = new FactoryController(config, { executorFor: () => new StubExecutor(script), ...options.deps });
@@ -155,7 +126,7 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
 async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
-    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, 'defect-ref': { type: 'string', default: 'demo/defect' }, budget: { type: 'string', default: '5' }, overwrite: { type: 'boolean', default: false } },
+    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, 'defect-ref': { type: 'string', default: DEFECT_REF }, budget: { type: 'string', default: '5' }, overwrite: { type: 'boolean', default: false } },
   });
   try {
     const result = await runDemo({

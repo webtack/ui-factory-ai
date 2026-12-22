@@ -38,3 +38,14 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ budgetUsd: 5, host: '0.0.0.0' })).toThrow(/loopback/);
   });
 });
+
+describe('seeded defect mode', () => {
+  it('is off by default and allowed with the stub', () => {
+    expect(loadConfig({}).seedDefect).toBe(false);
+    expect(loadConfig({ seedDefect: true }).seedDefect).toBe(true);
+  });
+
+  it('is refused with claude, naming both options, even without a budget', () => {
+    expect(() => loadConfig({ seedDefect: true, executor: 'claude' })).toThrow(/--seed-defect.*--executor claude/);
+  });
+});

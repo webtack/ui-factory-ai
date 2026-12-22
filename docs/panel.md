@@ -165,6 +165,23 @@ Total: about $0.30 of the $5.00 budget.
 
 The amounts are **estimates** reported by Claude Code at list prices, not a bill; with a subscription token nothing is charged per run. A cost that is not known (the attempt was stopped, the executor reported nothing, or the run was recorded before costs were) is shown as `unknown`, never as zero, and the total then reads `at least $0.10`. With the default `stub` executor the screen says `No model was called`. Tokens are recorded in `run.json` (see [factory.md](factory.md#activity-and-usage)) and are not shown.
 
+## Seeded defect
+
+Start the panel with the [seeded defect mode](factory.md#seeded-defect-mode) to show the factory giving up:
+
+```
+npm run factory -- serve --seed-defect
+```
+
+Create a run and press **Approve and run**: all three attempts are rejected (`focus-reachable` failed) and the result screen reads **Handed to a human**.
+
+A label, `Seeded defect. The defect is injected on purpose; it is not an agent mistake.`, is shown:
+
+- on the order and card screens while the server is in this mode;
+- on the run and result screens of a seeded run, also after the server is restarted without the flag.
+
+On the [Runs](#runs) page a seeded run has a `Seeded defect` mark under its status. There is no switch for the mode in the panel: it is chosen by whoever starts the server.
+
 ## Runs
 
 **Runs** in the header (<http://127.0.0.1:4177/#runs>) lists every run stored in `runs/`, newest first, for example:

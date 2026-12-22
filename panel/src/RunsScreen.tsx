@@ -9,7 +9,7 @@ const startTime = (iso: string): string => iso.slice(0, 16).replace('T', ' ');
  * The history page (`#runs`): every run the controller stores, newest first. It offers no action itself; a run
  * id links to `#run=<id>`, where the run's own screen does. A run whose status is in progress but which this
  * server is not executing is marked, without claiming that it ended (another process may run it). The list is
- * loaded when the page opens.
+ * loaded when the page opens. A run whose defect was seeded is marked `Seeded defect`.
  *
  * @example
  * <RunsScreen client={client} />
@@ -73,6 +73,7 @@ function RunRow({ run }: { run: RunSummary }) {
       <td>{run.attempts}</td>
       <td>
         {STAGE_LABEL[run.status]}
+        {run.seededDefect && <><br /><span className="badge warn">Seeded defect</span></>}
         {ACTIVE_STATUSES.has(run.status) && !run.active && <><br /><span className="st-not-run">not running in this server</span></>}
       </td>
     </tr>

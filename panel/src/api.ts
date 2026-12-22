@@ -43,6 +43,8 @@ export interface Executor {
   name: string;
   /** False when the executor cannot act on a card's instruction; the controller then refuses one. */
   followsInstructions: boolean;
+  /** Set while the server is in seeded defect mode: the version every attempt receives. */
+  seededDefect?: { ref: string; sha: string };
 }
 
 /** What an attempt spent, as the executor reported it; `costUsd` is an estimate (mirrors `factory/executors/types.ts`). */
@@ -78,6 +80,8 @@ export interface Run {
   checkerDigestSource: 'auto' | 'supplied';
   attempts: Attempt[];
   note: string | null;
+  /** Set on a run executed in seeded defect mode. */
+  seededDefect?: { ref: string; sha: string };
 }
 
 /**
@@ -97,6 +101,8 @@ export type RunSummary =
     cardHash: string;
     /** True only while this server executes the run. */
     active: boolean;
+    /** Present on a run whose defect was injected on purpose. */
+    seededDefect?: true;
   };
 
 /** Status of one check in a checker report. */

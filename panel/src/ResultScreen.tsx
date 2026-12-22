@@ -4,6 +4,7 @@ import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
 import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
 import { runDuration } from './progress.ts';
+import { SeededDefectLabel } from './SeededDefectLabel.tsx';
 import { STAGE_LABEL, formatElapsed } from './wording.ts';
 
 /** Props of {@link ResultScreen}. */
@@ -113,6 +114,7 @@ export function ResultScreen({ client, run, results, events, onChanged }: Result
   return (
     <section aria-labelledby="result-h">
       <h2 id="result-h">4. Result</h2>
+      {run.seededDefect && <SeededDefectLabel />}
       <p className={`notice ${run.status === 'passed-awaiting-human' ? 'good' : handoff?.tone ?? ''}`} data-testid="verdict">
         <strong>{STAGE_LABEL[run.status]}</strong>
         {handoff && <><br />{handoff.text}</>}

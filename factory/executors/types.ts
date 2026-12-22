@@ -81,6 +81,8 @@ export interface ExecutorSetup {
   name: string;
   /** False for an executor that calls no model, such as the stub: an instruction is then refused. */
   followsInstructions: boolean;
+  /** Set in seeded defect mode: the defective version every attempt receives. */
+  seededDefect?: { ref: string; sha: string };
 }
 
 /** A pluggable executor. */

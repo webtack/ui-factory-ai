@@ -29,6 +29,8 @@ Options:
   --runs <dir>             Evidence directory (default runs).
   --port <n>               API port (serve).
   --preview-port <n>       Preview server port (serve, default 4178).
+  --seed-defect            (run, serve) Inject the defective component of the branch demo/defect in every attempt,
+                           so that all are rejected and the run goes to a human. Stub executor only.
   --component <id>         Component to build (default button); must be supported by the checker.
   --instruction <text>     What the executor should do, at most 2000 characters, e.g. 'Label it Pay'.
                            Needs --executor claude. No check verifies it; you do, before accepting.
@@ -63,7 +65,7 @@ async function main(argv: string[]): Promise<number> {
       allowPositionals: true,
       options: {
         'checker-digest': { type: 'string' }, budget: { type: 'string' },
-        component: { type: 'string' }, instruction: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
+        component: { type: 'string' }, instruction: { type: 'string' }, yes: { type: 'boolean', default: false }, 'seed-defect': { type: 'boolean', default: false }, executor: { type: 'string' },
         'max-fix': { type: 'string' }, 'time-limit': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
@@ -77,6 +79,7 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   let config: FactoryConfig;
+  let controller: FactoryController;
   try {
     // Only work with the claude executor needs a real budget (loadConfig ignores it for the stub); reading
     // and deciding never spend anything, so they get a placeholder.
@@ -84,6 +87,8 @@ async function main(argv: string[]): Promise<number> {
     config = loadConfig({
       budgetUsd: budget === undefined ? undefined : Number(budget),
       executor: values.executor,
+      // Reading and deciding inject nothing.
+      seedDefect: (command === 'run' || command === 'serve') && values['seed-defect'],
       maxFixAttempts: values['max-fix'] === undefined ? undefined : Number(values['max-fix']),
       timeLimitSeconds: values['time-limit'] === undefined ? undefined : Number(values['time-limit']),
       repoRoot: values.repo,
@@ -91,11 +96,14 @@ async function main(argv: string[]): Promise<number> {
       port: values.port === undefined ? undefined : Number(values.port),
       previewPort: values['preview-port'] === undefined ? undefined : Number(values['preview-port']),
     });
+    // In seeded defect mode this refuses a missing branch, before any run is created.
+    controller = new FactoryController(config);
   } catch (error) {
     console.error((error as Error).message);
     return 2;
   }
-  const controller = new FactoryController(config);
+  const { seededDefect } = controller.executorSetup;
+  if (seededDefect) console.log(`Seeded defect mode: every attempt gets the defective component from ${seededDefect.ref} (${seededDefect.sha.slice(0, 12)}). It is injected on purpose and is not an agent mistake.`);
 
   try {
     if (command === 'serve') {

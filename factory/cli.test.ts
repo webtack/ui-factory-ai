@@ -82,3 +82,31 @@ describe('factory CLI usage', () => {
     }
   });
 });
+
+describe('factory CLI --seed-defect', () => {
+  it('is documented', () => {
+    expect(run('nonsense').stderr).toContain('--seed-defect');
+  });
+
+  it('refuses the claude executor with exit code 2', () => {
+    for (const command of ['run', 'serve']) {
+      const out = run(command, '--seed-defect', '--executor', 'claude', '--budget', '1');
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('--seed-defect');
+      expect(out.stderr).toContain('--executor claude');
+    }
+  });
+
+  it('refuses a checkout without demo/defect with exit code 2 and creates no run', () => {
+    const repo = createFixtureRepo();
+    try {
+      const out = run('run', '--seed-defect', '--yes', '--repo', repo.dir, '--runs', `${repo.dir}/runs-out`);
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('"demo/defect" does not exist');
+      expect(out.stderr).toContain('git fetch origin demo/defect:demo/defect');
+      expect(existsSync(`${repo.dir}/runs-out`)).toBe(false);
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+  });
+});

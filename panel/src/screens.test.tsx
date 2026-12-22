@@ -984,3 +984,39 @@ describe('run panel link', () => {
     expect(await screen.findByRole('heading', { name: '3. Run' })).toBeTruthy();
   });
 });
+
+describe('seeded defect label', () => {
+  const seeded = { ref: 'demo/defect', sha: 'd'.repeat(40) };
+  const seededServer = { name: 'stub', followsInstructions: false, seededDefect: seeded };
+  const label = () => screen.queryByTestId('seeded-defect');
+
+  it('shows on the order and card screens while the server is in the mode', async () => {
+    const client = fakeClient(fakeServer('draft', { executor: seededServer }));
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    expect((await screen.findByTestId('seeded-defect')).textContent).toContain('not an agent mistake');
+    cleanup();
+    await open(fakeServer('awaiting-approval', { executor: seededServer }));
+    expect(await screen.findByTestId('seeded-defect')).toBeTruthy();
+  });
+
+  it.each(['executing', 'handed-to-human'] as const)('shows on a seeded run that is %s, on a server without the mode', async (status) => {
+    await open(fakeServer(status, { run: { seededDefect: seeded } }));
+    expect(label()).toBeTruthy();
+  });
+
+  it.each(['awaiting-approval', 'executing', 'handed-to-human'] as const)('does not show on an ordinary run that is %s', async (status) => {
+    await open(fakeServer(status));
+    await screen.findByRole('heading', { level: 2 });
+    expect(label()).toBeNull();
+  });
+
+  it('marks only the seeded run in the history', async () => {
+    const entry = { status: 'handed-to-human' as const, component: 'button', createdAt: '2026-12-22T10:00:00Z', attempts: 3, cardHash: 'a'.repeat(64), active: false };
+    const server = fakeServer('draft', { runs: [{ ...entry, id: 'run-plain' }, { ...entry, id: 'run-seeded', seededDefect: true }] });
+    window.location.hash = 'runs';
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    const rows = await screen.findAllByRole('row');
+    expect(rows.filter((row) => row.textContent?.includes('Seeded defect')).map((row) => within(row).getByRole('link').textContent)).toEqual(['run-seeded']);
+  });
+});

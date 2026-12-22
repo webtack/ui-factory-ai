@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type Card, type CheckInfo, type Client, type Component, type Executor, type Run } from './api.ts';
+import { SeededDefectLabel } from './SeededDefectLabel.tsx';
 import { STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link OrderScreen}. */
@@ -72,7 +73,8 @@ function useExecutor(client: Client): { executor: Executor | null; error: string
 }
 
 /**
- * Names the active executor and, when it cannot follow an instruction, says how to get one that can.
+ * Names the active executor and, when it cannot follow an instruction, says how to get one that can. In seeded
+ * defect mode it also shows the {@link SeededDefectLabel}.
  *
  * @example
  * <ExecutorNote executor={executor} error={error} />
@@ -83,10 +85,13 @@ function ExecutorNote({ executor, error }: { executor: Executor | null; error: s
   }
   if (executor === null) return null;
   return (
-    <p className={executor.followsInstructions ? undefined : 'notice'} data-testid="executor">
-      Executor: <code>{executor.name}</code>.
-      {!executor.followsInstructions && <> It cannot follow an instruction. To order one, restart the factory with <code>--executor claude</code>.</>}
-    </p>
+    <>
+      {executor.seededDefect && <SeededDefectLabel />}
+      <p className={executor.followsInstructions ? undefined : 'notice'} data-testid="executor">
+        Executor: <code>{executor.name}</code>.
+        {!executor.followsInstructions && <> It cannot follow an instruction. To order one, restart the factory with <code>--executor claude</code>.</>}
+      </p>
+    </>
   );
 }
 

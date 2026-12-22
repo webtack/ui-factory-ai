@@ -57,6 +57,11 @@ export interface RunRecord {
   baseSha: string | null;
   /** The run branch of a run recorded before runs stopped creating one; absent on newer runs. */
   branch?: string | null;
+  /**
+   * Set when the run executes in seeded defect mode: its defect was injected on purpose from this version and is
+   * not an agent mistake. Absent on every other run.
+   */
+  seededDefect?: { ref: string; sha: string };
   attempts: AttemptRecord[];
   history: HistoryEntry[];
   /** Why the run ended in a non-success terminal status, when known. */

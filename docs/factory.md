@@ -16,6 +16,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is req
 | `runsDir` | `runs` | Evidence directory (git-ignored). |
 | `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
 | `previewPort` | `4178` | Port of the read-only preview server used by the panel (`--preview-port`). |
+| `seedDefect` | `false` | [Seeded defect mode](#seeded-defect-mode) (`--seed-defect`, for `run` and `serve`); `stub` only. |
 | `claudeBin` | `claude` | Claude Code executable. |
 | `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor. It is set in code that calls `loadConfig`; the CLI has no option for it. The `claude` executor's login token is passed without it (see [Login](#login)). |
 
@@ -233,6 +234,37 @@ npm run factory -- decide <run-id> accept      # or decline
 
 Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any other final status (rejected and handed over, environment error, isolation violation, stopped), `2` refused (dirty tree, digest mismatch, no budget with `claude`, usage error).
 
+## Seeded defect mode
+
+To show the factory giving up, start it with `--seed-defect`. The stub executor then puts the defective button of the branch `demo/defect` (a `div` with a click handler) into the workspace in **every** attempt and never fixes it. The checker, the limits and the statuses are those of any other run, so with the default limits three attempts are rejected (`focus-reachable` is `failed`) and the run ends as `handed-to-human`.
+
+```
+git fetch origin demo/defect:demo/defect     # only needed in a clone that lacks the branch
+npm run factory -- run --yes --seed-defect   # exit code 1
+npm run factory -- serve --seed-defect       # the same from the panel
+```
+
+The output begins with the mode and ends with the failed attempts, for example:
+
+```
+Seeded defect mode: every attempt gets the defective component from demo/defect (1a2b3c4d5e6f). It is injected on purpose and is not an agent mistake.
+...
+attempt 1: failed sha=…
+attempt 2: failed sha=…
+attempt 3: failed sha=…
+status: handed-to-human
+```
+
+Attempts 2 and 3 have an empty diff: nothing was fixed. The run's `run.json` records `seededDefect: {"ref": "demo/defect", "sha": "…"}`, `GET /executor` reports it while the server is in this mode, and the [panel](panel.md#seeded-defect) labels such runs, so a seeded failure cannot be taken for a real one.
+
+The factory refuses to start (exit code `2`, no run is created) when:
+
+- the executor is not `stub`: `--seed-defect works with the stub executor only, not --executor claude`;
+- the branch is missing: `The defective version "demo/defect" does not exist in …`, with the fetch command;
+- the branch changes `checker/`, `package.json` or `package-lock.json`, or changes nothing.
+
+`decide` and `status` ignore the flag. The flag does not touch `evidence/`; the recorded demo is [demo.md](demo.md).
+
 ## Running a real run
 
 ```
@@ -265,7 +297,7 @@ The environment wins over the settings, and nothing else is read from that file.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /executor` | The configured executor, `{name, followsInstructions}`: `claude` can follow an instruction, `stub` cannot. |
+| `GET /executor` | The configured executor, `{name, followsInstructions}`: `claude` can follow an instruction, `stub` cannot. In [seeded defect mode](#seeded-defect-mode) also `seededDefect: {ref, sha}`. |
 | `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel does not show it. `checks` lists every check the checker reports for the component as `{id, title, file}` (`file` is the checker file that performs it), `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
 | `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters, an instruction the executor cannot follow or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List every stored run, oldest first (`{id, status, component, instruction, createdAt, attempts, cardHash, active}` per run; `instruction` only when the card has one, `active` is true only while this server executes the run; a record that cannot be read is `{id, unreadable: true}`), read, read the card and its approval. |

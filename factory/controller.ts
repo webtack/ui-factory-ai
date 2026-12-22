@@ -8,6 +8,7 @@ import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/c
 import { attachGit, commitAttempt, componentChanged, detachGit, diffBetween, fullDiffBetween, dirtyFiles, exportComponent, headSha, initWorkspaceRepo, type Workspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
+import { applyVersion, DEFECT_REF, defectFiles, resolveDefect, type SeededDefect } from './core/defect.ts';
 import { assertSupportedComponent, componentFolder, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
@@ -74,21 +75,33 @@ export class FactoryController {
   private readonly config: FactoryConfig;
   private readonly deps: ControllerDeps;
   private active: { id: string; processes: ProcessTracker } | null = null;
+  /** The version seeded defect mode injects, resolved at start-up; `null` outside that mode. */
+  private readonly defect: SeededDefect | null = null;
 
+  /**
+   * @throws {Error} in seeded defect mode, when `demo/defect` is missing, changes a protected file or changes nothing.
+   */
   constructor(config: FactoryConfig, deps: ControllerDeps = {}) {
     this.config = config;
     this.deps = deps;
     this.store = new RunStore(config.runsDir);
+    if (config.seedDefect) {
+      this.defect = resolveDefect(config.repoRoot, DEFECT_REF);
+      // Checked now as well as at start, so that an unusable branch is refused before any run exists.
+      defectFiles(config.repoRoot, headSha(config.repoRoot), this.defect.sha);
+    }
   }
 
   /**
-   * The configured executor and whether it can follow an instruction: `claude` can, `stub` cannot.
+   * The configured executor and whether it can follow an instruction: `claude` can, `stub` cannot. In seeded
+   * defect mode it also names the injected version.
    *
    * @example
    * new FactoryController(loadConfig({})).executorSetup; // { name: 'stub', followsInstructions: false }
    */
   get executorSetup(): ExecutorSetup {
-    return this.deps.executorSetup ?? { name: this.config.executor, followsInstructions: this.config.executor === 'claude' };
+    const setup = this.deps.executorSetup ?? { name: this.config.executor, followsInstructions: this.config.executor === 'claude' };
+    return this.defect ? { ...setup, seededDefect: this.defect } : setup;
   }
 
   /** @throws {InstructionError} when the card has an instruction the executor cannot follow. */
@@ -256,6 +269,16 @@ export class FactoryController {
       return refuse(`Refused: ${(error as Error).message} (checker snapshot ${baseSha.slice(0, 12)})`);
     }
 
+    // The files are chosen against the commit this run starts from.
+    let seed: string[] | null = null;
+    if (this.defect) {
+      try {
+        seed = defectFiles(repo, baseSha, this.defect.sha);
+      } catch (error) {
+        return refuse(`Refused: ${(error as Error).message}`);
+      }
+    }
+
     const processes = new ProcessTracker();
     const clock = { expired: false };
     let timer: NodeJS.Timeout | undefined;
@@ -274,6 +297,7 @@ export class FactoryController {
       }, this.config.timeLimitSeconds * 1000);
       const started = this.store.read(id);
       started.baseSha = baseSha;
+      if (this.defect) started.seededDefect = this.defect;
       // The limit that is enforced now, which may differ from the one configured when the run was created.
       started.limits.timeLimitSeconds = this.config.timeLimitSeconds;
       this.store.save(started);
@@ -282,7 +306,7 @@ export class FactoryController {
       const paths = ['package.json', 'tsconfig.json', 'vite.config.ts', 'demo', folder];
       createWorkspace({ repoRoot: repo, sha: baseSha, workspaceDir: workspace.dir, paths });
       const baselineSha = initWorkspaceRepo(workspace, repo);
-      await this.attempts({ id, runDir, workspace, folder, baselineSha, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, clock, component });
+      await this.attempts({ id, runDir, workspace, folder, baselineSha, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, clock, component, seed });
     } finally {
       clearTimeout(timer);
       this.active = null;
@@ -313,6 +337,8 @@ export class FactoryController {
     /** `expired` is set when the run's time limit ended the processes. */
     clock: { readonly expired: boolean };
     component: ComponentInfo;
+    /** Files of the seeded defect, or `null` outside seeded defect mode. */
+    seed: string[] | null;
   }): Promise<void> {
     const { id, runDir, workspace, folder, processes, clock } = ctx;
     /** Ends a run whose processes were stopped: by the time limit, otherwise by a human. */
@@ -358,7 +384,7 @@ export class FactoryController {
         sourceEnv: process.env, extraEnvAllow: this.config.executorEnvAllow,
         setEnv: this.executorSetup.name === 'claude' ? claudeExecutorEnv(process.env) : undefined,
       });
-      const executor = this.executorFor(policy, join(dir, 'settings.json'));
+      const executor = this.executorFor(policy, join(dir, 'settings.json'), ctx.seed);
       let edits = 0;
       let spawnError: string | null = null;
       let checkerExit: number | null = null;
@@ -497,8 +523,11 @@ export class FactoryController {
     }
   }
 
-  private executorFor(policy: ExecutorPolicy, settingsFile: string): Executor {
+  private executorFor(policy: ExecutorPolicy, settingsFile: string, seed: string[] | null): Executor {
     if (this.deps.executorFor) return this.deps.executorFor(policy, settingsFile);
+    const { defect } = this;
+    // The same defective files in every attempt, so that no attempt can pass.
+    if (defect && seed) return new StubExecutor(({ workspaceDir }) => applyVersion(this.config.repoRoot, defect.sha, seed, workspaceDir));
     if (this.config.executor === 'claude') return new ClaudeExecutor({ bin: this.config.claudeBin, policy, settingsFile });
     return new StubExecutor();
   }
