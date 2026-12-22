@@ -34,7 +34,7 @@ The system SHALL allow the initial attempt plus at most two fix attempts after a
 - **THEN** the run status is `handed-to-human` and no further attempt starts
 
 ### Requirement: Budget limit
-The system SHALL refuse to start a run with the `claude` executor unless a budget limit greater than zero is configured. The `stub` executor calls no model: it SHALL NOT require a budget, SHALL ignore a supplied one and SHALL record the run budget as zero. A run SHALL be bounded by the attempt limit and, with `claude`, the budget, and SHALL NOT have a wall-clock time limit.
+The system SHALL refuse to start a run with the `claude` executor unless a budget limit greater than zero is configured. The `stub` executor calls no model: it SHALL NOT require a budget, SHALL ignore a supplied one and SHALL record the run budget as zero. A run SHALL be bounded by the attempt limit, the time limit and, with `claude`, the budget.
 
 #### Scenario: No budget
 - **WHEN** a run with the `claude` executor is started without a configured budget
@@ -310,3 +310,35 @@ The controller's local API SHALL list every run in the runs directory, each with
 #### Scenario: No runs
 - **WHEN** the runs directory is empty or does not exist
 - **THEN** the list is empty
+
+### Requirement: Run time limit
+The system SHALL limit the wall-clock time of one run, counted from the start of execution and covering all attempts. The limit SHALL be configurable, SHALL be 10 minutes by default, SHALL be greater than zero and SHALL be recorded with the run's limits. Time spent before the start or waiting for the human decision SHALL NOT count.
+
+#### Scenario: Default
+- **WHEN** a run is created with default configuration
+- **THEN** it records a time limit of 600 seconds
+
+#### Scenario: Invalid value
+- **WHEN** the factory is started with a time limit of zero or less
+- **THEN** it is refused with a message naming the setting
+
+#### Scenario: Waiting for a decision
+- **GIVEN** a run in `passed-awaiting-human`
+- **WHEN** the time limit would have passed since its start
+- **THEN** the status stays `passed-awaiting-human`
+
+### Requirement: Time limit hands the run to a human
+When the time limit expires during execution, the system SHALL end the running processes, SHALL NOT start a later stage or attempt, and SHALL end the run as `handed-to-human` with a reason that names the limit. Such a run SHALL NOT be reported as passed. A stop by a human before expiry and an isolation violation SHALL take precedence.
+
+#### Scenario: Hanging executor
+- **GIVEN** a run whose executor never finishes
+- **WHEN** the time limit expires
+- **THEN** the executor process ends, the checker does not run and the status is `handed-to-human` with the limit in the reason
+
+#### Scenario: Hanging check
+- **WHEN** the time limit expires while the checker runs
+- **THEN** the checker process ends, no further check result is logged and no further attempt starts
+
+#### Scenario: Stopped first
+- **WHEN** a human stops the run before the limit expires
+- **THEN** the status is `stopped`
