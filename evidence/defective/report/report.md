@@ -5,10 +5,10 @@
 Checks failed — rejected, back to the executor.
 
 - Component: button
-- Commit: 61c92b1735ef3a09d8517c1b0c6f55b2a116949f
-- Command: `node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/1/report`
-- Started: 2026-12-22T07:07:29.829Z
-- Finished: 2026-12-22T07:07:31.156Z
+- Commit: 367bfb6c0f428339687a956ab817f4562d9d63f4
+- Command: `node checker/run.mjs --component button --target <tmp>/factory-ws-0jevIj/workspace --out <repo>/runs/run-20261222-085115-866c29/attempts/1/report`
+- Started: 2026-12-22T08:51:15.893Z
+- Finished: 2026-12-22T08:51:16.893Z
 
 ## Checks
 

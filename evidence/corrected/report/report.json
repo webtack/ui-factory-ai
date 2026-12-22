@@ -3,12 +3,12 @@
   "exitCode": 0,
   "component": "button",
   "commit": {
-    "sha": "656b23b469c6c3f65435f75a914749be0d5fdf16",
+    "sha": "c6fc024f263beb2d2846020b0e87c620ac5c902d",
     "dirty": false
   },
-  "command": "node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/2/report",
-  "startedAt": "2026-12-22T07:07:31.513Z",
-  "finishedAt": "2026-12-22T07:07:32.512Z",
+  "command": "node checker/run.mjs --component button --target <tmp>/factory-ws-0jevIj/workspace --out <repo>/runs/run-20261222-085115-866c29/attempts/2/report",
+  "startedAt": "2026-12-22T08:51:17.231Z",
+  "finishedAt": "2026-12-22T08:51:18.227Z",
   "checks": [
     {
       "id": "build",

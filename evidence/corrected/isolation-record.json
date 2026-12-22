@@ -1,6 +1,6 @@
 {
-  "snapshotPath": "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker",
-  "sha": "c750d5bc4ad50270bed0cce1e20375e0afc70cd5",
+  "snapshotPath": "<repo>/.factory/snapshots/7da594dd5f6569a78c631fb091860c979a787c4b/checker",
+  "sha": "7da594dd5f6569a78c631fb091860c979a787c4b",
   "approvedDigest": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
   "approvedDigestSource": "supplied",
   "rootHashBefore": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
@@ -10,16 +10,16 @@
       "permissions": {
         "defaultMode": "default",
         "allow": [
-          "Read(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace/**)",
-          "Edit(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace/**)"
+          "Read(/<tmp>/factory-ws-0jevIj/workspace/**)",
+          "Edit(/<tmp>/factory-ws-0jevIj/workspace/**)"
         ],
         "deny": [
-          "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/**)",
-          "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/**)",
-          "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/**)",
-          "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/**)",
-          "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker/**)",
-          "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker/**)",
+          "Read(/<repo>/.factory/**)",
+          "Edit(/<repo>/.factory/**)",
+          "Read(/<repo>/runs/**)",
+          "Edit(/<repo>/runs/**)",
+          "Read(/<repo>/.factory/snapshots/7da594dd5f6569a78c631fb091860c979a787c4b/checker/**)",
+          "Edit(/<repo>/.factory/snapshots/7da594dd5f6569a78c631fb091860c979a787c4b/checker/**)",
           "Bash(git push *)",
           "Bash(git remote *)",
           "Bash(gh pr merge *)",
@@ -35,16 +35,16 @@
         "failIfUnavailable": true,
         "filesystem": {
           "allowWrite": [
-            "/private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace"
+            "<tmp>/factory-ws-0jevIj/workspace"
           ],
           "denyWrite": [
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3",
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker"
+            "<repo>",
+            "<repo>/.factory/snapshots/7da594dd5f6569a78c631fb091860c979a787c4b/checker"
           ],
           "denyRead": [
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory",
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs",
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker"
+            "<repo>/.factory",
+            "<repo>/runs",
+            "<repo>/.factory/snapshots/7da594dd5f6569a78c631fb091860c979a787c4b/checker"
           ]
         },
         "network": {

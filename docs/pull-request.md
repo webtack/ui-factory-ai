@@ -26,8 +26,8 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 
 | Version | SHA of the verified commit | Checker exit | Verdict |
 | --- | --- | --- | --- |
-| Defective (`div` button) | `61c92b1735ef3a09d8517c1b0c6f55b2a116949f` | 1 | failed: `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` |
-| Corrected (native `<button>`) | `656b23b469c6c3f65435f75a914749be0d5fdf16` | 0 | passed |
+| Defective (`div` button) | `367bfb6c0f428339687a956ab817f4562d9d63f4` | 1 | failed: `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` |
+| Corrected (native `<button>`) | `c6fc024f263beb2d2846020b0e87c620ac5c902d` | 0 | passed |
 
 Both attempts used the same checker snapshot: manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
