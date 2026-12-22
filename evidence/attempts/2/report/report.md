@@ -5,10 +5,10 @@
 Checks passed — awaiting human acceptance.
 
 - Component: button
-- Commit: 8f160e4a133605e58edc78436c40c1793077ba2d
-- Command: `node checker/run.mjs --component button --target <tmp>/factory-ws-FG10PT/workspace --out <repo>/runs/run-20261222-120758-b510af/attempts/2/report`
-- Started: 2026-12-22T12:08:00.847Z
-- Finished: 2026-12-22T12:08:01.970Z
+- Commit: 72bdae9baa142c250c6f4f146189ebfd48651e00
+- Command: `node checker/run.mjs --component button --target <tmp>/factory-ws-xGbby8/workspace --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/2/report`
+- Started: 2026-12-22T12:41:21.084Z
+- Finished: 2026-12-22T12:41:22.038Z
 
 ## Checks
 

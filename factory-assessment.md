@@ -18,13 +18,13 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 **The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
 
-The recorded run `run-20261222-120758-b510af` (command `npm run demo`, summary `evidence/demo.md`):
+The recorded run `run-20261222-124119-7b3ddf` (command `npm run demo -- --overwrite`, summary `evidence/demo.md`):
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
-| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `12d367f6bf847caedbc5bfab8540509aee0538cb` (`HEAD`) |
-| Verified SHA | `4a296238e5448e06dd9011b1d957dbe0b2ab42ea` | `8f160e4a133605e58edc78436c40c1793077ba2d` |
-| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/2/report` |
+| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `884d62ebf0ec6150661504b6301d6479782dc43d` (`HEAD`) |
+| Verified SHA | `8d844f9dac3fe4881721366437c56e18571a0785` | `72bdae9baa142c250c6f4f146189ebfd48651e00` |
+| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/2/report` |
 | Checker exit code | 1 | 0 |
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |

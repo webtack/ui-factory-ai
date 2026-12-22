@@ -1,32 +1,32 @@
-{"seq":1,"at":"2026-12-22T12:07:58.509Z","type":"run-created","data":{"cardHash":"7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910"}}
-{"seq":2,"at":"2026-12-22T12:07:58.510Z","type":"status","data":{"event":"submit","status":"awaiting-approval"}}
-{"seq":3,"at":"2026-12-22T12:07:58.511Z","type":"status","data":{"event":"approve","status":"approved","cardHash":"7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910"}}
-{"seq":4,"at":"2026-12-22T12:07:58.548Z","type":"run-started","data":{"baseSha":"12d367f6bf847caedbc5bfab8540509aee0538cb","checkerManifestHash":"c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728"}}
-{"seq":5,"at":"2026-12-22T12:07:58.658Z","type":"status","data":{"event":"start","status":"executing","attempt":1}}
-{"seq":6,"at":"2026-12-22T12:07:58.662Z","type":"executor-started","data":{"attempt":1,"executor":"stub"}}
-{"seq":7,"at":"2026-12-22T12:07:58.678Z","type":"executor-finished","data":{"attempt":1,"exitCode":0,"spawnError":null}}
-{"seq":8,"at":"2026-12-22T12:07:58.802Z","type":"status","data":{"event":"executor-done","status":"checking","attempt":1,"sha":"4a296238e5448e06dd9011b1d957dbe0b2ab42ea"}}
-{"seq":9,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"build","status":"passed","reason":null}}
-{"seq":10,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"focus-reachable","status":"failed","reason":"Button was not reachable by Tab within 20 presses"}}
-{"seq":11,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"focus-visible","status":"failed","reason":"Button was not reachable by Tab, so its focus style cannot be compared"}}
-{"seq":12,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"activate-enter","status":"failed","reason":"Cannot press Enter: the button is not reachable by Tab"}}
-{"seq":13,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"activate-space","status":"failed","reason":"Cannot press Space: the button is not reachable by Tab"}}
-{"seq":14,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"disabled-inert","status":"passed","reason":null}}
-{"seq":15,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"no-form-submit","status":"passed","reason":null}}
-{"seq":16,"at":"2026-12-22T12:08:00.435Z","type":"check-result","data":{"attempt":1,"check":"a11y-scan","status":"passed","reason":null}}
-{"seq":17,"at":"2026-12-22T12:08:00.436Z","type":"preview-ready","data":{"attempt":1}}
-{"seq":18,"at":"2026-12-22T12:08:00.438Z","type":"status","data":{"event":"check-failed","status":"rejected","attempt":1,"invalid":false}}
-{"seq":19,"at":"2026-12-22T12:08:00.439Z","type":"status","data":{"event":"retry","status":"executing","attempt":2}}
-{"seq":20,"at":"2026-12-22T12:08:00.442Z","type":"executor-started","data":{"attempt":2,"executor":"stub"}}
-{"seq":21,"at":"2026-12-22T12:08:00.458Z","type":"executor-finished","data":{"attempt":2,"exitCode":0,"spawnError":null}}
-{"seq":22,"at":"2026-12-22T12:08:00.566Z","type":"status","data":{"event":"executor-done","status":"checking","attempt":2,"sha":"8f160e4a133605e58edc78436c40c1793077ba2d"}}
-{"seq":23,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"build","status":"passed","reason":null}}
-{"seq":24,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"focus-reachable","status":"passed","reason":null}}
-{"seq":25,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"focus-visible","status":"passed","reason":null}}
-{"seq":26,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"activate-enter","status":"passed","reason":null}}
-{"seq":27,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"activate-space","status":"passed","reason":null}}
-{"seq":28,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"disabled-inert","status":"passed","reason":null}}
-{"seq":29,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"no-form-submit","status":"passed","reason":null}}
-{"seq":30,"at":"2026-12-22T12:08:01.975Z","type":"check-result","data":{"attempt":2,"check":"a11y-scan","status":"passed","reason":null}}
-{"seq":31,"at":"2026-12-22T12:08:01.976Z","type":"preview-ready","data":{"attempt":2}}
-{"seq":32,"at":"2026-12-22T12:08:02.000Z","type":"status","data":{"event":"check-passed","status":"passed-awaiting-human","attempt":2,"sha":"8f160e4a133605e58edc78436c40c1793077ba2d"}}
+{"seq":1,"at":"2026-12-22T12:41:19.298Z","type":"run-created","data":{"cardHash":"7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910"}}
+{"seq":2,"at":"2026-12-22T12:41:19.299Z","type":"status","data":{"event":"submit","status":"awaiting-approval"}}
+{"seq":3,"at":"2026-12-22T12:41:19.300Z","type":"status","data":{"event":"approve","status":"approved","cardHash":"7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910"}}
+{"seq":4,"at":"2026-12-22T12:41:19.331Z","type":"run-started","data":{"baseSha":"884d62ebf0ec6150661504b6301d6479782dc43d","checkerManifestHash":"c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728"}}
+{"seq":5,"at":"2026-12-22T12:41:19.414Z","type":"status","data":{"event":"start","status":"executing","attempt":1}}
+{"seq":6,"at":"2026-12-22T12:41:19.417Z","type":"executor-started","data":{"attempt":1,"executor":"stub"}}
+{"seq":7,"at":"2026-12-22T12:41:19.429Z","type":"executor-finished","data":{"attempt":1,"exitCode":0,"spawnError":null}}
+{"seq":8,"at":"2026-12-22T12:41:19.521Z","type":"status","data":{"event":"executor-done","status":"checking","attempt":1,"sha":"8d844f9dac3fe4881721366437c56e18571a0785"}}
+{"seq":9,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"build","status":"passed","reason":null}}
+{"seq":10,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"focus-reachable","status":"failed","reason":"Button was not reachable by Tab within 20 presses"}}
+{"seq":11,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"focus-visible","status":"failed","reason":"Button was not reachable by Tab, so its focus style cannot be compared"}}
+{"seq":12,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"activate-enter","status":"failed","reason":"Cannot press Enter: the button is not reachable by Tab"}}
+{"seq":13,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"activate-space","status":"failed","reason":"Cannot press Space: the button is not reachable by Tab"}}
+{"seq":14,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"disabled-inert","status":"passed","reason":null}}
+{"seq":15,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"no-form-submit","status":"passed","reason":null}}
+{"seq":16,"at":"2026-12-22T12:41:20.755Z","type":"check-result","data":{"attempt":1,"check":"a11y-scan","status":"passed","reason":null}}
+{"seq":17,"at":"2026-12-22T12:41:20.756Z","type":"preview-ready","data":{"attempt":1}}
+{"seq":18,"at":"2026-12-22T12:41:20.758Z","type":"status","data":{"event":"check-failed","status":"rejected","attempt":1,"invalid":false}}
+{"seq":19,"at":"2026-12-22T12:41:20.759Z","type":"status","data":{"event":"retry","status":"executing","attempt":2}}
+{"seq":20,"at":"2026-12-22T12:41:20.763Z","type":"executor-started","data":{"attempt":2,"executor":"stub"}}
+{"seq":21,"at":"2026-12-22T12:41:20.778Z","type":"executor-finished","data":{"attempt":2,"exitCode":0,"spawnError":null}}
+{"seq":22,"at":"2026-12-22T12:41:20.869Z","type":"status","data":{"event":"executor-done","status":"checking","attempt":2,"sha":"72bdae9baa142c250c6f4f146189ebfd48651e00"}}
+{"seq":23,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"build","status":"passed","reason":null}}
+{"seq":24,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"focus-reachable","status":"passed","reason":null}}
+{"seq":25,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"focus-visible","status":"passed","reason":null}}
+{"seq":26,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"activate-enter","status":"passed","reason":null}}
+{"seq":27,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"activate-space","status":"passed","reason":null}}
+{"seq":28,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"disabled-inert","status":"passed","reason":null}}
+{"seq":29,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"no-form-submit","status":"passed","reason":null}}
+{"seq":30,"at":"2026-12-22T12:41:22.043Z","type":"check-result","data":{"attempt":2,"check":"a11y-scan","status":"passed","reason":null}}
+{"seq":31,"at":"2026-12-22T12:41:22.044Z","type":"preview-ready","data":{"attempt":2}}
+{"seq":32,"at":"2026-12-22T12:41:22.063Z","type":"status","data":{"event":"check-passed","status":"passed-awaiting-human","attempt":2,"sha":"72bdae9baa142c250c6f4f146189ebfd48651e00"}}

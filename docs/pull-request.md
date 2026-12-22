@@ -26,9 +26,9 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
-| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `12d367f6bf847caedbc5bfab8540509aee0538cb` (`HEAD`) |
-| Verified SHA | `4a296238e5448e06dd9011b1d957dbe0b2ab42ea` | `8f160e4a133605e58edc78436c40c1793077ba2d` |
-| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/2/report` |
+| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `884d62ebf0ec6150661504b6301d6479782dc43d` (`HEAD`) |
+| Verified SHA | `8d844f9dac3fe4881721366437c56e18571a0785` | `72bdae9baa142c250c6f4f146189ebfd48651e00` |
+| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/2/report` |
 | Checker exit code | 1 | 0 |
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
