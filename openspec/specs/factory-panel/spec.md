@@ -141,7 +141,7 @@ For a run that has a component result, the result screen SHALL show the path of 
 - **THEN** no component folder is stated
 
 ### Requirement: Result screen content
-The panel SHALL show the verdict, the attempt tables, the count of passed, failed and not run checks of the latest attempt, the verified commit SHA, a preview of the built component and links to the evidence. Outside the attempt tables, the code drawer and the code diff the person opens, it SHALL NOT show a source file path or a list of changed files.
+The panel SHALL show the verdict, the attempt tables, the count of passed, failed and not run checks of the latest attempt, the verified commit SHA, a preview of the built component and links to the evidence. Outside the attempt tables and the code drawer, it SHALL NOT show a source file path or a list of changed files.
 
 #### Scenario: Not-run is not passed
 - **WHEN** a check has status `not-run`
@@ -282,11 +282,11 @@ When two or more valid attempts have check results, the panel SHALL show a compa
 - **THEN** no comparison table is shown
 
 ### Requirement: Code diff per attempt
-Each attempt table SHALL let the person open the recorded diff of that attempt, stating which attempt it is and that it is compared with the version before it. The diff SHALL be loaded only when opened, shown as plain text with added and removed lines told apart, and SHALL NOT be linked to a single check.
+Each attempt table SHALL let the person open the recorded diff of that attempt in the code drawer, stating which attempt it is and that it is compared with the version before it. The diff SHALL be loaded only when opened, shown as plain text with added and removed lines told apart, and SHALL NOT be linked to a single check.
 
 #### Scenario: Open a diff
 - **WHEN** the person opens the diff of attempt 2
-- **THEN** the panel shows the recorded diff of attempt 2 against attempt 1, with added and removed lines marked
+- **THEN** the drawer shows the recorded diff of attempt 2 against attempt 1, with added and removed lines marked
 
 #### Scenario: First attempt
 - **WHEN** the person opens the diff of attempt 1
@@ -305,11 +305,11 @@ Each attempt table SHALL let the person open the recorded diff of that attempt, 
 - **THEN** the panel shows an error instead of an empty diff
 
 ### Requirement: Attempt evidence in the panel
-Each attempt table SHALL let the person open that attempt's task, feedback, checker report, checker log and commit SHA, naming the attempt and the file. The files SHALL be shown as plain text. Executor logs SHALL NOT be offered.
+Each attempt table SHALL let the person open that attempt's task, feedback, checker report, checker log and commit SHA in the code drawer, naming the attempt and the file. The files SHALL be shown as plain text. Executor logs SHALL NOT be offered.
 
 #### Scenario: Open a report
 - **WHEN** the person opens `report.md` of attempt 1
-- **THEN** the panel shows the text of that report, naming attempt 1
+- **THEN** the drawer shows the text of that report with line numbers, naming attempt 1, and nothing is added below the table
 
 #### Scenario: Feedback of a fix attempt
 - **WHEN** attempt 2 followed a rejection
@@ -339,7 +339,7 @@ The panel SHALL offer a `Demo record` page showing the run recorded in `evidence
 - **THEN** the page says there is none and how to create one
 
 ### Requirement: Code drawer
-Selecting the file of a row SHALL open its code in a drawer beside the tables, with syntax highlighting and preserved indentation, as text and never as markup. A source file or a task SHALL have line numbers. The tables SHALL keep updating while it is open.
+Selecting the file of a row SHALL open its code, and selecting a diff or evidence link under a table SHALL open that file, in one drawer that lies over the page without moving or resizing its content, with syntax highlighting and preserved indentation, as text and never as markup. A source file or an evidence file SHALL have line numbers. Opening another file SHALL replace what the drawer shows. The tables SHALL keep updating while it is open.
 
 #### Scenario: Check code
 - **WHEN** the person opens the file of the `activate-enter` row
@@ -380,6 +380,18 @@ Selecting the file of a row SHALL open its code in a drawer beside the tables, w
 #### Scenario: Code cannot be read
 - **WHEN** the code cannot be loaded
 - **THEN** the drawer shows an error and no empty content
+
+#### Scenario: One drawer
+- **WHEN** the drawer shows a check file and the person opens `checker.log` of an attempt
+- **THEN** the drawer shows that log instead, and there is one drawer
+
+#### Scenario: Page stays in place
+- **WHEN** the person opens the drawer on a wide screen
+- **THEN** the drawer lies over the right side of the page, and the content behind it keeps its position and width
+
+#### Scenario: Closing the drawer
+- **WHEN** the person closes the drawer or switches from a file diff to another file
+- **THEN** the panel stays usable and focus is not lost to an error
 
 ### Requirement: Executor remark in the drawer
 The drawer of an edited file SHALL show the recorded remarks of that file's edits in that attempt as the executor's words, apart from the panel's own notices, as text, in the order of the edits and each distinct remark once.
