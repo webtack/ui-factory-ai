@@ -37,5 +37,5 @@ acceptance-report/
 # Factory run evidence (see docs/factory.md)
 runs/*
 
-# The recorded demo run is committed with its logs (see docs/demo.md)
+# The recorded demo run is committed with its logs (see docs/README.md)
 !evidence/**/*.log

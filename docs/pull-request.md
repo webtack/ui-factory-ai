@@ -45,7 +45,7 @@ Both attempts used the same checker snapshot (the same manifest hash). The commi
 
 ## How to reproduce
 
-Requires Node.js 22.12 or newer and git. Details: `docs/demo.md`.
+Requires Node.js 22.12 or newer and git. Details: `docs/README.md`.
 
 ```
 git clone <fork-url> ui-factory
@@ -68,4 +68,4 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 
 ## Video demo
 
-`<MP4 or HTTPS link>`, about 2.5 minutes: the task, the control and independence, the rejected defect, the corrected version, the working component, acceptance. Script: `docs/video-script.md`. Timestamps: rejection `<mm:ss>`, corrected version `<mm:ss>`, human decision boundary `<mm:ss>`.
+`<MP4 or HTTPS link>`, about 2.5 minutes: the task, the control and independence, the rejected defect, the corrected version, the working component, acceptance. Timestamps: rejection `<mm:ss>`, corrected version `<mm:ss>`, human decision boundary `<mm:ss>`.

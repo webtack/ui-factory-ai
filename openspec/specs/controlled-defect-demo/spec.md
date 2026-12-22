@@ -49,7 +49,7 @@ The demo SHALL write into its run directory a summary that states the defect was
 The demo SHALL be reproducible from a fresh clone by documented commands without manual edits.
 
 #### Scenario: Fresh clone
-- **WHEN** a reader follows `docs/demo.md` on a clean clone
+- **WHEN** a reader follows `docs/README.md` on a clean clone
 - **THEN** the same two verdicts are produced
 
 ### Requirement: Record in a fixed directory

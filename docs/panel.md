@@ -199,7 +199,7 @@ Select a run id to open the run on the screen that matches its status, with the 
 
 ## Demo record
 
-**Demo record** in the header (<http://127.0.0.1:4177/#demo>) shows the run recorded in [`evidence/`](demo.md) without starting one: the seeded-defect statement, the run id, its final status, the attempt tables with code, diffs and evidence, and the summary (`demo.md`). The defect was seeded on purpose and is not an agent mistake. The page is read-only: there is nothing to accept, decline, stop or start, and no preview, because the record keeps no builds.
+**Demo record** in the header (<http://127.0.0.1:4177/#demo>) shows the run recorded in [`evidence/`](README.md#seeded-defect-demo) without starting one: the seeded-defect statement, the run id, its final status, the attempt tables with code, diffs and evidence, and the summary (`demo.md`). The defect was seeded on purpose and is not an agent mistake. The page is read-only: there is nothing to accept, decline, stop or start, and no preview, because the record keeps no builds.
 
 It reads the files on disk, so after `npm run demo -- --overwrite` a reload shows the new record. Without a record the page says so and names `npm run demo`.
 

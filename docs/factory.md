@@ -12,7 +12,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is req
 | `maxFixAttempts` | `2` | Fix attempts after the first failed check: the initial attempt plus two fixes, then the run is handed to a human. |
 | `timeLimitSeconds` | `600` | Wall-clock limit of one run in seconds, all attempts together (`--time-limit`). Greater than `0`, at most `2147483`. See [Run flow](#run-flow), step 5. |
 | `executor` | `stub` | `stub` (deterministic, no model call) or `claude` (`claude -p`). |
-| `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes outside `evidence/` (the committed demo record, see [demo.md](demo.md)). |
+| `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes outside `evidence/` (the committed demo record, see [README.md](README.md#seeded-defect-demo)). |
 | `runsDir` | `runs` | Evidence directory (git-ignored). |
 | `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
 | `previewPort` | `4178` | Port of the read-only preview server used by the panel (`--preview-port`). |
@@ -263,7 +263,7 @@ The factory refuses to start (exit code `2`, no run is created) when:
 - the branch is missing: `The defective version "demo/defect" does not exist in …`, with the fetch command;
 - the branch changes `checker/`, `package.json` or `package-lock.json`, or changes nothing.
 
-`decide` and `status` ignore the flag. The flag does not touch `evidence/`; the recorded demo is [demo.md](demo.md).
+`decide` and `status` ignore the flag. The flag does not touch `evidence/`; the recorded demo is [described here](README.md#seeded-defect-demo).
 
 ## Running a real run
 
@@ -313,7 +313,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`, with `remark` and `remarkCut` when recorded; `404` when there is none. |
 | `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content}`. The file holds only that check: `checker/components/<component>/checks/<checkId>.mjs`, or `checker/lib/checks/<checkId>.mjs` for `build` and the shared checks. `404` for a run recorded when checks did not have their own files. |
 | `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape. `404` before the executor started. |
-| `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`, `/demo/attempts/:n/edits/:k`, `/demo/code/...` | The same for the [demo record](demo.md) in `evidence/`; `404` when there is none. |
+| `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`, `/demo/attempts/:n/edits/:k`, `/demo/code/...` | The same for the [demo record](README.md#seeded-defect-demo) in `evidence/`; `404` when there is none. |
 
 The code endpoints take a check id, never a file path. When the base commit cannot be read (for example in a shallow clone) they answer `404`; no other version is returned.
 | `GET /` | The built web panel (see [panel.md](panel.md)). |

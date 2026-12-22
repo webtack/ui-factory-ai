@@ -12,11 +12,11 @@ What the course asks for in the homework submission, and where each item lives i
 | 4 | Restricted executor permissions and a stop condition. | [isolation.md](isolation.md) (policy), [factory.md](factory.md) (attempt limit, budget, stop). | Present |
 | 5 | An independent check the executor cannot rewrite. | `checker/` ([checker.md](checker.md)) and its read-only snapshot ([isolation.md](isolation.md)). | Present |
 | 6 | A working result. | `src/button/`, `demo/` ([button.md](button.md)): an accessible button whose behaviour and accessibility the checker verifies ([checker.md](checker.md#checks)). | Present |
-| 7 | Two outcomes under identical rules: a known defect is rejected for the expected reason, the fixed version passes the same check. | [demo.md](demo.md); `evidence/attempts/1/` and `evidence/attempts/2/`. | Present |
+| 7 | Two outcomes under identical rules: a known defect is rejected for the expected reason, the fixed version passes the same check. | [README.md](README.md#seeded-defect-demo); `evidence/attempts/1/` and `evidence/attempts/2/`. | Present |
 | 8 | ID or SHA of both versions, the commands and the results. | `evidence/demo.md` (SHA to verdict and commands), `evidence/attempts/*/sha.txt`, `evidence/attempts/*/report/`. | Present |
-| 9 | A note that an environment failure is not a rejection by the rule. | `environment-error` status ([factory.md](factory.md)); the demo fails if a check ended as an environment error ([demo.md](demo.md)). | Present |
-| 10 | Verification instructions that work without the chat history. | [README.md](README.md) and [demo.md](demo.md) ("Run it from a clean clone"). | Present; verified by task 3.3 |
-| 11 | Video demo, a guideline of 1 to 3 minutes: the task, the factory run, the rejection on the defect, the working result. Attached as an MP4 or an HTTPS link in the "Відеодемо" section of the pull request. | Script: [video-script.md](video-script.md). The recording itself is made and uploaded by the owner. | Owner action |
+| 9 | A note that an environment failure is not a rejection by the rule. | `environment-error` status ([factory.md](factory.md)); the demo fails if a check ended as an environment error (`scripts/demo/`). | Present |
+| 10 | Verification instructions that work without the chat history. | [README.md](README.md#seeded-defect-demo) ("From a clean clone"). | Present; verified by task 3.3 |
+| 11 | Video demo, a guideline of 1 to 3 minutes: the task, the factory run, the rejection on the defect, the working result. Attached as an MP4 or an HTTPS link in the "Відеодемо" section of the pull request. | The recording itself is made and uploaded by the owner. | Owner action |
 | 12 | PR template: full first and last name, the confirmation box, a link to the implementation, the verification instructions and the evidence of both runs. | Draft text: [pull-request.md](pull-request.md). | Owner action |
 | 13 | Public-safe content: no keys, private data or closed code. | `.factory/` and `runs/` are git-ignored; in the committed `evidence/` the local paths are replaced by `<repo>`, `<tmp>` and `<home>` (check before pushing, see below). | Check before pushing |
 

@@ -16,7 +16,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `evidence/demo.md`, `evidence/attempts/1/sha.txt`, `evidence/attempts/2/sha.txt`, `evidence/attempts/1/report/report.json`, `evidence/attempts/2/report/report.json` |
 | Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `evidence/run.json` |
 
-**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
+**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash. See [docs/README.md](docs/README.md#seeded-defect-demo). Reproduce with `npm run demo -- --overwrite`.
 
 **The factory giving up.** In the seeded defect mode (`npm run factory -- serve --seed-defect`, or `run --yes --seed-defect`) the stub puts the same defect into every attempt: three attempts are rejected and the run ends as `handed-to-human`. Observed with the real checker: exit 1 three times. The panel labels such runs `Seeded defect`, so they cannot be taken for real failures. See [docs/factory.md](docs/factory.md#seeded-defect-mode).
 
@@ -45,7 +45,7 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are in the repository (`openspec/`, `docs/`, `evidence/`). A clean clone reproduced both verdicts (exit 1 for the `div` button, exit 0 for the native button, the same manifest hash); the steps are in [docs/demo.md](docs/demo.md). |
+| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are in the repository (`openspec/`, `docs/`, `evidence/`). A clean clone reproduced both verdicts (exit 1 for the `div` button, exit 0 for the native button, the same manifest hash); the steps are in [docs/README.md](docs/README.md#seeded-defect-demo). |
 | 2.2 Limit context | 1 | `CLAUDE.md` links to one `docs/` page per area; the executor's prompt holds only the task (`task.md`) and, on a fix attempt, the failing check ids and reasons (`evidence/attempts/2/task.md`, `evidence/attempts/2/feedback.md`). Not measured. |
 | 2.3 State outside the chat | 1 | `run.json` and `events.jsonl` hold the state (`evidence/run.json`). Interrupting and resuming a run is not implemented: a stopped run is final. |
 | 2.4 Separate contexts | 0 | There is no reviewer role; the checker is code, not a second agent. |

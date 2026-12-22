@@ -32,7 +32,7 @@ function commit(ws: Workspace, message: string): string {
   return inRun(ws, ['rev-parse', 'HEAD']);
 }
 
-/** Folder of the committed demo record, relative to the repository root (see `docs/demo.md`). */
+/** Folder of the committed demo record, relative to the repository root (see `docs/README.md`). */
 export const EVIDENCE_DIR = 'evidence';
 
 /**

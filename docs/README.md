@@ -11,9 +11,7 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
 - [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
 - [panel.md](panel.md): the web panel: start, the four screens, status meanings, a worked example.
-- [demo.md](demo.md): the seeded defect demo: rejection of a `div` button and acceptance of the fix by the same checker.
 - [submission-checklist.md](submission-checklist.md): what the course asks for in the submission and where each item lives.
-- [video-script.md](video-script.md): the script and shot list of the demo video.
 - [pull-request.md](pull-request.md): the draft pull request description.
 - [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
 - [../evidence/demo.md](../evidence/demo.md): the recorded demo run, from SHA to verdict.
@@ -29,7 +27,26 @@ git fetch origin demo/defect:demo/defect   # the defective version (needs a clon
 npm run demo -- --overwrite      # --overwrite: replace the committed record in evidence/
 ```
 
-The last line says `Demo OK`; the summary is written to `runs/<run-id>/demo.md` and the whole record is copied into `evidence/`, replacing the committed one. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
+The last line says `Demo OK`; the summary is written to `runs/<run-id>/demo.md` and the whole record is copied into `evidence/`, replacing the committed one. The result is never "accepted" by the demo: a human decides.
+
+## Seeded defect demo
+
+The defect is seeded: the branch `demo/defect` holds a button that is a `div` with a click handler, and a scripted stub executor injects it. It is not a mistake of a real agent. One run makes two attempts with the same checker snapshot: the `div` button is rejected (`focus-reachable` failed, checker exit `1`), then the native `<button>` of `HEAD` passes (exit `0`). The branch must never be merged.
+
+From a clean clone (Node.js 22.12 or newer and git):
+
+```
+git clone <repository-url> ui-factory
+cd ui-factory
+git fetch origin demo/defect:demo/defect
+npm install
+npx playwright install chromium
+npm run demo -- --overwrite
+```
+
+The working tree must be clean; changes under `evidence/` do not count. Without `--overwrite` the demo refuses to replace an existing record. Exit code: `0` the demo behaved as specified, `1` it did not (the problems are printed, `evidence/` is unchanged), `2` it could not run. Other options: `--repo <dir>`, `--defect-ref <ref>` (default `demo/defect`), `--runs <dir>`, `--budget <usd>` (ignored: the stub calls no model).
+
+In `evidence/`, start with `demo.md` (source, verified SHA, command, exit code and failed checks per attempt, and the checker manifest hash); `attempts/1/` and `attempts/2/` hold the reports, logs and diffs, with local paths replaced by `<repo>`, `<tmp>` and `<home>`. The panel shows the same record at <http://127.0.0.1:4177/#demo>. To restore the committed record after a run: `git restore evidence && git clean -fd evidence`.
 
 ## Setup
 
@@ -62,7 +79,7 @@ Details and an import example: [factory.md](factory.md#result).
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
-| `npm run demo -- --overwrite` | Runs the seeded defect demo; the run goes to `runs/<run-id>/` and its record replaces `evidence/` (see [demo.md](demo.md)). |
+| `npm run demo -- --overwrite` | Runs the seeded defect demo; the run goes to `runs/<run-id>/` and its record replaces `evidence/` (see [Seeded defect demo](#seeded-defect-demo)). |
 | `npm run build -w panel` | Builds the panel into `panel/dist`; `factory serve` runs it by itself before starting (see [panel.md](panel.md)). |
 | `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow with a scripted executor (no model call). |
 

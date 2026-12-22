@@ -30,7 +30,7 @@ export function resolveDefect(repoRoot: string, ref: string): SeededDefect {
   try {
     return { ref, sha: git(repoRoot, ['rev-parse', '--verify', `${ref}^{commit}`]) };
   } catch {
-    throw new Error(`The defective version "${ref}" does not exist in ${repoRoot}. Fetch the branch first: git fetch origin ${ref}:${ref} (see docs/demo.md).`);
+    throw new Error(`The defective version "${ref}" does not exist in ${repoRoot}. Fetch the branch first: git fetch origin ${ref}:${ref} (see docs/README.md).`);
   }
 }
 
