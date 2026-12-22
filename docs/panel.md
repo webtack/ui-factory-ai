@@ -75,6 +75,8 @@ Shows the verdict, the count of passed, failed and not run checks of the latest 
 
 ### Progress table
 
+The `Duration` above each table grows while that attempt runs. The Result screen also shows `Total run time: 1 min 20 s`: from the start of execution until the run ended, without the wait for your decision.
+
 The Run and Result screens show the same view: **one table per started attempt**, growing downward as the run goes on. A row appears when its step starts: the executor start, each file the executor reads, searches or edits, and each check. **A file has one row per attempt**, however often the executor acted on it: it stands where the file first appeared and reads `edits` if any action was an edit, else `reads`, else `searches`. Every row is numbered and names the responsible file. While the run is active, the latest table ends with an unnumbered row with a spinner that says what is working (for example `Executor is writing the component`). For example, a first attempt with the `claude` executor:
 
 **Attempt 1** · Verdict: failed · Duration: 1 min 12 s

@@ -3,7 +3,8 @@ import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
 import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
-import { STAGE_LABEL } from './wording.ts';
+import { runDuration } from './progress.ts';
+import { STAGE_LABEL, formatElapsed } from './wording.ts';
 
 /** Props of {@link ResultScreen}. */
 export interface ResultScreenProps {
@@ -89,6 +90,7 @@ export function ResultScreen({ client, run, results, events, onChanged }: Result
   const latest = progress.attempts.find((a) => a.number === last?.number);
   const count = (s: 'passed' | 'failed' | 'not-run'): number => latest?.rows.filter((r) => r.kind === 'check' && r.state === s).length ?? 0;
   const checked = latest?.hasResults ?? false;
+  const total = runDuration(events);
   const handoff = handoffMessage(run);
   const instruction = instructionNotice(run.status);
   // A build exists only for a verified commit with a preview; otherwise no component is shown.
@@ -116,6 +118,8 @@ export function ResultScreen({ client, run, results, events, onChanged }: Result
         {handoff && <><br />{handoff.text}</>}
         {run.status === 'passed-awaiting-human' && <><br />A human decision is still required.</>}
       </p>
+
+      {total !== null && <p><strong>Total run time:</strong> <span data-testid="total-time">{formatElapsed(total)}</span></p>}
 
       <h3>Checks{last ? ` (attempt ${last.number})` : ''}</h3>
       {checked

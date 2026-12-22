@@ -31,6 +31,8 @@ export interface AttemptTable {
   /** The controller's verdict, `invalid` for an invalid attempt, or `-`. */
   verdict: string;
   duration: string;
+  /** Start of the attempt that is running now, so that its duration can grow; otherwise `null`. */
+  runningSince: string | null;
   /** Whether a commit, and so a diff, was recorded. */
   hasDiff: boolean;
   /** Evidence files that have been written and may be opened. */
@@ -55,6 +57,19 @@ export interface Progress {
   comparison: Comparison | null;
   /** Every reported reason, by attempt and then in check order. */
   reasons: { check: string; attempt: number; reason: string }[];
+}
+
+/**
+ * How long a run executed: from `run-started` to the first later status in which the controller no longer
+ * works, so the wait for a human decision does not count. `null` when the log has no such pair.
+ *
+ * @example
+ * runDuration(events); // 3000
+ */
+export function runDuration(events: RunEvent[]): number | null {
+  const start = events.find((e) => e.type === 'run-started');
+  const end = start && events.find((e) => e.seq > start.seq && e.type === 'status' && !ACTIVE_STATUSES.has(e.data.status as Status));
+  return start && end ? Date.parse(end.at) - Date.parse(start.at) : null;
 }
 
 /** Inputs of {@link buildProgress}. */
@@ -161,6 +176,7 @@ export function buildProgress({ attempts, events, checks, status }: ProgressInpu
       rows,
       verdict: attempt?.invalid ? 'invalid' : attempt?.verdict ?? '-',
       duration: attempt?.finishedAt ? formatElapsed(Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) : '-',
+      runningSince: active && number === latest && attempt && !attempt.finishedAt ? attempt.startedAt : null,
       hasDiff: Boolean(attempt?.sha),
       files,
       hasResults,

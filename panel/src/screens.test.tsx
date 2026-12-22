@@ -427,6 +427,29 @@ describe('working state', () => {
     expect(screen.queryByTestId('run-time')).toBeNull();
   });
 
+  it('grows the duration of the attempt that is running', async () => {
+    const running = { ...attempt(1, null, null), startedAt: new Date(Date.now() - 65_000).toISOString() };
+    await open(fakeServer('executing', { run: { attempts: [running] }, events: [started(65)] }));
+    const duration = () => screen.getByTestId('duration-1').textContent;
+    expect(duration()).toMatch(/^1 min [56] s$/);
+    const before = duration();
+    await waitFor(() => expect(duration()).not.toBe(before), { timeout: 3000 });
+  });
+
+  it('shows the total run time without the wait for the decision', async () => {
+    const event = (seq: number, at: string, type: string, status?: Status): RunEvent => ({ seq, at: `2026-12-21T${at}Z`, type, data: status ? { status } : {} });
+    await open(fakeServer('accepted', { events: [
+      event(1, '10:00:00', 'run-started'), event(2, '10:00:00', 'status', 'executing'),
+      event(3, '10:00:03', 'status', 'passed-awaiting-human'), event(4, '11:00:00', 'status', 'accepted'),
+    ] }));
+    expect(screen.getByTestId('total-time').textContent).toBe('3 s');
+  });
+
+  it('shows no total run time for a run that never started', async () => {
+    await open(fakeServer('stopped', { events: [] }));
+    expect(screen.queryByTestId('total-time')).toBeNull();
+  });
+
   it('lists what the executor does, by action and file', async () => {
     const server = fakeServer('executing', {
       events: events(

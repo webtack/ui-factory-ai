@@ -1,9 +1,9 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import type { Client, Run, RunEvent } from './api.ts';
 import type { CodeTarget, LoadCode, LoadEvidence } from './CodeDrawer.tsx';
 import { useComponents } from './OrderScreen.tsx';
 import { buildProgress, type AttemptTable, type Cell, type Change, type Progress, type StepRow } from './progress.ts';
-import { CHECK_LABEL } from './wording.ts';
+import { CHECK_LABEL, formatElapsed } from './wording.ts';
 
 /** The drawer and its highlighter are loaded when code is first opened. */
 const CodeDrawer = lazy(() => import('./CodeDrawer.tsx'));
@@ -77,9 +77,19 @@ interface AttemptProps {
   onCode(target: CodeTarget): void;
 }
 
+/** The time since `since`, updated every second. */
+function LiveDuration({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{formatElapsed(now - Date.parse(since))}</>;
+}
+
 /** One attempt: its verdict and duration, the numbered steps, and the links to its diff and evidence. */
 function Attempt({ table, target, onCode }: AttemptProps) {
-  const { number, rows, verdict, duration, hasDiff, files, pending } = table;
+  const { number, rows, verdict, duration, runningSince, hasDiff, files, pending } = table;
   const opener = (file: string, label: string) => (
     <button
       key={file}
@@ -114,7 +124,7 @@ function Attempt({ table, target, onCode }: AttemptProps) {
         <h4 id={`attempt-${number}`}>Attempt {number}</h4>
         <p>
           Verdict: <span data-testid={`verdict-${number}`}>{verdict === '-' ? '-' : <span className={`pill ${VERDICT_CLASS[verdict] ?? ''}`}>{verdict}</span>}</span>
-          {' · '}Duration: <span data-testid={`duration-${number}`}>{duration}</span>
+          {' · '}Duration: <span data-testid={`duration-${number}`}>{runningSince ? <LiveDuration since={runningSince} /> : duration}</span>
         </p>
       </div>
       <div className="table-scroll">
