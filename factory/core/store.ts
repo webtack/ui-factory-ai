@@ -47,7 +47,8 @@ export interface RunRecord {
   cardHash: string;
   /** Hash of the card version a human approved; `null` when no approval is in force. */
   approval: { cardHash: string; approvedAt: string } | null;
-  limits: { maxFixAttempts: number; budgetUsd: number };
+  /** `timeLimitSeconds` is absent on runs recorded before runs had a time limit. */
+  limits: { maxFixAttempts: number; budgetUsd: number; timeLimitSeconds?: number };
   /** Root hash of the checker snapshot this run is pinned to. */
   checkerDigest: string;
   /** Where the digest came from: `supplied` by the caller or `auto` (computed by the controller). */

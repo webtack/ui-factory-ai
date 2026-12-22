@@ -4,9 +4,8 @@ import { z } from 'zod';
 /**
  * Controller configuration.
  *
- * A run is bounded only by `maxFixAttempts` and, with the `claude` executor, `budgetUsd`; there is
- * deliberately no wall-clock limit (owner decision, see the `factory-run-control` spec). With `claude`
- * `budgetUsd` has no default: a run without a budget is refused. The `stub` executor spends nothing, so
+ * A run is bounded by `maxFixAttempts`, `timeLimitSeconds` and, with the `claude` executor, `budgetUsd`
+ * (see the `factory-run-control` spec). With `claude` `budgetUsd` has no default: a run without a budget is refused. The `stub` executor spends nothing, so
  * its budget is always `0`.
  */
 const ConfigSchema = z.object({
@@ -14,6 +13,11 @@ const ConfigSchema = z.object({
   budgetUsd: z.number({ error: 'budgetUsd is required: the claude executor cannot run without a budget limit' }).min(0),
   /** Fix attempts allowed after the first failed check (initial attempt + this many fixes). */
   maxFixAttempts: z.number().int().min(0).default(2),
+  /**
+   * Wall-clock limit of one run in seconds, all attempts together; 10 minutes by default. The upper bound is
+   * the longest delay a Node.js timer accepts; a longer one would expire at once.
+   */
+  timeLimitSeconds: z.number().positive().max(2_147_483).default(600),
   /** `stub` is deterministic and calls no model; `claude` runs `claude -p`. */
   executor: z.enum(['stub', 'claude']).default('stub'),
   /** Checkout the runs are created from. */

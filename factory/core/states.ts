@@ -5,7 +5,7 @@
  *  { passed-awaiting-human | rejected -> executing | handed-to-human | environment-error |
  *    isolation-violation | stopped }`, and after `passed-awaiting-human`: `accepted | declined`.
  * An executor that changed nothing although the card has an instruction goes from `executing` straight
- * to `handed-to-human`.
+ * to `handed-to-human`, and so does a run whose time limit expires while it executes, checks or is rejected.
  */
 
 /** Every status a run can have. */
@@ -40,6 +40,7 @@ export const EVENTS = [
   'isolation-violation', // the checker snapshot or digest did not verify
   'retry', // a rejected run starts a fix attempt
   'give-up', // a rejected run has no attempts left
+  'time-limit', // the run's wall-clock limit expired: hand over to a human
   'stop', // a human stopped the run
   'accept', // explicit human decision
   'decline', // explicit human decision
@@ -60,15 +61,16 @@ const TABLE: Partial<Record<Status, Partial<Record<RunEvent, Status>>>> = {
   draft: { submit: 'awaiting-approval', edit: 'draft', stop: 'stopped' },
   'awaiting-approval': { approve: 'approved', edit: 'awaiting-approval', stop: 'stopped' },
   approved: { start: 'executing', edit: 'awaiting-approval', stop: 'stopped' },
-  executing: { 'executor-done': 'checking', 'no-changes': 'handed-to-human', 'isolation-violation': 'isolation-violation', 'check-error': 'environment-error', stop: 'stopped' },
+  executing: { 'executor-done': 'checking', 'no-changes': 'handed-to-human', 'isolation-violation': 'isolation-violation', 'check-error': 'environment-error', 'time-limit': 'handed-to-human', stop: 'stopped' },
   checking: {
     'check-passed': 'passed-awaiting-human',
     'check-failed': 'rejected',
     'check-error': 'environment-error',
     'isolation-violation': 'isolation-violation',
+    'time-limit': 'handed-to-human',
     stop: 'stopped',
   },
-  rejected: { retry: 'executing', 'give-up': 'handed-to-human', stop: 'stopped' },
+  rejected: { retry: 'executing', 'give-up': 'handed-to-human', 'time-limit': 'handed-to-human', stop: 'stopped' },
   'passed-awaiting-human': { accept: 'accepted', decline: 'declined' },
 };
 

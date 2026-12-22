@@ -17,8 +17,30 @@ export interface RunScreenProps {
 }
 
 /**
+ * How long the run has executed against its time limit, counted from the controller's `run-started` event,
+ * so a reload does not restart it. It renders nothing before that event or without a recorded limit.
+ *
+ * @example
+ * <RunTime events={events} limitSeconds={run.limits.timeLimitSeconds} />
+ */
+function RunTime({ events, limitSeconds }: { events: RunEvent[]; limitSeconds?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const since = events.find((e) => e.type === 'run-started')?.at;
+  if (!since || limitSeconds === undefined) return null;
+  return (
+    <p data-testid="run-time">
+      <strong>Run time:</strong> {formatElapsed(now - Date.parse(since))} of {formatElapsed(limitSeconds * 1000).replace(/ 0 s$/, '')}
+    </p>
+  );
+}
+
+/**
  * How long the current stage has lasted, counted from the controller's last `status` event, so a reload does
- * not restart it. It only informs: no time limit exists.
+ * not restart it. It only informs; the run's time limit is shown by {@link RunTime}.
  *
  * @example
  * <StageTimer events={events} />
@@ -101,7 +123,12 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
       <h2 id="run-h">3. Run</h2>
       <p><strong>Stage:</strong> <span data-testid="stage">{STAGE_LABEL[run.status]}</span></p>
       <p><strong>Attempt:</strong> <span data-testid="attempt">{attempt} of {limit}</span> (the initial attempt plus {run.limits.maxFixAttempts} fixes, then a human decides)</p>
-      {ACTIVE_STATUSES.has(run.status) && <StageTimer events={events} />}
+      {ACTIVE_STATUSES.has(run.status) && (
+        <>
+          <RunTime events={events} limitSeconds={run.limits.timeLimitSeconds} />
+          <StageTimer events={events} />
+        </>
+      )}
       <CostSummary run={run} />
       {connection === 'reconnecting' && <p role="status" className="notice">Connection to the controller lost, reconnecting…</p>}
 

@@ -19,6 +19,13 @@ describe('factory CLI usage', () => {
     expect(run('nonsense').stderr).not.toContain('--order');
   });
 
+  it('documents --time-limit and refuses a limit of zero', () => {
+    expect(run('nonsense').stderr).toContain('--time-limit <seconds>');
+    const out = run('run', '--time-limit', '0');
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('timeLimitSeconds');
+  });
+
   it('refuses the removed --params option', () => {
     const out = run('run', '--params', '{"text":"Pay"}', '--budget', '1');
     expect(out.status).toBe(2);

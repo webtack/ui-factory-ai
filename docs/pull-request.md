@@ -13,7 +13,7 @@ Draft text for the course pull request. Copy it into the pull request template o
 **UI Component Factory**: a controlled pipeline that creates one UI component, an accessible **Button** (ordered with one optional free-text instruction that a human verifies), and independently proves it can be accepted. *A good-looking component is not yet a correct one.*
 
 - A requirement card that a human approves by its hash; editing the card voids the approval.
-- A controller (state machine) that runs an executor, commits each attempt itself and records the SHA. The attempt limit is the first attempt plus two fixes, and a run with the `claude` executor has a budget (the `stub` spends nothing). The executor saying "done" changes nothing.
+- A controller (state machine) that runs an executor, commits each attempt itself and records the SHA. The attempt limit is the first attempt plus two fixes, a run is limited to 10 minutes by default, and a run with the `claude` executor has a budget (the `stub` spends nothing). The executor saying "done" changes nothing.
 - An independent checker (Playwright and axe-core) with exact checks: `Tab` focus, a visible focus indicator, `Enter`, `Space`, the disabled state, form safety, an axe scan.
 - Isolation: the checker is a read-only snapshot with a hash manifest and a human-approved digest, verified before and after the executor. This is detection, not a sandbox.
 - Status after passing checks is "checks passed, awaiting human acceptance", never "published".
@@ -63,7 +63,6 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 ## Limits (see `factory-assessment.md`)
 
 - The defect is seeded; the recorded demo run uses the `stub` executor, so no model was called. A run with the `claude` executor is not committed; it is shown in the video demo.
-- There is no time limit on a run, only attempts and, with `claude`, a budget.
 - The checker does not compare screenshots (there is no reference-image mechanism).
 - No automated check verifies the order's free-text instruction; a human does.
 - No independent reviewer role; isolation is detection, not a container or sandbox; the executor CLI holds its own model credential.

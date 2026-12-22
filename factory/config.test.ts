@@ -28,6 +28,12 @@ describe('loadConfig', () => {
     expect(c).toMatchObject({ maxFixAttempts: 2, executor: 'stub', host: '127.0.0.1' });
     expect(c.runsDir.endsWith('/runs')).toBe(true);
   });
+  it('limits a run to 600 seconds by default and refuses a limit that is not usable', () => {
+    expect(loadConfig({}).timeLimitSeconds).toBe(600);
+    for (const timeLimitSeconds of [0, -1, Number.NaN, 1e7]) {
+      expect(() => loadConfig({ timeLimitSeconds })).toThrow(/timeLimitSeconds/);
+    }
+  });
   it('refuses a non-loopback host', () => {
     expect(() => loadConfig({ budgetUsd: 5, host: '0.0.0.0' })).toThrow(/loopback/);
   });

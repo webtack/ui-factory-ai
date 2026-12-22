@@ -137,7 +137,7 @@ export class FactoryController {
     }
     return this.store.create({
       card,
-      limits: { maxFixAttempts: this.config.maxFixAttempts, budgetUsd: this.config.budgetUsd },
+      limits: { maxFixAttempts: this.config.maxFixAttempts, budgetUsd: this.config.budgetUsd, timeLimitSeconds: this.config.timeLimitSeconds },
       checkerDigest: digest,
       checkerDigestSource: source,
     });
@@ -202,6 +202,9 @@ export class FactoryController {
   /**
    * Starts an approved run and resolves when it reaches a final or waiting status.
    *
+   * The whole execution is bounded by `timeLimitSeconds`: on expiry the running processes are ended, no
+   * later stage starts and the run ends as `handed-to-human` with the limit in its `note`.
+   *
    * Refuses (the run stays `approved`) when another run is active, the card no longer matches its approved
    * hash (for example a run approved while cards still had params), the card has an instruction the executor
    * cannot follow, the tree is dirty, the checker
@@ -254,22 +257,34 @@ export class FactoryController {
     }
 
     const processes = new ProcessTracker();
+    const clock = { expired: false };
+    let timer: NodeJS.Timeout | undefined;
     this.active = { id, processes };
     const runDir = this.store.dir(id);
     // Everything of the run's repository lives here and is deleted afterwards; the project's `.git` is not touched.
     const tempDir = realpathSync(mkdtempSync(join(tmpdir(), 'factory-ws-')));
     const workspace: Workspace = { dir: join(tempDir, 'workspace'), gitDir: join(tempDir, 'repo.git') };
     try {
+      // One timer for the whole run. It uses the same means as a human stop, which wins if it came first.
+      timer = setTimeout(() => {
+        if (processes.isStopped) return;
+        clock.expired = true;
+        this.store.log(id, 'time-limit-reached', { timeLimitSeconds: this.config.timeLimitSeconds });
+        processes.stopAll();
+      }, this.config.timeLimitSeconds * 1000);
       const started = this.store.read(id);
       started.baseSha = baseSha;
+      // The limit that is enforced now, which may differ from the one configured when the run was created.
+      started.limits.timeLimitSeconds = this.config.timeLimitSeconds;
       this.store.save(started);
       this.store.log(id, 'run-started', { baseSha, checkerManifestHash: manifest.rootHash });
       const folder = componentFolder(component);
       const paths = ['package.json', 'tsconfig.json', 'vite.config.ts', 'demo', folder];
       createWorkspace({ repoRoot: repo, sha: baseSha, workspaceDir: workspace.dir, paths });
       const baselineSha = initWorkspaceRepo(workspace, repo);
-      await this.attempts({ id, runDir, workspace, folder, baselineSha, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, component });
+      await this.attempts({ id, runDir, workspace, folder, baselineSha, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, clock, component });
     } finally {
+      clearTimeout(timer);
       this.active = null;
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -295,9 +310,20 @@ export class FactoryController {
     manifest: import('./isolation/manifest.ts').Manifest;
     baseSha: string;
     processes: ProcessTracker;
+    /** `expired` is set when the run's time limit ended the processes. */
+    clock: { readonly expired: boolean };
     component: ComponentInfo;
   }): Promise<void> {
-    const { id, runDir, workspace, folder, processes } = ctx;
+    const { id, runDir, workspace, folder, processes, clock } = ctx;
+    /** Ends a run whose processes were stopped: by the time limit, otherwise by a human. */
+    const halt = (): void => {
+      if (!clock.expired) return void this.store.apply(id, 'stop');
+      const reason = `The time limit of ${this.config.timeLimitSeconds} seconds expired before the run finished.`;
+      const ended = this.store.read(id);
+      ended.note = reason;
+      this.store.save(ended);
+      this.store.apply(id, 'time-limit', { reason });
+    };
     const workspaceDir = workspace.dir;
     const { card } = this.store.read(id);
     const task = renderTask(card, ctx.component);
@@ -306,7 +332,7 @@ export class FactoryController {
     let counted = 0;
 
     for (let number = 1; ; number++) {
-      if (processes.isStopped) return void this.store.apply(id, 'stop');
+      if (processes.isStopped) return halt();
       this.store.apply(id, number === 1 ? 'start' : 'retry', { attempt: number });
       const dir = join(runDir, 'attempts', String(number));
       mkdirSync(dir, { recursive: true });
@@ -419,9 +445,10 @@ export class FactoryController {
         saveAttempt();
       };
 
-      if (processes.isStopped) {
+      // An isolation violation is reported even when the time limit expired during the same attempt.
+      if (processes.isStopped && !(clock.expired && !outcome.checkerRan)) {
         finish('stopped');
-        return void this.store.apply(id, 'stop');
+        return halt();
       }
       if (spawnError) {
         finish('error');

@@ -51,7 +51,7 @@ The factory does not compare screenshots: there is no reference-image mechanism,
 
 ### 3. Run
 
-Shows the current stage, an activity indicator with the time spent in that stage (`Working, 1 min 5 s in this stage`; counted from the start of the stage, so a reload does not restart it, and it is not a time limit), the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), the [cost](#cost), a preview of the built component, the [attempt tables](#progress-table), the **Event log** and a **Stop run** button.
+Shows the current stage, an activity indicator with the time spent in that stage (`Working, 1 min 5 s in this stage`; counted from the start of the stage, so a reload does not restart it; it is not the run's [time limit](factory.md#configuration), which counts over the whole execution; above it, `Run time: 3 min 5 s of 10 min` shows the time since execution started against that limit), the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), the [cost](#cost), a preview of the built component, the [attempt tables](#progress-table), the **Event log** and a **Stop run** button.
 
 The **Event log** is collapsed until you open it. It lists what the controller reported, in order (`build passed`, `focus-reachable failed (...)`, `Attempt 1: executor edits src/button/button.css`). The agent's own conversation is never shown, apart from the remark before an edit in the [code drawer](#code-drawer). The preview is a sandboxed iframe served from the separate preview port; it appears after the first build. **Stop run** shows "Stopping…" until the controller reports `stopped`.
 
@@ -190,7 +190,7 @@ It reads the files on disk, so after `npm run demo -- --overwrite` a reload show
 | --- | --- |
 | Checks passed, awaiting human acceptance | All executed checks passed on the verified commit. Nothing is accepted: press **Accept** or **Decline**; neither is preselected. |
 | Accepted by a human / Declined by a human | The decision you recorded. The panel never publishes anything. |
-| Handed to a human | The attempt limit was reached without passing the checks, or the executor changed nothing in the component for a card with an instruction. In the second case the screen says `The executor changed nothing in the component (exit code …), so the instruction was not carried out and no check was run.`, and there is no **Accept**. |
+| Handed to a human | The attempt limit was reached without passing the checks, the run's time limit expired, or the executor changed nothing in the component for a card with an instruction. When the time limit expired the screen says `The time limit of 600 seconds expired before the run finished. The run is handed to a human.` When nothing was changed the screen says `The executor changed nothing in the component (exit code …), so the instruction was not carried out and no check was run.`, and there is no **Accept**. |
 | Environment error | The checker could not run. This is not a detected defect and says nothing about the component. |
 | Isolation violation | The checker snapshot or the approved digest did not verify; the result cannot be trusted. |
 | Stopped | A human stopped the run; nothing was accepted. |

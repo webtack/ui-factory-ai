@@ -70,7 +70,8 @@ export interface Run {
   card: Card;
   cardHash: string;
   approval: { cardHash: string; approvedAt: string } | null;
-  limits: { maxFixAttempts: number; budgetUsd: number };
+  /** `timeLimitSeconds` is absent on runs recorded before runs had a time limit. */
+  limits: { maxFixAttempts: number; budgetUsd: number; timeLimitSeconds?: number };
   /** Root hash of the checker the run is pinned to. */
   checkerDigest: string;
   /** `auto` when the controller computed the digest (not a human review), `supplied` when a caller gave it. */
@@ -122,7 +123,8 @@ export interface Results {
   awaitingHumanDecision: boolean;
   accepted: boolean;
   baseSha: string | null;
-  limits: { maxFixAttempts: number; budgetUsd: number };
+  /** `timeLimitSeconds` is absent on runs recorded before runs had a time limit. */
+  limits: { maxFixAttempts: number; budgetUsd: number; timeLimitSeconds?: number };
   previewUrl: string | null;
   /** The folder and files of the component a passed run produced; `null` when there is no result. */
   component: { path: string; files: string[] } | null;

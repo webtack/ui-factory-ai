@@ -10,6 +10,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is req
 | --- | --- | --- |
 | `budgetUsd` | none; required with `claude` | Spending limit of one run, in US dollars (`--budget` or `FACTORY_BUDGET_USD`). With `stub`, which spends nothing, any value is ignored and the run records `0`. |
 | `maxFixAttempts` | `2` | Fix attempts after the first failed check: the initial attempt plus two fixes, then the run is handed to a human. |
+| `timeLimitSeconds` | `600` | Wall-clock limit of one run in seconds, all attempts together (`--time-limit`). Greater than `0`, at most `2147483`. See [Run flow](#run-flow), step 5. |
 | `executor` | `stub` | `stub` (deterministic, no model call) or `claude` (`claude -p`). |
 | `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes outside `evidence/` (the committed demo record, see [demo.md](demo.md)). |
 | `runsDir` | `runs` | Evidence directory (git-ignored). |
@@ -18,7 +19,11 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is req
 | `claudeBin` | `claude` | Claude Code executable. |
 | `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor. It is set in code that calls `loadConfig`; the CLI has no option for it. The `claude` executor's login token is passed without it (see [Login](#login)). |
 
-A run is bounded only by the attempt limit and, with `claude`, the budget. There is no wall-clock limit; a human can stop a run at any time.
+A run is bounded by the attempt limit, the time limit (10 minutes by default) and, with `claude`, the budget. A human can stop a run at any time.
+
+```
+npm run factory -- run --yes --time-limit 120    # hand over to a human after 2 minutes
+```
 
 ## Statuses
 
@@ -29,7 +34,7 @@ A run is bounded only by the attempt limit and, with `claude`, the budget. There
 | `rejected` | A check failed; a fix attempt follows while attempts remain. |
 | `passed-awaiting-human` | All executed checks passed. Not accepted yet. |
 | `accepted` / `declined` | The human decision. |
-| `handed-to-human` | The attempt limit was reached, or the card has an instruction and the executor changed nothing in the component. The run's `note` tells the second case. |
+| `handed-to-human` | The attempt limit was reached, the time limit expired, or the card has an instruction and the executor changed nothing in the component. The run's `note` tells the last two cases. |
 | `environment-error` | The checker could not run (exit code 2). Not a defect and not counted as a fix attempt. |
 | `isolation-violation` | The checker snapshot or the approved digest did not verify. |
 | `stopped` | A human stopped the run. |
@@ -43,6 +48,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean (changes under `evidence/`, the demo record, do not count), no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and builds a temporary workspace from it (see [Workspace](#workspace)).
 4. **Attempts.** Each attempt runs the executor in the workspace, then the **controller** restores everything outside the component folder, commits the result in the run's own temporary repository (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. A `claude` run budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
+   The **time limit** (`timeLimitSeconds`) counts from the start of execution, covers all attempts and is recorded in the run's `limits` (the value applied at start); waiting for approval or for the decision does not count. When it expires, the controller logs `time-limit-reached`, ends the running process groups as a stop does, starts no later stage or attempt, and ends the run as `handed-to-human` with the note `The time limit of 600 seconds expired before the run finished.` The interrupted attempt has the verdict `stopped`. A human stop that came first keeps `stopped`, and an isolation violation is still reported first. The configuration of the running controller applies, not the value stored when the run was created.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
    **Nothing changed.** When the card has an instruction and nothing in the component folder differs from the base commit except its `README.md`, there is nothing to check: the checker does not run, no further attempt starts and the run ends as `handed-to-human` with the note `The executor changed nothing in the component (exit code 1), so the instruction was not carried out and no check was run.` The attempt keeps its log and diff, has no report and no verdict (the CLI prints `not checked`). An isolation violation is still reported first. A card without an instruction is checked as it is.
 7. **Verification of the report.** The SHA inside `report.json` must equal the attempt's commit SHA; otherwise the attempt is marked `invalid` and cannot pass.
@@ -234,7 +240,7 @@ npm run factory -- run --executor claude --component button \
   --instruction 'Label the button "Pay" and make it red' --budget 5
 ```
 
-All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
+All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and the time limit for the whole run (raise it with `--time-limit` if a model run needs more than 10 minutes).
 
 ### Login
 

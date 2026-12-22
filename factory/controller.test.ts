@@ -380,6 +380,96 @@ describe('stop', () => {
   });
 });
 
+describe('time limit', () => {
+  /** A process that never finishes by itself; its pid is written to `pidFile`. */
+  const hang = (processes: import('./core/process.ts').ProcessTracker, cwd: string, logFile: string, pidFile: string) =>
+    processes.run({ command: 'sh', args: ['-c', `echo $$ > '${pidFile}'; exec sleep 30`], cwd, env: { PATH: process.env.PATH ?? '' }, logFile });
+  const alive = (pidFile: string): boolean => {
+    try {
+      process.kill(Number(readFileSync(pidFile, 'utf8')), 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('records the default of 600 seconds with the run limits', async () => {
+    const run = await setup(fakeChecker([0])).createRun({ checkerDigest: 'd' });
+    expect(run.limits.timeLimitSeconds).toBe(600);
+  });
+
+  it('records the limit that applies when the run starts', async () => {
+    const id = await approved(setup(fakeChecker([0])));
+    const run = await setup(fakeChecker([0]), undefined, { timeLimitSeconds: 120 }).start(id);
+    expect(run.limits.timeLimitSeconds).toBe(120);
+  });
+
+  it('ends a hanging executor, runs no check and hands the run to a human', async () => {
+    const calls = { n: 0 };
+    const pidFile = join(runsDir, 'executor.pid');
+    const controller = setup(fakeChecker([0], { calls }), async (input) => {
+      await hang(input.processes, input.workspaceDir, input.logFile, pidFile);
+    }, { timeLimitSeconds: 1 });
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('handed-to-human');
+    expect(run.note).toContain('time limit of 1 seconds');
+    expect(run.attempts.map((a) => a.verdict)).toEqual(['stopped']);
+    expect(calls.n).toBe(0);
+    expect(alive(pidFile)).toBe(false);
+    const types = controller.store.events(id).map((e) => e.type);
+    expect(types).toContain('time-limit-reached');
+    expect(types).not.toContain('stop-requested');
+  });
+
+  it('ends a hanging checker, logs no further result and starts no other attempt', async () => {
+    const pidFile = join(runsDir, 'checker.pid');
+    const controller = setup(async (input) => {
+      input.onProgress?.({ id: 'build', status: 'running', reason: null });
+      await hang(input.processes, input.workspaceDir, input.logFile, pidFile);
+      input.onProgress?.({ id: 'build', status: 'failed', reason: 'ended' });
+      return { exitCode: null, command: 'fake', reportDir: input.reportDir, report: null, stopped: true };
+    }, undefined, { timeLimitSeconds: 1 });
+    const id = await approved(controller);
+    const run = await controller.start(id);
+    expect(run.status).toBe('handed-to-human');
+    expect(run.note).toContain('time limit');
+    expect(run.attempts.map((a) => a.verdict)).toEqual(['stopped']);
+    expect(alive(pidFile)).toBe(false);
+    expect(controller.store.events(id).some((e) => e.type === 'check-result')).toBe(false);
+  });
+
+  it('keeps a run stopped when a human stopped it before the limit', async () => {
+    const controller = setup(fakeChecker([0]), async (input) => {
+      await hang(input.processes, input.workspaceDir, input.logFile, join(runsDir, 'stopped.pid'));
+    }, { timeLimitSeconds: 1 });
+    const id = await approved(controller);
+    const running = controller.start(id);
+    await new Promise((r) => setTimeout(r, 300));
+    controller.stop(id);
+    // The process ends long before the limit; wait past it to see that nothing changes afterwards.
+    await running;
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(controller.store.read(id).status).toBe('stopped');
+    expect(controller.store.events(id).some((e) => e.type === 'time-limit-reached')).toBe(false);
+  });
+
+  it('leaves a passed run waiting for the decision after the limit would have expired', async () => {
+    const controller = setup(fakeChecker([0]), undefined, { timeLimitSeconds: 5 });
+    const id = await approved(controller);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await controller.start(id);
+      vi.advanceTimersByTime(10_000);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(controller.store.read(id).status).toBe('passed-awaiting-human');
+    expect(controller.store.events(id).some((e) => e.type === 'time-limit-reached')).toBe(false);
+  });
+});
+
 describe('component registry', () => {
   it('rejects an unsupported component at creation and creates no run', async () => {
     const controller = setup(fakeChecker([0]));
@@ -629,6 +719,20 @@ describe('instruction and an executor that changes nothing', () => {
     const { run: ended, calls } = await run(0, undefined);
     expect(ended.status).toBe('passed-awaiting-human');
     expect(calls.n).toBe(1);
+  });
+
+  it('reports an isolation violation even when the time limit expired in the same attempt', async () => {
+    const config = loadConfig({ repoRoot: repo.dir, runsDir, timeLimitSeconds: 1 });
+    const controller = new FactoryController(config, {
+      checker: fakeChecker([0]),
+      executorFor: () => new StubExecutor(async (input) => {
+        const file = join(snap.snapshotDir, 'lib', 'checks.mjs');
+        chmodSync(file, 0o644);
+        writeFileSync(file, 'export const checks = [];\n');
+        await input.processes.run({ command: 'sleep', args: ['30'], cwd: input.workspaceDir, env: { PATH: process.env.PATH ?? '' }, logFile: input.logFile });
+      }),
+    });
+    expect((await controller.start(await approved(controller))).status).toBe('isolation-violation');
   });
 
   it('still reports an isolation violation first', async () => {

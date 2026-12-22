@@ -5,6 +5,7 @@ import type { Check, RequestedEdit, RunEvent, RunSummary, Status } from './api.t
 import { App } from './App.tsx';
 import { attempt, BUTTON_CHECKS, BUTTON_COMPONENT, checkEvents, fakeClient, fakeServer, makeRun, type FakeServer } from './fake.ts';
 import { RunStore, type EventSourceLike } from './store.ts';
+import { describeEvent } from './wording.ts';
 
 const noStream = (): EventSourceLike => ({ addEventListener: () => {}, close: () => {} });
 
@@ -385,6 +386,16 @@ describe('result screen', () => {
     expect(screen.queryByRole('group', { name: 'Human decision' })).toBeNull();
   });
 
+  it('an expired time limit is named as the reason, not the attempt limit', async () => {
+    const note = 'The time limit of 600 seconds expired before the run finished.';
+    await open(fakeServer('handed-to-human', { run: { attempts: [attempt(1, null, 'stopped')], note } }));
+    const verdict = screen.getByTestId('verdict').textContent;
+    expect(verdict).toContain(note);
+    expect(verdict).not.toMatch(/Attempt limit/);
+    expect(describeEvent({ seq: 1, at: '', type: 'time-limit-reached', data: { timeLimitSeconds: 600 } })).toBe('Time limit of 600 seconds reached');
+    expect(screen.queryByRole('group', { name: 'Human decision' })).toBeNull();
+  });
+
   it('a run without a report says so instead of showing an empty pass', async () => {
     await open(fakeServer('environment-error'));
     expect(screen.getByText('No checker report is available for this run.')).toBeTruthy();
@@ -403,6 +414,17 @@ describe('working state', () => {
     expect(elapsed()).toMatch(/^1 min [56] s$/);
     const before = elapsed();
     await waitFor(() => expect(elapsed()).not.toBe(before), { timeout: 3000 });
+  });
+
+  it('shows the run time against the limit, counted from the start of the run', async () => {
+    const at = new Date(Date.now() - 65_000).toISOString();
+    await open(fakeServer('executing', { run: { limits: { maxFixAttempts: 2, budgetUsd: 0, timeLimitSeconds: 600 } }, events: [{ seq: 1, at, type: 'run-started', data: {} }, started(5)] }));
+    expect(screen.getByTestId('run-time').textContent).toMatch(/^Run time: 1 min [56] s of 10 min$/);
+  });
+
+  it('shows no run time for a run without a recorded limit', async () => {
+    await open(fakeServer('executing', { events: [{ seq: 1, at: new Date().toISOString(), type: 'run-started', data: {} }] }));
+    expect(screen.queryByTestId('run-time')).toBeNull();
   });
 
   it('lists what the executor does, by action and file', async () => {

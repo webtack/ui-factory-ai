@@ -23,6 +23,8 @@ Options:
   --budget <usd>           Spending limit of one run (or FACTORY_BUDGET_USD). Required with --executor claude
                            only; the stub spends nothing and ignores it.
   --max-fix <n>            Fix attempts after the first failed check (default 2).
+  --time-limit <seconds>   Wall-clock limit of one run, all attempts together (default 600). When it expires,
+                           the running processes are ended and the run is handed to a human.
   --repo <dir>             Checkout to run from (default .).
   --runs <dir>             Evidence directory (default runs).
   --port <n>               API port (serve).
@@ -62,7 +64,7 @@ async function main(argv: string[]): Promise<number> {
       options: {
         'checker-digest': { type: 'string' }, budget: { type: 'string' },
         component: { type: 'string' }, instruction: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
-        'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
+        'max-fix': { type: 'string' }, 'time-limit': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
   } catch (error) {
@@ -83,6 +85,7 @@ async function main(argv: string[]): Promise<number> {
       budgetUsd: budget === undefined ? undefined : Number(budget),
       executor: values.executor,
       maxFixAttempts: values['max-fix'] === undefined ? undefined : Number(values['max-fix']),
+      timeLimitSeconds: values['time-limit'] === undefined ? undefined : Number(values['time-limit']),
       repoRoot: values.repo,
       runsDir: values.runs,
       port: values.port === undefined ? undefined : Number(values.port),

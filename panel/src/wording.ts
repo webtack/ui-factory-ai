@@ -83,6 +83,7 @@ export function describeEvent(event: RunEvent): string {
     case 'preview-ready': return `Attempt ${text(d.attempt)}: preview is ready`;
     case 'attempt-invalid': return `Attempt ${text(d.attempt)} is invalid: ${text(d.reason)}`;
     case 'attempt-limit-reached': return `Attempt limit reached after ${text(d.attempts)} attempts`;
+    case 'time-limit-reached': return `Time limit of ${text(d.timeLimitSeconds)} seconds reached`;
     case 'isolation-violation': return `Isolation violation on attempt ${text(d.attempt)}`;
     case 'start-refused': return `Start refused: ${text(d.reason)}`;
     case 'stop-requested': return 'Stop requested';

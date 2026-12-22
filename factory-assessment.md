@@ -12,7 +12,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | Approval gate | A human approves one card version by its hash; editing the card voids the approval. | `factory/core/approval.ts`, `factory/core/approval.test.ts`, `evidence/approval.json` |
 | Independent checker | A Playwright and axe-core run on a built page; exact counter values, Tab focus, Enter/Space, disabled state, form safety. | `checker/`, [docs/checker.md](docs/checker.md), `openspec/specs/acceptance-checker/spec.md` |
 | Isolation by snapshot and hash | The checker is exported read-only from a pinned commit, hashed, verified before and after the executor; a human-approved digest is a separate input. | `factory/isolation/`, `factory/isolation/tamper.test.ts`, [docs/isolation.md](docs/isolation.md), `evidence/attempts/1/isolation-record.json` |
-| Controller and limits | A state machine decides transitions; the initial attempt plus two fixes, a per-run budget for the `claude` executor, a stop action; "done" from the executor changes nothing. | `factory/core/states.ts`, `factory/controller.ts`, `factory/controller.test.ts`, [docs/factory.md](docs/factory.md) |
+| Controller and limits | A state machine decides transitions; the initial attempt plus two fixes, a run time limit, a per-run budget for the `claude` executor, a stop action; "done" from the executor changes nothing. | `factory/core/states.ts`, `factory/controller.ts`, `factory/controller.test.ts`, [docs/factory.md](docs/factory.md) |
 | Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `evidence/demo.md`, `evidence/attempts/1/sha.txt`, `evidence/attempts/2/sha.txt`, `evidence/attempts/1/report/report.json`, `evidence/attempts/2/report/report.json` |
 | Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `evidence/run.json` |
 
@@ -56,7 +56,7 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 | --- | --- | --- |
 | 3.1 A controller determines transitions | 2 | `factory/core/states.test.ts` ("rejects every transition that is not in the legal list", "does not let approved go straight to accepted"). In `evidence/run.json` attempt 1 the executor exited `0` yet the status was `rejected`. |
 | 3.2 Cheap checks go first | 1 | The checker builds first; when the build fails, the browser checks are `not-run` (`checker/lib/main.mjs`). There is no paid reviewer to protect, and format and type checks are not part of the checker. |
-| 3.3 Limit time, attempts and budget | 1 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). **There is no time limit** (see Limits). |
+| 3.3 Limit time, attempts and budget | 2 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Time: 10 minutes per run by default; `factory/controller.test.ts` ("ends a hanging executor, runs no check and hands the run to a human", "ends a hanging checker, logs no further result and starts no other attempt"). Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). |
 
 ## 4. Verification
 
@@ -116,7 +116,6 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 ## Limits and not implemented
 
 - **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded demo run uses the `stub` executor, so no model was called. A run with the `claude` executor is not committed; it is shown in the video demo.
-- **No time limit.** The task card ([docs/project-card.md](docs/project-card.md)) planned 30 minutes per run; the approved specs bound a run by attempts and budget only (`openspec/specs/factory-run-control/spec.md`), and the specs win.
 - **No visual comparison.** The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported.
 - **The instruction is not verified automatically.** A run can pass every check without doing what the order's free text asked. The default `stub` executor cannot act on it, so an instruction is refused with it, and a run whose executor changed nothing in the component (a README does not count) is handed to a human unchecked; that a file changed does not show the instruction was followed. A human compares the result with the instruction before accepting.
 - **No independent reviewer role** and no second model.
