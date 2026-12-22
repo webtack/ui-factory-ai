@@ -2,14 +2,14 @@
 
 > **Seeded defect.** The defective button (a `div` with a click handler, no keyboard support) was written by hand on the branch `demo/defect` and injected by a scripted stub executor. It is not an agent mistake. The checker and its snapshot are the real ones in both attempts.
 
-Run `run-20261222-150748-a5e665`, final status `passed-awaiting-human`. The demo never accepts a run: a human decides.
+Run `run-20261222-154314-f2adae`, final status `passed-awaiting-human`. The demo never accepts a run: a human decides.
 Command: `npm run demo -- --overwrite`
 
 ## Attempt 1: Defective version (div button)
 
 - Source: `demo/defect` @ `c018f872afa5699951589e29ca191709fe80aa19`
-- Verified commit: `f56dbfe77f19ab1e6009aebfcb2745f16c138fd3`
-- Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-150748-a5e665/attempts/1/report`
+- Verified commit: `f98f869bc0a193db00ad496777c03f3f21611f0a`
+- Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/1/report`
 - Checker exit code: 1
 - Verdict: failed
 - Failed checks: `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`
@@ -19,9 +19,9 @@ Command: `npm run demo -- --overwrite`
 
 ## Attempt 2: Corrected version (native button)
 
-- Source: `HEAD` @ `8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2`
-- Verified commit: `651535593dde24db28e0fa720a3c9b449d9516ea`
-- Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-150748-a5e665/attempts/2/report`
+- Source: `HEAD` @ `d4ab4f3bb3d8f0cd756929f293013739ed88546a`
+- Verified commit: `4d53f5cf2a8e728c04222bb1a3c55cd30473dc59`
+- Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/2/report`
 - Checker exit code: 0
 - Verdict: passed
 - Failed checks: none

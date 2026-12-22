@@ -3,12 +3,12 @@
   "exitCode": 1,
   "component": "button",
   "commit": {
-    "sha": "f56dbfe77f19ab1e6009aebfcb2745f16c138fd3",
+    "sha": "f98f869bc0a193db00ad496777c03f3f21611f0a",
     "dirty": false
   },
-  "command": "node checker/run.mjs --component button --target <tmp>/factory-ws-FXIvCp/workspace --out <repo>/runs/run-20261222-150748-a5e665/attempts/1/report",
-  "startedAt": "2026-12-22T15:07:49.307Z",
-  "finishedAt": "2026-12-22T15:07:50.336Z",
+  "command": "node checker/run.mjs --component button --target <tmp>/factory-ws-12xlwS/workspace --out <repo>/runs/run-20261222-154314-f2adae/attempts/1/report",
+  "startedAt": "2026-12-22T15:43:14.658Z",
+  "finishedAt": "2026-12-22T15:43:15.652Z",
   "checks": [
     {
       "id": "build",

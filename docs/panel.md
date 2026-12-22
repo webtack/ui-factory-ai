@@ -125,7 +125,7 @@ Compared with attempt 1
 
 - A file opens only once its attempt is committed, which happens when the executor has finished. Until then the row only names the file.
 - It shows what was kept, not what was asked for. A refused or discarded edit does not appear; if the attempt left the file unchanged, the drawer says so. The requested content stays in the run's `edits.jsonl`.
-- Runs recorded without `full.patch`, including the committed `evidence/`, say that the whole file was not recorded. **Show diff** still shows the change.
+- Runs recorded without `full.patch` say that the whole file was not recorded. **Show diff** still shows the change.
 
 **Executor said** quotes the last message the executor wrote before each edit of the file, in the order of the edits and each distinct one once. It quotes the executor as written, so it may be in another language, be wrong, or be about an earlier step, for example when it read files after writing it. The `stub` executor and runs recorded before remarks were kept have none. A remark that was too long is shown in part, and the drawer says so.
 
