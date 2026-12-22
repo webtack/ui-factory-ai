@@ -181,7 +181,7 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `GET /runs/:id/results`: status, attempts, checker reports and `component` (`{path, files}` of a passed run, else `null`)
  * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
  * - `GET /runs/:id/attempts/:n/diff`, `GET /runs/:id/attempts/:n/evidence/:file`: read-only evidence as text
- * - `GET /runs/:id/attempts/:n/edits/:k`: requested edit `k` of an attempt, `{edit, path, old, new, cut}`
+ * - `GET /runs/:id/attempts/:n/edits/:k`: requested edit `k` of an attempt, `{edit, path, old, new, cut}`, with `remark` and `remarkCut` when recorded
  * - `GET /runs/:id/code/check/:checkId`, `GET /runs/:id/code/executor`: `{path, content}` of the code at the
  *   run's base commit (404 when it is not available)
  * - `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`: the record in

@@ -51,7 +51,7 @@ The factory does not compare screenshots: there is no reference-image mechanism,
 
 Shows the current stage, an activity indicator with the time spent in that stage (`Working, 1 min 5 s in this stage`; counted from the start of the stage, so a reload does not restart it, and it is not a time limit), the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), the [cost](#cost), a preview of the built component, the [attempt tables](#progress-table), the **Event log** and a **Stop run** button.
 
-The **Event log** is collapsed until you open it. It lists what the controller reported, in order (`build passed`, `focus-reachable failed (...)`, `Attempt 1: executor edits src/button/button.css`). The agent's own conversation is never shown. The preview is a sandboxed iframe served from the separate preview port; it appears after the first build. **Stop run** shows "Stopping…" until the controller reports `stopped`.
+The **Event log** is collapsed until you open it. It lists what the controller reported, in order (`build passed`, `focus-reachable failed (...)`, `Attempt 1: executor edits src/button/button.css`). The agent's own conversation is never shown, apart from the remark before an edit in the [code drawer](#code-drawer). The preview is a sandboxed iframe served from the separate preview port; it appears after the first build. **Stop run** shows "Stopping…" until the controller reports `stopped`.
 
 ### 4. Result
 
@@ -101,14 +101,16 @@ The Run and Result screens show the same view: **one table per started attempt**
 
 #### Code drawer
 
-The file name in a row is a button that opens its code in a drawer on the right, with highlighting and line numbers. The tables keep updating while it is open. **Close** or `Escape` closes it.
+The file name in a row is a button that opens its code in a drawer on the right, with highlighting; a source file or a task also has line numbers. The tables keep updating while it is open. **Close** or `Escape` closes it.
 
 | Row | The drawer shows |
 |---|---|
 | A check | The file of that check only (`build` is its definition and the function that runs the build). |
 | Executor started | The executor's adapter code, and **Show the task of attempt N** for the task it was given. |
-| edits | What the executor **asked** to replace and to write. An edit can be refused or discarded; the attempt's diff shows what was kept. |
+| edits | What the executor **asked** to change, as one diff: removed lines marked `-`, added lines marked `+`, unchanged lines unmarked. For a whole-file write every line is marked `+`. Under **Executor said**, the last message the executor wrote before the edit, when there is one. An edit can be refused or discarded; the attempt's diff shows what was kept. |
 | reads, searches | Nothing: the row only names the file. |
+
+**Executor said** quotes the executor as written, so it may be in another language, be wrong, or be about an earlier step, for example when it read files after writing it. The `stub` executor and runs recorded before remarks were kept have none. A remark or content that was too long is shown in part, and the drawer says which.
 
 Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. Edits of runs recorded before requested edits were kept cannot be opened. Neither can the check code of runs recorded before each check had its own file.
 

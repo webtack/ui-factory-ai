@@ -8,6 +8,9 @@ export const EDITS_FILE = 'edits.jsonl';
 /** Most bytes of content (`old` and `new` together) kept for one step. */
 export const EDIT_LIMIT_BYTES = 200 * 1024;
 
+/** Most bytes of the executor's remark kept for one step; apart from {@link EDIT_LIMIT_BYTES}. */
+export const REMARK_LIMIT_BYTES = 4 * 1024;
+
 /** One line of `edits.jsonl`: what one edit or write step asked for. */
 export interface EditRecord extends RequestedEdit {
   /** Number of the record within the attempt, from 1; the activity event names it. */
@@ -16,6 +19,8 @@ export interface EditRecord extends RequestedEdit {
   path: string;
   /** True when `old` or `new` was shortened to fit {@link EDIT_LIMIT_BYTES}. */
   cut: boolean;
+  /** True when `remark` was shortened to fit {@link REMARK_LIMIT_BYTES}; absent without a remark. */
+  remarkCut?: boolean;
 }
 
 /** The start of `text` in at most `bytes` bytes of UTF-8, never ending inside a character. */
@@ -29,7 +34,8 @@ function head(text: string, bytes: number): string {
 
 /**
  * Appends one requested edit to the attempt's evidence, cut to {@link EDIT_LIMIT_BYTES}. When both texts are
- * long, each keeps half; a short one leaves its share to the other.
+ * long, each keeps half; a short one leaves its share to the other. A remark is cut to
+ * {@link REMARK_LIMIT_BYTES} on its own, so it never takes room from the content.
  *
  * @example
  * appendEdit('runs/run-1/attempts/1', 1, 'src/button/button.css', { old: 'blue', new: 'red' });
@@ -39,6 +45,10 @@ export function appendEdit(attemptDir: string, edit: number, path: string, reque
   const old = requested.old === null ? null : head(requested.old, Math.max(EDIT_LIMIT_BYTES / 2, EDIT_LIMIT_BYTES - newBytes));
   const written = head(requested.new, EDIT_LIMIT_BYTES - Buffer.byteLength(old ?? ''));
   const record: EditRecord = { edit, path, old, new: written, cut: old !== requested.old || written !== requested.new };
+  if (requested.remark !== undefined) {
+    record.remark = head(requested.remark, REMARK_LIMIT_BYTES);
+    record.remarkCut = record.remark !== requested.remark;
+  }
   appendFileSync(join(attemptDir, EDITS_FILE), `${JSON.stringify(record)}\n`);
 }
 

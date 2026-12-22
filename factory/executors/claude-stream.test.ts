@@ -57,6 +57,17 @@ describe('Claude Code stream reader', () => {
     expect(result.activity.map((a) => a.requested)).toEqual([{ old: 'x', new: 'y' }, { old: null, new: 'z' }, undefined, undefined]);
   });
 
+  it('passes the last message before an edit as its remark, and ignores blank blocks', () => {
+    const say = (...content: object[]): string => JSON.stringify({ type: 'assistant', message: { content } });
+    const edit = toolUse('Edit', { file_path: '/workspace/a', old_string: 'x', new_string: 'y' });
+    const remarks = (lines: string[]) => read(lines).activity.map((a) => a.requested?.remark);
+
+    expect(remarks([say({ type: 'thinking', thinking: 'Recolor it.' }), edit, say({ type: 'text', text: '  ' }), say({ type: 'thinking', thinking: '' }), edit]))
+      .toEqual(['Recolor it.', 'Recolor it.']);
+    expect(remarks([say({ type: 'text', text: 'First.' }), edit, say({ type: 'text', text: 'Second.' }), edit])).toEqual(['First.', 'Second.']);
+    expect(read([edit]).activity[0].requested).toEqual({ old: 'x', new: 'y' });
+  });
+
   it('drops a path outside the workspace and keeps the action', () => {
     const result = read([toolUse('Read', { file_path: '/etc/passwd' }), toolUse('Write', { file_path: '../x' }), toolUse('Grep', { path: '/workspace', pattern: 'secret' })]);
     expect(result.activity).toEqual([{ action: 'read', path: null }, { action: 'edit', path: null }, { action: 'search', path: '.' }]);

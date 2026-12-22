@@ -35,11 +35,13 @@ export interface RequestedEdit {
   /** Text to be replaced; `null` when the whole file is written. */
   old: string | null;
   new: string;
+  /** The last message the executor wrote before this call in the same attempt; absent when it wrote none. */
+  remark?: string;
 }
 
 /**
- * One file action of a working executor. It carries no agent message. Only `requested` holds file content; the
- * controller stores it apart from the event log.
+ * One file action of a working executor. Only `requested` holds file content and an agent message (the remark);
+ * the controller stores it apart from the event log.
  */
 export interface ExecutorActivity {
   action: 'read' | 'search' | 'edit';

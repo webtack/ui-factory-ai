@@ -124,6 +124,10 @@ export interface RequestedEdit {
   new: string;
   /** True when the content was too long and was shortened. */
   cut: boolean;
+  /** The last message the executor wrote before the edit; absent when there was none or it was not recorded. */
+  remark?: string;
+  /** True when the remark was too long and was shortened. */
+  remarkCut?: boolean;
 }
 
 /** One line of the run's event log. */

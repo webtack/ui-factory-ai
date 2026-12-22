@@ -113,4 +113,10 @@ button.link.file { font: inherit; text-decoration: underline; }
 pre.code { max-height: 70vh; }
 pre.code span { display: inline; min-width: 0; }
 pre.code .line { display: block; min-width: max-content; }
+/* A diff line says what happened with its mark; the background only helps the eye. */
+pre.code .diff-line { display: block; min-width: max-content; }
+pre.code .diff-line.removed { background: rgb(255 147 147 / .13); }
+pre.code .diff-line.added { background: rgb(114 228 189 / .13); }
+pre.code .mark { color: var(--muted); user-select: none; }
+.remark { margin: .5rem 0 .75rem; padding: .1rem .9rem; border-left: 4px solid var(--link); white-space: pre-wrap; overflow-wrap: anywhere; }
 pre.code .line::before { content: attr(data-line); display: inline-block; width: 3.5ch; margin-right: 1.5ch; text-align: right; color: var(--muted); user-select: none; }

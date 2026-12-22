@@ -152,8 +152,8 @@ describe('local API', () => {
     const id = await approvedRun();
     await call('POST', `/runs/${id}/start`);
     await waitFor(id, 'passed-awaiting-human');
-    appendEdit(join(runsDir, id, 'attempts', '1'), 1, 'src/button/note.txt', { old: null, new: 'changed' });
-    expect((await call('GET', `/runs/${id}/attempts/1/edits/1`)).body).toMatchObject({ path: 'src/button/note.txt', new: 'changed', cut: false });
+    appendEdit(join(runsDir, id, 'attempts', '1'), 1, 'src/button/note.txt', { old: null, new: 'changed', remark: 'Note the change.' });
+    expect((await call('GET', `/runs/${id}/attempts/1/edits/1`)).body).toMatchObject({ path: 'src/button/note.txt', new: 'changed', cut: false, remark: 'Note the change.', remarkCut: false });
     expect((await call('GET', `/runs/${id}/attempts/1/edits/2`)).status).toBe(404);
 
     const file = 'checker/components/button/checks/focus-reachable.mjs';

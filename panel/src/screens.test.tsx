@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Check, RunEvent, Status } from './api.ts';
+import type { Check, RequestedEdit, RunEvent, Status } from './api.ts';
 import { App } from './App.tsx';
 import { attempt, BUTTON_CHECKS, BUTTON_COMPONENT, checkEvents, fakeClient, fakeServer, makeRun, type FakeServer } from './fake.ts';
 import { RunStore, type EventSourceLike } from './store.ts';
@@ -657,12 +657,50 @@ describe('code drawer', () => {
     await open(server);
     await openCode(/code of edit 1 in attempt 1/);
     const panel = await drawer(/Edit 1 of attempt 1/);
-    expect((await within(panel).findByLabelText('Asked to replace')).textContent).toBe('<div>\n');
-    expect(within(panel).getByLabelText('Asked to write').textContent).toBe('<img src=x onerror=alert(1)>\n');
+    expect((await within(panel).findByLabelText('Requested change')).textContent).toBe('- <div>\n+ <img src=x onerror=alert(1)>\n');
     expect(panel.querySelector('img')).toBeNull();
     expect(panel.textContent).toContain('shows what was kept');
     await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  /** Opens the drawer of one recorded edit. */
+  async function openEdit(edit: Omit<RequestedEdit, 'path' | 'cut'> & { cut?: boolean }) {
+    await open(fakeServer('executing', {
+      run: { attempts: [attempt(1, null, null)] },
+      events: events(['executor-activity', { attempt: 1, action: 'edit', path: 'a.tsx', edit: 1 }]),
+      edits: { '1/1': { path: 'a.tsx', cut: false, ...edit } },
+    }));
+    await openCode(/code of edit 1 in attempt 1/);
+    const panel = await drawer(/Edit 1 of attempt 1/);
+    return { panel, diff: (await within(panel).findByLabelText('Requested change')).textContent };
+  }
+
+  it('marks removed and added lines and leaves unchanged ones as context', async () => {
+    const { panel, diff } = await openEdit({ old: 'a\nb\nc', new: 'a\nB\nc\nd\n' });
+    expect(diff).toBe('  a\n- b\n+ B\n  c\n+ d\n');
+    expect(panel.textContent).not.toContain('Executor said');
+  });
+
+  it('marks every line of a written file as added and says so', async () => {
+    const { panel, diff } = await openEdit({ old: null, new: 'x\ny\n' });
+    expect(diff).toBe('+ x\n+ y\n');
+    expect(panel.textContent).toContain('Asked to write the whole file');
+  });
+
+  it('shows the remark as the executor\'s words, as text, beside the notice', async () => {
+    const { panel } = await openEdit({ old: 'a', new: 'b', remark: 'Change <b>a</b>.', remarkCut: false });
+    expect(panel.textContent).toContain('Executor said');
+    expect(panel.querySelector('blockquote')!.textContent).toBe('Change <b>a</b>.');
+    expect(panel.querySelector('blockquote b')).toBeNull();
+    expect(panel.textContent).toContain('shows what was kept');
+    expect(panel.textContent).not.toContain('shown only in part');
+  });
+
+  it('notes a cut remark and cut content each', async () => {
+    const { panel } = await openEdit({ old: 'a', new: 'b', cut: true, remark: 'Long', remarkCut: true });
+    expect(panel.textContent).toContain('The content was too long');
+    expect(panel.textContent).toContain('The remark was too long');
   });
 
   it('shows an error and no empty content when the code cannot be read', async () => {

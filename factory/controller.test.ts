@@ -339,7 +339,7 @@ describe('requested edits', () => {
   it('stores the content apart from the event log, which only names the record', async () => {
     const controller = setup(fakeChecker([0]), (input) => {
       input.onActivity?.({ action: 'read', path: 'src/button/button.css' });
-      input.onActivity?.({ action: 'edit', path: 'src/button/button.css', requested: { old: 'SECRET-OLD', new: 'SECRET-NEW' } });
+      input.onActivity?.({ action: 'edit', path: 'src/button/button.css', requested: { old: 'SECRET-OLD', new: 'SECRET-NEW', remark: 'SECRET-REMARK' } });
       input.onActivity?.({ action: 'edit', path: null });
     });
     const id = await approved(controller);
@@ -347,7 +347,7 @@ describe('requested edits', () => {
     const activity = controller.store.events(id).filter((e) => e.type === 'executor-activity').map((e) => e.data.edit);
     expect(activity).toEqual([undefined, 1, undefined]);
     expect(JSON.stringify(controller.store.events(id))).not.toContain('SECRET');
-    expect(readEdit(join(controller.store.dir(id), 'attempts', '1'), 1)).toMatchObject({ path: 'src/button/button.css', old: 'SECRET-OLD', new: 'SECRET-NEW' });
+    expect(readEdit(join(controller.store.dir(id), 'attempts', '1'), 1)).toMatchObject({ path: 'src/button/button.css', old: 'SECRET-OLD', new: 'SECRET-NEW', remark: 'SECRET-REMARK', remarkCut: false });
   });
 });
 

@@ -120,10 +120,12 @@ While `claude` works, the factory reads its streamed output and adds one `execut
 For every edit or write inside the workspace the controller also records what was asked to change, in `attempts/<n>/edits.jsonl`, and the event names the record with `"edit": <number>`:
 
 ```json
-{"edit":1,"path":"src/button/button.css","old":"  background: #1d4ed8;","new":"  background: #b91c1c;","cut":false}
+{"edit":1,"path":"src/button/button.css","old":"  background: #1d4ed8;","new":"  background: #b91c1c;","cut":false,"remark":"The card asks for a red button, so I change the background.","remarkCut":false}
 ```
 
 `old` is `null` when a whole file is written. At most 200 KB of content is kept per step; `cut` is `true` when something was left out. This is the request, not the result: an edit can be refused or later discarded, and the attempt's `diff.patch` shows what was kept. Reads, searches and paths outside the workspace record no content.
+
+`remark` is the executor's last message before that call in the same attempt: the latest non-blank `text` or `thinking` block of the stream. It stays current until the executor writes another one, so edits made in one go share it, and it may speak about an earlier step than this edit. At most 4 KB of it is kept, apart from the 200 KB of content; `remarkCut` is `true` when something was left out. Both fields are absent when the executor wrote nothing before the edit, and in runs recorded before the remark was kept.
 
 When the executor returns, the attempt in `run.json` gets `usage`:
 
@@ -269,7 +271,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | `GET /runs/:id/events?after=N` | Replay of the event log. |
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
 | `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |
-| `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`; `404` when there is none. |
+| `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`, with `remark` and `remarkCut` when recorded; `404` when there is none. |
 | `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content}`. The file holds only that check: `checker/components/<component>/checks/<checkId>.mjs`, or `checker/lib/checks/<checkId>.mjs` for `build` and the shared checks. `404` for a run recorded when checks did not have their own files. |
 | `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape. `404` before the executor started. |
 | `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`, `/demo/attempts/:n/edits/:k`, `/demo/code/...` | The same for the [demo record](demo.md) in `evidence/`; `404` when there is none. |

@@ -6,8 +6,8 @@ import type { ExecutorActivity, ExecutorUsage, RequestedEdit, TokenUsage } from 
  * `fixtures/claude-stream.jsonl`). The format belongs to the CLI and may change, so anything that is not
  * understood is ignored: it produces no activity and leaves the usage `unknown`.
  *
- * Used from the stream: `tool_use` blocks of `assistant` messages (the file actions and the requested edits), and the final `result`
- * message (`total_cost_usd`, `usage`, `result`).
+ * Used from the stream: `tool_use` blocks of `assistant` messages (the file actions and the requested edits), their `text` and
+ * `thinking` blocks (the remark kept with a requested edit), and the final `result` message (`total_cost_usd`, `usage`, `result`).
  */
 
 /** Tool name to action; other tools are not file actions. */
@@ -44,6 +44,12 @@ function requestedEdit(tool: unknown, input: Record<string, unknown>): Requested
   return { old: input.old_string, new: input.new_string };
 }
 
+/** The message of a `text` or `thinking` block, or `undefined` for other blocks and blank ones. */
+function messageOf(block: Record<string, unknown>): string | undefined {
+  const text = block.type === 'text' ? block.text : block.type === 'thinking' ? block.thinking : undefined;
+  return typeof text === 'string' && text.trim() ? text : undefined;
+}
+
 /** Cost and token counts of a `result` message; `unknown` when it names no cost. */
 function usageOf(result: Record<string, unknown>): ExecutorUsage {
   const costUsd = count(result.total_cost_usd);
@@ -68,6 +74,8 @@ function usageOf(result: Record<string, unknown>): ExecutorUsage {
  */
 export function createStreamReader(workspaceDir: string, onActivity?: (activity: ExecutorActivity) => void) {
   let summary: StreamSummary = { usage: { status: 'unknown' }, answer: null };
+  // The latest message; it stays current until the next one, so edits made in one go share it.
+  let remark: string | undefined;
   return {
     /** Takes one output line. */
     line(line: string): void {
@@ -85,14 +93,16 @@ export function createStreamReader(workspaceDir: string, onActivity?: (activity:
       }
       if (message.type !== 'assistant' || !isObject(message.message) || !Array.isArray(message.message.content)) return;
       for (const block of message.message.content) {
-        if (!isObject(block) || block.type !== 'tool_use') continue;
+        if (!isObject(block)) continue;
+        remark = messageOf(block) ?? remark;
+        if (block.type !== 'tool_use') continue;
         const action = Object.hasOwn(ACTIONS, String(block.name)) ? ACTIONS[String(block.name)] : undefined;
         if (!action) continue;
         const input = isObject(block.input) ? block.input : {};
         const path = insideWorkspace(workspaceDir, input.file_path ?? input.path);
         // Content of a path outside the workspace is never passed on.
         const requested = path === null ? undefined : requestedEdit(block.name, input);
-        onActivity?.({ action, path, ...(requested ? { requested } : {}) });
+        onActivity?.({ action, path, ...(requested ? { requested: { ...requested, ...(remark ? { remark } : {}) } } : {}) });
       }
     },
     /** What was reported so far. */

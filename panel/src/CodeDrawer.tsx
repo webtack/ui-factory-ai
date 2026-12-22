@@ -1,3 +1,4 @@
+import { diffLines } from 'diff';
 import { useEffect, useRef, useState } from 'react';
 import type { RequestedEdit, Source } from './api.ts';
 import type { LoadEvidence } from './EvidenceViewer.tsx';
@@ -31,24 +32,72 @@ function useLoaded<T>(load: () => Promise<T>): { value: T | null; error: string 
   return state;
 }
 
-/**
- * Code with line numbers and highlighting, as text. Until the highlighter
- * has loaded, and if it cannot, the code is shown uncolored.
- */
-function Code({ content, path, label }: { content: string; path: string; label: string }) {
+/** The colored tokens of `content`, or `null` until the highlighter has loaded and when it cannot color it. */
+function useTokens(content: string, path: string): Token[][] | null {
   const [tokens, setTokens] = useState<Token[][] | null>(null);
   useEffect(() => {
     let current = true;
     highlight(content, path).then((lines) => current && setTokens(lines), () => {});
     return () => { current = false; };
   }, [content, path]);
+  return tokens;
+}
 
+/** One line as text, colored when its tokens are known. */
+const colored = (line: string, tokens: Token[] | undefined) =>
+  tokens ? tokens.map((t, i) => <span key={i} style={{ color: t.color }}>{t.content}</span>) : line;
+
+/** Code with line numbers and highlighting, as text. */
+function Code({ content, path, label }: { content: string; path: string; label: string }) {
+  const tokens = useTokens(content, path);
   const lines = content.replace(/\n$/, '').split('\n');
   return (
     <pre tabIndex={0} className="code" aria-label={label}>
       {lines.map((line, i) => (
         <span key={i} className="line" data-line={i + 1}>
-          {tokens?.[i] ? tokens[i].map((t, j) => <span key={j} style={{ color: t.color }}>{t.content}</span>) : line}
+          {colored(line, tokens?.[i])}
+          {'\n'}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
+/** `text` without its final newline, and its lines; empty text has none. */
+function side(text: string): { content: string; lines: string[] } {
+  const content = text.replace(/\n$/, '');
+  return { content, lines: text === '' ? [] : content.split('\n') };
+}
+
+/**
+ * The change from `before` to `after` as one highlighted diff by line: `-` removed, `+` added, unchanged lines
+ * unmarked. Each side is highlighted on its own, so the grammar never reads mixed code. There are no line
+ * numbers, because the texts are fragments of a file.
+ */
+function Diff({ before, after, path, label }: { before: string; after: string; path: string; label: string }) {
+  const old = side(before);
+  const next = side(after);
+  const oldTokens = useTokens(old.content, path);
+  const newTokens = useTokens(next.content, path);
+  // Every line ends with a newline here, so that a missing final one is not a change.
+  const parts = diffLines(old.lines.map((l) => `${l}\n`).join(''), next.lines.map((l) => `${l}\n`).join(''));
+
+  let o = 0;
+  let n = 0;
+  const rows = parts.flatMap((part) =>
+    side(part.value).lines.map(() => {
+      if (part.removed) return { mark: '-', kind: 'removed', line: old.lines[o], tokens: oldTokens?.[o++] };
+      if (part.added) return { mark: '+', kind: 'added', line: next.lines[n], tokens: newTokens?.[n++] };
+      o++;
+      return { mark: ' ', kind: 'same', line: next.lines[n], tokens: newTokens?.[n++] };
+    }),
+  );
+  return (
+    <pre tabIndex={0} className="code" aria-label={label}>
+      {rows.map((row, i) => (
+        <span key={i} className={`diff-line ${row.kind}`}>
+          <span className="mark">{row.mark} </span>
+          {colored(row.line, row.tokens)}
           {'\n'}
         </span>
       ))}
@@ -86,14 +135,15 @@ function EditView({ code, attempt, edit }: { code: LoadCode; attempt: number; ed
     <>
       <p className="notice">This is what the executor asked to change. The diff of attempt {attempt} shows what was kept.</p>
       {value.cut && <p className="notice warn">The content was too long and is shown only in part.</p>}
-      {value.old !== null && (
+      {value.remark && (
         <>
-          <h4>Asked to replace</h4>
-          <Code content={value.old} path={value.path} label="Asked to replace" />
+          <h4>Executor said</h4>
+          <blockquote className="remark">{value.remark}</blockquote>
+          {value.remarkCut && <p className="notice warn">The remark was too long and is shown only in part.</p>}
         </>
       )}
-      <h4>{value.old === null ? 'Asked to write the whole file' : 'Asked to write'}</h4>
-      <Code content={value.new} path={value.path} label="Asked to write" />
+      <h4>{value.old === null ? 'Asked to write the whole file' : 'Asked to change'}</h4>
+      <Diff before={value.old ?? ''} after={value.new} path={value.path} label="Requested change" />
     </>
   );
 }
