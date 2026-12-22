@@ -25,4 +25,4 @@
 ## 5. Integration
 
 - [x] 5.1 Build the panel and run `npm run test:e2e -w panel`; verify it passes with the removed elements asserted absent.
-- [ ] 5.2 Run one real panel run with `--executor claude` and verify that activity appears while the executor works and the cost is shown.
+- [x] 5.2 Run one real panel run with `--executor claude` and verify that activity appears while the executor works and the cost is shown.
