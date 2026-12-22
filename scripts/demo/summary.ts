@@ -19,7 +19,8 @@ export interface SummaryAttempt {
 }
 
 /**
- * Writes `demo.md` into the run directory and returns its path.
+ * Writes `demo.md` into the run directory and returns its path. The text does not name the run: the run id in the
+ * checker commands is written as `<run-id>`, because the run directory is local and git-ignored.
  *
  * The summary states that the defect was seeded and gives, for every attempt, the source SHA, the verified SHA,
  * the exact checker command, the exit code, the verdict, the failed and not-run checks and the checker manifest
@@ -54,7 +55,7 @@ export function writeDemoSummary(input: {
       '',
       `- Source: \`${a.sourceName}\` @ \`${a.sourceSha}\``,
       `- Verified commit: \`${record.sha}\``,
-      `- Checker command: \`${record.checkerCommand ?? 'checker did not run'}\``,
+      `- Checker command: \`${record.checkerCommand?.replaceAll(run.id, '<run-id>') ?? 'checker did not run'}\``,
       `- Checker exit code: ${record.checkerExitCode}`,
       `- Verdict: ${record.verdict}`,
       `- Failed checks: ${ids(a.number, 'failed')}`,
@@ -70,7 +71,7 @@ export function writeDemoSummary(input: {
     '',
     `> **Seeded defect.** ${input.seededDefectNote}`,
     '',
-    `Run \`${run.id}\`, final status \`${run.status}\`. The demo never accepts a run: a human decides.`,
+    `Final status \`${run.status}\`. The demo never accepts a run: a human decides.`,
     `Command: \`${input.demoCommand}\``,
     '',
     ...sections,

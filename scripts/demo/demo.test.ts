@@ -104,6 +104,7 @@ describe('runDemo (fixture repository, fake browser checker)', () => {
 
     const summary = readFileSync(join(result.runDir, 'demo.md'), 'utf8');
     expect(summary).toContain('Seeded defect');
+    expect(summary).not.toContain(result.run.id);
     expect(summary).toContain('## Attempt 1: Defective version');
     expect(summary).toContain('## Attempt 2: Corrected version');
     expect(summary).toContain(`\`demo/defect\` @ \`${result.defectSha}\``);

@@ -67,7 +67,7 @@ const isPreview = (path: string): boolean => {
  *
  * @returns the path of `evidence/`.
  * @example
- * exportEvidence('.', 'runs/run-20261222-120758-b510af');
+ * exportEvidence('.', 'runs/run-<id>');
  */
 export function exportEvidence(repoRoot: string, runDir: string): string {
   const root = resolve(repoRoot);

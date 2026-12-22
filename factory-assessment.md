@@ -16,22 +16,20 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `evidence/demo.md`, `evidence/attempts/1/sha.txt`, `evidence/attempts/2/sha.txt`, `evidence/attempts/1/report/report.json`, `evidence/attempts/2/report/report.json` |
 | Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `evidence/run.json` |
 
-**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52`. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
+**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
 
-The recorded run `run-20261222-154314-f2adae` (command `npm run demo -- --overwrite`, summary `evidence/demo.md`):
+The recorded run (summary `evidence/demo.md`):
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
-| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `d4ab4f3bb3d8f0cd756929f293013739ed88546a` (`HEAD`) |
-| Verified SHA | `f98f869bc0a193db00ad496777c03f3f21611f0a` | `4d53f5cf2a8e728c04222bb1a3c55cd30473dc59` |
-| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/2/report` |
+| Source | branch `demo/defect` | `HEAD` |
+| Command | `npm run demo -- --overwrite` (one run, both attempts) | the same |
 | Checker exit code | 1 | 0 |
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
-| Checker manifest hash | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` |
 | Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
-Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
+The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`. Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
 ## 1. Intent
 

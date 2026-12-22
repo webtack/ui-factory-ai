@@ -42,14 +42,14 @@ evidence/ already holds a demo record. Pass --overwrite to replace it (npm run d
 
 If `evidence/` does not exist, plain `npm run demo` is enough.
 
-Expected output (SHAs, the run id and the hash differ on your machine):
+Expected output (`<sha>`, `<hash>` and `<run-id>` stand for the values of your run):
 
 ```
-attempt 1: failed (checker exit 1) sha=65b6835661f3
-attempt 2: passed (checker exit 0) sha=5d769130872f
+attempt 1: failed (checker exit 1) sha=<sha>
+attempt 2: passed (checker exit 0) sha=<sha>
 run status: passed-awaiting-human
-checker manifest hash (same for both attempts): c03dba08…
-run directory: /…/ui-factory/runs/run-…
+checker manifest hash (same for both attempts): <hash>
+run directory: /…/ui-factory/runs/<run-id>
 evidence: /…/ui-factory/evidence
 Demo OK: the defect was rejected for focus-reachable and the corrected version passed the same checker. Not accepted: a human decides.
 ```
@@ -95,9 +95,9 @@ evidence/  (or runs/<run-id>/)
 
 To see a record in the browser, start `npm run factory -- serve` and open <http://127.0.0.1:4177/#demo>: the [Demo record page](panel.md#demo-record) shows both attempts side by side, with their diffs and evidence, read-only. Its data comes from `GET /demo` and the routes under it, for example `curl http://127.0.0.1:4177/demo/results`.
 
-The committed record is [`evidence/`](../evidence/demo.md) (SHAs, verdicts and hashes are as recorded; it has no preview builds). The commands quoted in it name `runs/<run-id>/`, where the run really happened. A run of your own gets another run id and other commit SHAs; compare the verdicts, the failed checks and the manifest hash, and the `demo/defect` source SHA.
+The committed record is [`evidence/`](../evidence/demo.md) (SHAs, verdicts and hashes are as recorded; it has no preview builds). In its summary the run directory is written as `runs/<run-id>/`. A run of your own gets other commit SHAs; compare the verdicts and the failed checks.
 
-Before committing a new record, review its diff for private data, and update the run id, SHAs and checker manifest hash quoted in `factory-assessment.md`, `docs/pull-request.md` and `docs/project-card.md`.
+Before committing a new record, review its diff for private data. Other documents do not copy its run id, SHAs or checker manifest hash, so they need no update.
 
 The same manifest hash on both attempts shows that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
 

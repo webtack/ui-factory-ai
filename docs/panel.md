@@ -188,8 +188,8 @@ On the [Runs](#runs) page a seeded run has a `Seeded defect` mark under its stat
 
 | Started (UTC) | Run | Component | Instruction | Attempts | Status |
 |---|---|---|---|---|---|
-| 2026-12-22 15:51 | run-20261222-155127-6ea460 | button | Make it blue | 1 | Checks passed, awaiting human acceptance |
-| 2026-12-22 15:46 | run-20261222-154615-c94d9c | button | - | 1 | Declined by a human |
+| 2026-12-22 15:51 | `run-<id>` | button | Make it blue | 1 | Checks passed, awaiting human acceptance |
+| 2026-12-22 15:46 | `run-<id>` | button | - | 1 | Declined by a human |
 
 Select a run id to open the run on the screen that matches its status, with the same actions as when you followed it: **Approve and run** for a run that has not started, **Stop run** for one in progress, **Accept** or **Decline** for one awaiting your decision. A decided run shows the decision and offers no new one. The list is loaded when the page opens; reload to refresh it.
 

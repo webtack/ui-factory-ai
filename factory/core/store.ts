@@ -76,7 +76,7 @@ export interface RunEventRecord {
   data: Record<string, unknown>;
 }
 
-/** Creates a run id such as `run-20261221-182030-ab12cd`. */
+/** Creates a run id in the form `run-<YYYYMMDD>-<HHMMSS>-<hex>`. */
 export function newRunId(now = new Date()): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   return `run-${stamp}-${randomBytes(3).toString('hex')}`;

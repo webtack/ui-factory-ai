@@ -26,16 +26,14 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
-| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `d4ab4f3bb3d8f0cd756929f293013739ed88546a` (`HEAD`) |
-| Verified SHA | `f98f869bc0a193db00ad496777c03f3f21611f0a` | `4d53f5cf2a8e728c04222bb1a3c55cd30473dc59` |
-| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/2/report` |
+| Source | branch `demo/defect` | `HEAD` |
+| Command | `npm run demo -- --overwrite` (one run, both attempts) | the same |
 | Checker exit code | 1 | 0 |
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
-| Checker manifest hash | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` |
 | Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
-Both attempts used the same checker snapshot: manifest hash `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
+Both attempts used the same checker snapshot (the same manifest hash). The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
 ## Evidence
 

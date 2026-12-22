@@ -46,7 +46,7 @@ export interface RunStoreOptions {
  *
  * @example
  * const store = new RunStore({ client: createClient() });
- * await store.attach('run-20261221-182030-ab12cd');
+ * await store.attach('run-<id>');
  * store.subscribe(() => render(store.getState()));
  */
 export class RunStore {
