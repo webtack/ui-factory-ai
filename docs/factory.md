@@ -11,7 +11,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is req
 | `budgetUsd` | none; required with `claude` | Spending limit of one run, in US dollars (`--budget` or `FACTORY_BUDGET_USD`). With `stub`, which spends nothing, any value is ignored and the run records `0`. |
 | `maxFixAttempts` | `2` | Fix attempts after the first failed check: the initial attempt plus two fixes, then the run is handed to a human. |
 | `executor` | `stub` | `stub` (deterministic, no model call) or `claude` (`claude -p`). |
-| `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes. |
+| `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes outside `evidence/` (the committed demo record, see [demo.md](demo.md)). |
 | `runsDir` | `runs` | Evidence directory (git-ignored). |
 | `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
 | `previewPort` | `4178` | Port of the read-only preview server used by the panel (`--preview-port`). |
@@ -40,7 +40,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 1. **Create.** The run is created from a component and an optional instruction (see [Cards and components](#cards-and-components)); the card is exactly those, built without any language model. An unsupported component or an instruction over 2000 characters creates no run.
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
-3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and builds a temporary workspace from it (see [Workspace](#workspace)).
+3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean (changes under `evidence/`, the demo record, do not count), no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and builds a temporary workspace from it (see [Workspace](#workspace)).
 4. **Attempts.** Each attempt runs the executor in the workspace, then the **controller** restores everything outside the component folder, commits the result in the run's own temporary repository (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. A `claude` run budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
@@ -148,7 +148,7 @@ npm install
 npx playwright install chromium   # once, for the real checker
 ```
 
-A run needs a clean working tree and a pinned checker, so commit your work first:
+A run needs a clean working tree (changes under `evidence/` do not count) and a pinned checker, so commit your work first:
 
 ```
 git status --short                                   # must print nothing

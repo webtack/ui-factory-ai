@@ -29,10 +29,18 @@ cd ui-factory
 git fetch origin demo/defect:demo/defect     # makes the branch available locally
 npm install
 npx playwright install chromium              # once, for the real checker
-npm run demo
+npm run demo -- --overwrite                  # the clone already has a record in evidence/
 ```
 
-The working tree must be clean (the controller refuses to start otherwise). `npm run demo` takes the corrected version from `HEAD`.
+The working tree must be clean (the controller refuses to start otherwise; changes under `evidence/` do not count). The demo takes the corrected version from `HEAD`.
+
+A demo that behaved as specified replaces the whole `evidence/` directory with the record of its run. Because a record is committed there, the demo refuses to start without `--overwrite` (exit code `2`, no run is created):
+
+```
+evidence/ already holds a demo record. Pass --overwrite to replace it (npm run demo -- --overwrite).
+```
+
+If `evidence/` does not exist, plain `npm run demo` is enough.
 
 Expected output (SHAs, the run id and the hash differ on your machine):
 
@@ -42,18 +50,25 @@ attempt 2: passed (checker exit 0) sha=5d769130872f
 run status: passed-awaiting-human
 checker manifest hash (same for both attempts): c03dba08…
 run directory: /…/ui-factory/runs/run-…
+evidence: /…/ui-factory/evidence
 Demo OK: the defect was rejected for focus-reachable and the corrected version passed the same checker. Not accepted: a human decides.
 ```
 
-Exit code: `0` the demo behaved as specified, `1` it did not (the problems are printed), `2` it could not run (dirty tree, missing branch, no browser).
+Exit code: `0` the demo behaved as specified, `1` it did not (the problems are printed), `2` it could not run (existing `evidence/` without `--overwrite`, dirty tree, missing branch, no browser).
 
-Options: `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--runs <dir>` (default `runs`), `--budget <usd>` (accepted and ignored: the demo uses the stub, which calls no model, so the recorded budget is `0`).
+Options: `--overwrite` (replace an existing `evidence/`), `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--runs <dir>` (default `runs`), `--budget <usd>` (accepted and ignored: the demo uses the stub, which calls no model, so the recorded budget is `0`).
 
-Each run adds a new directory under the git-ignored `runs/`, so the working tree stays clean and the demo can be run again without any cleanup.
+Each run adds a new directory under the git-ignored `runs/`. The only change a demo makes to tracked files is in `evidence/`, so it can be run again with `--overwrite` without any cleanup. A demo that lists problems or stops with an error leaves `evidence/` as it was.
 
-## How to read the run directory
+To get the committed record back after a recording:
 
-The demo writes everything into `runs/<run-id>/` and prints that path. `demo.md` is the entry point: it repeats the seeded-defect statement and, for both attempts, lists:
+```
+git restore evidence && git clean -fd evidence
+```
+
+## How to read the record
+
+The demo writes everything into `runs/<run-id>/` and, on success, copies it into `evidence/` without the preview builds; in the copy, local paths are replaced by `<repo>`, `<tmp>` and `<home>`. Both paths are printed, and both have the same layout. `demo.md` is the entry point: it repeats the seeded-defect statement and, for both attempts, lists:
 
 | Item | Meaning |
 | --- | --- |
@@ -64,7 +79,7 @@ The demo writes everything into `runs/<run-id>/` and prints that path. `demo.md`
 | Checker manifest hash | The hash of the checker snapshot that judged the attempt. |
 
 ```
-runs/<run-id>/
+evidence/  (or runs/<run-id>/)
   demo.md                    the demo summary, from SHA to verdict
   run.json, events.jsonl     the controller record of the whole run
   card.json, approval.json   the approved requirement card
@@ -77,7 +92,9 @@ runs/<run-id>/
   component/                 the component folder of the passed version
 ```
 
-One run is committed as a record: [`runs/run-20261222-120758-b510af/`](../runs/run-20261222-120758-b510af/demo.md). Its local paths were replaced by `<repo>` and `<tmp>` after the run (SHAs, verdicts and hashes are untouched), and it has no preview builds. A run of your own gets another run id and other commit SHAs; compare the verdicts, the failed checks and the manifest hash, and the `demo/defect` source SHA.
+The committed record is [`evidence/`](../evidence/demo.md) (SHAs, verdicts and hashes are as recorded; it has no preview builds). The commands quoted in it name `runs/<run-id>/`, where the run really happened. A run of your own gets another run id and other commit SHAs; compare the verdicts, the failed checks and the manifest hash, and the `demo/defect` source SHA.
+
+Before committing a new record, review its diff for private data, and update the run id, SHAs and checker manifest hash quoted in `factory-assessment.md`, `docs/pull-request.md` and `docs/project-card.md`.
 
 The same manifest hash on both attempts shows that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
 

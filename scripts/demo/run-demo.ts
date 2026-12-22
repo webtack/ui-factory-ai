@@ -4,11 +4,12 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../../factory/config.ts';
 import { FactoryController, type ControllerDeps } from '../../factory/controller.ts';
-import { headSha } from '../../factory/core/git.ts';
+import { EVIDENCE_DIR, headSha } from '../../factory/core/git.ts';
 import type { RunRecord } from '../../factory/core/store.ts';
 import { StubExecutor, type StubScript } from '../../factory/executors/stub.ts';
 import { createSnapshot, readStoredManifest, snapshotRoot } from '../../factory/isolation/snapshot.ts';
 import { assertSameCheckerHash, verifyDemoOutcome, type DemoReport } from './checks.ts';
+import { exportEvidence } from './export.ts';
 import { writeDemoSummary } from './summary.ts';
 
 /** What the summary says about the seeded defect, as the task card allows and the spec requires. */
@@ -28,6 +29,8 @@ export interface DemoOptions {
   budgetUsd: number;
   /** Replaces the controller's dependencies; tests use it to fake the browser checker. */
   deps?: ControllerDeps;
+  /** Allows replacing an existing `evidence/` record; without it the demo refuses to start. */
+  overwrite?: boolean;
   /** Command line shown in the summary. */
   demoCommand?: string;
 }
@@ -39,6 +42,8 @@ export interface DemoResult {
   defectSha: string;
   /** Directory of the run; it holds `demo.md` when both attempts were verified. */
   runDir: string;
+  /** The `evidence/` record written from the run; `null` when the demo had problems and left it unchanged. */
+  evidenceDir: string | null;
   /** Problems against the spec; empty when the demo behaved as specified. */
   problems: string[];
 }
@@ -83,19 +88,24 @@ function checkerDigest(repoRoot: string, sha: string): string {
 }
 
 /**
- * Runs the seeded-defect demo and writes its summary into the run directory.
+ * Runs the seeded-defect demo, writes its summary into the run directory and, when it behaved as specified,
+ * stores a copy of the run in `evidence/` (see {@link exportEvidence}).
  *
  * One factory run, two attempts, one checker snapshot: attempt 1 applies the defective version and must be
  * rejected for `focus-reachable`; attempt 2 applies the corrected version and must pass. The run ends as
  * `passed-awaiting-human`; this function never accepts it. The "approval" of the card and the checker digest
  * is automatic here because the demo is a recorded scenario, not a real order.
  *
- * @throws {Error} when the tree is dirty, the defect ref is unknown, or the controller refuses to start.
+ * @throws {Error} when `evidence/` exists without `overwrite`, the tree is dirty, the defect ref is unknown, or the controller refuses to start.
  * @example
  * const { problems } = await runDemo({ repoRoot: '.', runsDir: 'runs', defectRef: 'demo/defect', budgetUsd: 5 });
  */
 export async function runDemo(options: DemoOptions): Promise<DemoResult> {
   const repoRoot = resolve(options.repoRoot);
+  // Checked before anything else, so that a refusal creates no run.
+  if (!options.overwrite && existsSync(join(repoRoot, EVIDENCE_DIR))) {
+    throw new Error(`${EVIDENCE_DIR}/ already holds a demo record. Pass --overwrite to replace it (npm run demo -- --overwrite).`);
+  }
   const baseSha = headSha(repoRoot);
   let defectSha: string;
   try {
@@ -124,7 +134,7 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
   if (first?.sha && second?.sha) {
     writeDemoSummary({
       run, runDir, reports,
-      demoCommand: options.demoCommand ?? 'npm run demo',
+      demoCommand: options.demoCommand ?? (options.overwrite ? 'npm run demo -- --overwrite' : 'npm run demo'),
       seededDefectNote: SEEDED_DEFECT_NOTE,
       attempts: [
         { title: 'Defective version (div button)', number: 1, sourceSha: defectSha, sourceName: options.defectRef },
@@ -132,24 +142,26 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
       ],
     });
   }
-  return { run, baseSha, defectSha, runDir, problems };
+  const evidenceDir = problems.length ? null : exportEvidence(repoRoot, runDir);
+  return { run, baseSha, defectSha, runDir, evidenceDir, problems };
 }
 
 /**
  * CLI of `npm run demo`: runs the demo, prints both verdicts and exits `0` only when the demo behaved as specified.
  *
  * @example
- * npm run demo -- --repo . --defect-ref demo/defect
+ * npm run demo -- --overwrite --defect-ref demo/defect
  */
 async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
-    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, 'defect-ref': { type: 'string', default: 'demo/defect' }, budget: { type: 'string', default: '5' } },
+    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, 'defect-ref': { type: 'string', default: 'demo/defect' }, budget: { type: 'string', default: '5' }, overwrite: { type: 'boolean', default: false } },
   });
   try {
     const result = await runDemo({
       repoRoot: values.repo as string, runsDir: values.runs as string,
       defectRef: values['defect-ref'] as string, budgetUsd: Number(values.budget),
+      overwrite: values.overwrite as boolean,
     });
     for (const a of result.run.attempts) console.log(`attempt ${a.number}: ${a.verdict} (checker exit ${a.checkerExitCode}) sha=${a.sha?.slice(0, 12)}`);
     console.log(`run status: ${result.run.status}`);
@@ -163,6 +175,7 @@ async function main(argv: string[]): Promise<number> {
       console.error(`The demo did NOT behave as specified:\n- ${result.problems.join('\n- ')}`);
       return 1;
     }
+    console.log(`evidence: ${result.evidenceDir}`);
     console.log('Demo OK: the defect was rejected for focus-reachable and the corrected version passed the same checker. Not accepted: a human decides.');
     return 0;
   } catch (error) {

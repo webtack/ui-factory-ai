@@ -32,9 +32,20 @@ function commit(ws: Workspace, message: string): string {
   return inRun(ws, ['rev-parse', 'HEAD']);
 }
 
-/** Uncommitted changes in `dir`, as `git status --porcelain` lines. Empty when the tree is clean. */
+/** Folder of the committed demo record, relative to the repository root (see `docs/demo.md`). */
+export const EVIDENCE_DIR = 'evidence';
+
+/**
+ * Uncommitted changes in `dir`, as `git status --porcelain` lines. Empty when the tree is clean.
+ *
+ * Changes under {@link EVIDENCE_DIR} are not reported: the demo rewrites that record, and its files are part of
+ * neither the workspace nor the checker snapshot, which are both built from the commit.
+ *
+ * @example
+ * dirtyFiles(repoRoot); // [] although `evidence/` was just re-recorded
+ */
 export function dirtyFiles(dir: string): string[] {
-  return git(dir, ['status', '--porcelain']).split('\n').filter(Boolean);
+  return git(dir, ['status', '--porcelain', '--', '.', `:(exclude)${EVIDENCE_DIR}`]).split('\n').filter(Boolean);
 }
 
 /** Full SHA of `HEAD` in `dir`. */

@@ -14,7 +14,7 @@ This starts the factory with the `stub` executor, which needs no budget. For rea
 
 Then open <http://127.0.0.1:4177/>. `serve` builds the panel into `panel/dist` on every start, so no separate build step is needed; if the build fails, the server does not start. The controller serves that build at its root. The preview server listens on `127.0.0.1:4178` (`--preview-port` changes it). Both servers accept loopback hosts only.
 
-A run needs a clean working tree (see [factory.md](factory.md) and [isolation.md](isolation.md)). The panel does not ask for a checker digest: the controller computes it from the snapshot of `HEAD` when the run is created and the panel shows it, with its source `auto`, once the run exists. An `auto` digest records which checker was used; it is not a human review.
+A run needs a clean working tree; only changes under `evidence/`, the demo record, do not count (see [factory.md](factory.md) and [isolation.md](isolation.md)). The panel does not ask for a checker digest: the controller computes it from the snapshot of `HEAD` when the run is created and the panel shows it, with its source `auto`, once the run exists. An `auto` digest records which checker was used; it is not a human review.
 
 ```
 git status --short                                   # must print nothing

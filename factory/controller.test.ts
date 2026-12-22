@@ -206,6 +206,14 @@ describe('refusals', () => {
     expect(controller.store.read(id).status).toBe('approved');
   });
 
+  it('starts when the only uncommitted changes are under evidence/', async () => {
+    const controller = setup(fakeChecker([0]));
+    mkdirSync(join(repo.dir, 'evidence'), { recursive: true });
+    writeFileSync(join(repo.dir, 'evidence', 'run.json'), '{}');
+    const id = await approved(controller);
+    await expect(controller.start(id)).resolves.toMatchObject({ status: 'passed-awaiting-human' });
+  });
+
   it('refuses to start a run that is not approved', async () => {
     const controller = setup(fakeChecker([0]));
     const run = await controller.createRun({ checkerDigest: snap.manifest.rootHash });

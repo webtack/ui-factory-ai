@@ -9,16 +9,16 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 | Mechanism | What it does | Evidence |
 | --- | --- | --- |
-| Approval gate | A human approves one card version by its hash; editing the card voids the approval. | `factory/core/approval.ts`, `factory/core/approval.test.ts`, `runs/run-20261222-120758-b510af/approval.json` |
+| Approval gate | A human approves one card version by its hash; editing the card voids the approval. | `factory/core/approval.ts`, `factory/core/approval.test.ts`, `evidence/approval.json` |
 | Independent checker | A Playwright and axe-core run on a built page; exact counter values, Tab focus, Enter/Space, disabled state, form safety. | `checker/`, [docs/checker.md](docs/checker.md), `openspec/specs/acceptance-checker/spec.md` |
-| Isolation by snapshot and hash | The checker is exported read-only from a pinned commit, hashed, verified before and after the executor; a human-approved digest is a separate input. | `factory/isolation/`, `factory/isolation/tamper.test.ts`, [docs/isolation.md](docs/isolation.md), `runs/run-20261222-120758-b510af/attempts/1/isolation-record.json` |
+| Isolation by snapshot and hash | The checker is exported read-only from a pinned commit, hashed, verified before and after the executor; a human-approved digest is a separate input. | `factory/isolation/`, `factory/isolation/tamper.test.ts`, [docs/isolation.md](docs/isolation.md), `evidence/attempts/1/isolation-record.json` |
 | Controller and limits | A state machine decides transitions; the initial attempt plus two fixes, a per-run budget for the `claude` executor, a stop action; "done" from the executor changes nothing. | `factory/core/states.ts`, `factory/controller.ts`, `factory/controller.test.ts`, [docs/factory.md](docs/factory.md) |
-| Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `runs/run-20261222-120758-b510af/demo.md`, `runs/run-20261222-120758-b510af/attempts/1/sha.txt`, `runs/run-20261222-120758-b510af/attempts/2/sha.txt`, `runs/run-20261222-120758-b510af/attempts/1/report/report.json`, `runs/run-20261222-120758-b510af/attempts/2/report/report.json` |
-| Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `runs/run-20261222-120758-b510af/run.json` |
+| Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `evidence/demo.md`, `evidence/attempts/1/sha.txt`, `evidence/attempts/2/sha.txt`, `evidence/attempts/1/report/report.json`, `evidence/attempts/2/report/report.json` |
+| Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `evidence/run.json` |
 
-**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo`.
+**The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
 
-The recorded run `run-20261222-120758-b510af` (command `npm run demo`, summary `runs/run-20261222-120758-b510af/demo.md`):
+The recorded run `run-20261222-120758-b510af` (command `npm run demo`, summary `evidence/demo.md`):
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ The recorded run `run-20261222-120758-b510af` (command `npm run demo`, summary `
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
 | Checker manifest hash | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` |
-| Path | `runs/run-20261222-120758-b510af/attempts/1/` | `runs/run-20261222-120758-b510af/attempts/2/` |
+| Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
 Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
@@ -37,7 +37,7 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 1.1 Human approves the requirement | 2 | Editing the card after approval returns the run to `awaiting-approval`, and a stale hash is refused: `factory/core/approval.test.ts` ("returns to awaiting-approval when the card is edited after approval", "refuses to approve a stale hash"). Recorded approval: `runs/run-20261222-120758-b510af/approval.json`. |
+| 1.1 Human approves the requirement | 2 | Editing the card after approval returns the run to `awaiting-approval`, and a stale hash is refused: `factory/core/approval.test.ts` ("returns to awaiting-approval when the card is edited after approval", "refuses to approve a stale hash"). Recorded approval: `evidence/approval.json`. |
 | 1.2 Every requirement has a check | 1 | The card is a component and an optional instruction. The component's requirements are the checks in `openspec/specs/acceptance-checker/spec.md`, mapped by reading; removing a check is not detected automatically. The instruction has no automated check: the panel and the CLI say so, and a human verifies it before accepting. |
 | 1.3 Plan depth depends on risk | 0 | One class of change, one plan shape. |
 
@@ -45,16 +45,16 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are committed (`openspec/`, `docs/`, `runs/run-20261222-120758-b510af/`). A clean clone reproduced both verdicts (`npm run demo`: exit 1 for the `div` button, exit 0 for the native button, the same manifest hash) on 2026-12-21; the steps are in [docs/demo.md](docs/demo.md). |
-| 2.2 Limit context | 1 | `CLAUDE.md` is a short map with links; the executor receives only `task.md` and the failing check ids (`runs/run-20261222-120758-b510af/attempts/2/task.md`, `runs/run-20261222-120758-b510af/attempts/2/feedback.md`). Not measured. |
-| 2.3 State outside the chat | 1 | `run.json` and `events.jsonl` hold the state (`runs/run-20261222-120758-b510af/run.json`). Interrupting and resuming a run is not implemented: a stopped run is final. |
+| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are committed (`openspec/`, `docs/`, `evidence/`). A clean clone reproduced both verdicts (`npm run demo`: exit 1 for the `div` button, exit 0 for the native button, the same manifest hash) on 2026-12-21; the steps are in [docs/demo.md](docs/demo.md). |
+| 2.2 Limit context | 1 | `CLAUDE.md` is a short map with links; the executor receives only `task.md` and the failing check ids (`evidence/attempts/2/task.md`, `evidence/attempts/2/feedback.md`). Not measured. |
+| 2.3 State outside the chat | 1 | `run.json` and `events.jsonl` hold the state (`evidence/run.json`). Interrupting and resuming a run is not implemented: a stopped run is final. |
 | 2.4 Separate contexts | 0 | There is no reviewer role; the checker is code, not a second agent. |
 
 ## 3. Control
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 3.1 A controller determines transitions | 2 | `factory/core/states.test.ts` ("rejects every transition that is not in the legal list", "does not let approved go straight to accepted"). In `runs/run-20261222-120758-b510af/run.json` attempt 1 the executor exited `0` yet the status was `rejected`. |
+| 3.1 A controller determines transitions | 2 | `factory/core/states.test.ts` ("rejects every transition that is not in the legal list", "does not let approved go straight to accepted"). In `evidence/run.json` attempt 1 the executor exited `0` yet the status was `rejected`. |
 | 3.2 Cheap checks go first | 1 | The checker builds first; when the build fails, the browser checks are `not-run` (`checker/lib/main.mjs`). There is no paid reviewer to protect, and format and type checks are not part of the checker. |
 | 3.3 Limit time, attempts and budget | 1 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). **There is no time limit** (see Limits). |
 
@@ -62,7 +62,7 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 4.1 Exact values before model grading | 2 | The checker compares the demo counters exactly and uses no model. Rejection of the `div` button: `runs/run-20261222-120758-b510af/attempts/1/report/report.md`. |
+| 4.1 Exact values before model grading | 2 | The checker compares the demo counters exactly and uses no model. Rejection of the `div` button: `evidence/attempts/1/report/report.md`. |
 | 4.2 Executor cannot modify the reference | 1 | The checker snapshot is read-only and hashed; a simulated tampering executor ends as `isolation-violation` (`factory/isolation/tamper.test.ts`). This is detection, not prevention, and it was not tried with a real executor. |
 | 4.3 No report, no acceptance | 1 | A report whose SHA differs from the attempt SHA is marked `invalid` (`factory/controller.test.ts`, "marks an attempt invalid when the report SHA differs…"). Deleting the report was not tested. |
 | 4.4 Independent reviewer on a known bug | 0 | No reviewer role. |
@@ -83,8 +83,8 @@ Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 6.1 Record ID, time, role and status | 1 | `runs/run-20261222-120758-b510af/events.jsonl` and `runs/run-20261222-120758-b510af/run.json` record run id, attempts, timestamps and statuses. The role is implicit, not recorded. |
-| 6.2 Trace a requirement to diff, test and verdict | 0 | `runs/run-20261222-120758-b510af/demo.md` maps SHA to verdict, but card requirements have no IDs, so tracing is by hand. |
+| 6.1 Record ID, time, role and status | 1 | `evidence/events.jsonl` and `evidence/run.json` record run id, attempts, timestamps and statuses. The role is implicit, not recorded. |
+| 6.2 Trace a requirement to diff, test and verdict | 0 | `evidence/demo.md` maps SHA to verdict, but card requirements have no IDs, so tracing is by hand. |
 | 6.3 Failed attempts in the cost | 0 | Each attempt records the executor's cost estimate, failed ones included, and the panel totals them per run; the recorded evidence uses the stub, which spends nothing. |
 | 6.4 Show acceptance, rejections, time, rollbacks | 0 | The panel shows one run; no aggregates. |
 

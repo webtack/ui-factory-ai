@@ -33,16 +33,16 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
 | Checker manifest hash | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` |
-| Path | `runs/run-20261222-120758-b510af/attempts/1/` | `runs/run-20261222-120758-b510af/attempts/2/` |
+| Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
 Both attempts used the same checker snapshot: manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
 ## Evidence
 
-- Summary (SHA to verdict): `runs/run-20261222-120758-b510af/demo.md`
-- Defective attempt: `runs/run-20261222-120758-b510af/attempts/1/` (`sha.txt`, `report/report.md`, `report/report.json`, `checker.log`, `isolation-record.json`)
-- Corrected attempt: `runs/run-20261222-120758-b510af/attempts/2/` (the same files)
-- Run record: `runs/run-20261222-120758-b510af/run.json`, `events.jsonl`, `card.json`, `approval.json` in the same directory
+- Summary (SHA to verdict): `evidence/demo.md`
+- Defective attempt: `evidence/attempts/1/` (`sha.txt`, `report/report.md`, `report/report.json`, `checker.log`, `isolation-record.json`)
+- Corrected attempt: `evidence/attempts/2/` (the same files)
+- Run record: `evidence/run.json`, `events.jsonl`, `card.json`, `approval.json` in the same directory
 - Self-assessment: `factory-assessment.md` (all 35 principles scored, with evidence and limits)
 
 ## How to reproduce
@@ -55,7 +55,7 @@ cd ui-factory
 git fetch origin demo/defect:demo/defect
 npm install
 npx playwright install chromium
-npm run demo
+npm run demo -- --overwrite
 ```
 
 Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0)`, run status `passed-awaiting-human`, and the final line `Demo OK`. SHAs and the run id differ on your machine; the checker manifest hash is the same for both attempts.

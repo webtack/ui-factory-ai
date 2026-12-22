@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -120,7 +120,45 @@ describe('runDemo (fixture repository, fake browser checker)', () => {
     }
     // Apart from the ignored run records and the checker snapshot, the checkout is unchanged.
     const status = execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: repo.dir, encoding: 'utf8' });
-    expect(status.trim().split('\n').sort()).toEqual(['!! .factory/', '!! node_modules', '!! runs/']);
+    expect(status.trim().split('\n').sort()).toEqual(['!! .factory/', '!! node_modules', '!! runs/', '?? evidence/']);
+    expect(result.evidenceDir).toBe(join(repo.dir, 'evidence'));
+    expect(readFileSync(join(repo.dir, 'evidence', 'demo.md'), 'utf8')).toBe(summary);
+  });
+
+  const demo = (over: Partial<Parameters<typeof runDemo>[0]> = {}) =>
+    runDemo({ repoRoot: repo.dir, runsDir: 'runs', defectRef: 'demo/defect', budgetUsd: 3, deps: { checker }, ...over });
+
+  /** Puts an earlier record into `evidence/`. */
+  const oldRecord = (): void => {
+    mkdirSync(join(repo.dir, 'evidence'));
+    writeFileSync(join(repo.dir, 'evidence', 'old.txt'), 'old');
+  };
+
+  it('refuses to start over an existing record without overwrite and creates no run', async () => {
+    oldRecord();
+    await expect(demo()).rejects.toThrow(/--overwrite/);
+    expect(existsSync(join(repo.dir, 'runs'))).toBe(false);
+    expect(readdirSync(join(repo.dir, 'evidence'))).toEqual(['old.txt']);
+  });
+
+  it('replaces the whole record with overwrite', async () => {
+    oldRecord();
+    const result = await demo({ overwrite: true });
+    expect(result.problems).toEqual([]);
+    expect(existsSync(join(repo.dir, 'evidence', 'old.txt'))).toBe(false);
+    expect(readFileSync(join(repo.dir, 'evidence', 'demo.md'), 'utf8')).toContain('npm run demo -- --overwrite');
+    expect(readFileSync(join(repo.dir, 'evidence', 'run.json'), 'utf8')).toContain(result.run.id);
+  });
+
+  it('leaves the record unchanged when the demo does not behave as specified', async () => {
+    oldRecord();
+    // The corrected version is "defective" too, so the second attempt is rejected.
+    writeFileSync(join(repo.dir, 'src/button/Button.tsx'), 'export const Button = "DEFECT too";\n');
+    execFileSync('git', ['commit', '-q', '-m', 'broken base', '--', 'src/button'], { cwd: repo.dir });
+    const result = await demo({ overwrite: true });
+    expect(result.problems).not.toEqual([]);
+    expect(result.evidenceDir).toBeNull();
+    expect(readdirSync(join(repo.dir, 'evidence'))).toEqual(['old.txt']);
   });
 
   it('fails clearly when the defective ref does not exist', async () => {

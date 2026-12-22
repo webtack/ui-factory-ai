@@ -18,7 +18,7 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [video-script.md](video-script.md): the script and shot list of the demo video.
 - [pull-request.md](pull-request.md): the draft pull request description.
 - [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
-- [../runs/run-20261222-120758-b510af/demo.md](../runs/run-20261222-120758-b510af/demo.md): the recorded demo run, from SHA to verdict.
+- [../evidence/demo.md](../evidence/demo.md): the recorded demo run, from SHA to verdict.
 
 ## Quick start
 
@@ -28,10 +28,10 @@ See the whole idea in two minutes: the factory rejects a button that looks right
 npm install
 npx playwright install chromium    # once
 git fetch origin demo/defect:demo/defect   # the defective version (needs a clone with that branch)
-npm run demo
+npm run demo -- --overwrite      # --overwrite: replace the committed record in evidence/
 ```
 
-The last line says `Demo OK` and the summary is written to `runs/<run-id>/demo.md`, whose directory is printed. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
+The last line says `Demo OK`; the summary is written to `runs/<run-id>/demo.md` and the whole record is copied into `evidence/`, replacing the committed one. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
 
 ## Setup
 
@@ -64,7 +64,7 @@ Details and an import example: [factory.md](factory.md#result).
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
-| `npm run demo` | Runs the seeded defect demo; the record goes to `runs/<run-id>/` (see [demo.md](demo.md)). |
+| `npm run demo -- --overwrite` | Runs the seeded defect demo; the run goes to `runs/<run-id>/` and its record replaces `evidence/` (see [demo.md](demo.md)). |
 | `npm run build -w panel` | Builds the panel into `panel/dist`; `factory serve` runs it by itself before starting (see [panel.md](panel.md)). |
 | `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow with a scripted executor (no model call). |
 
@@ -76,5 +76,5 @@ Details and an import example: [factory.md](factory.md#result).
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `factory/`: the controller (state machine, executors, API, CLI); `runs/` holds its git-ignored evidence.
 - `panel/`: the web panel (npm workspace) with its tests and end-to-end flow.
-- `scripts/demo/`: the seeded defect demo runner and its run summary; `runs/run-20261222-120758-b510af/` is the committed record.
+- `scripts/demo/`: the seeded defect demo runner and its run summary; `evidence/` holds the committed record of one run.
 - `docs/`: this documentation.
