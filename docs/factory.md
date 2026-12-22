@@ -232,7 +232,7 @@ The environment wins over the settings, and nothing else is read from that file.
 
 ## Local API
 
-`npm run factory -- serve --budget 5` starts the API and the [panel](panel.md) on `127.0.0.1:4177` (and the preview server on `4178`) (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
+`npm run factory -- serve --budget 5` builds the panel, then starts the API and the [panel](panel.md) on `127.0.0.1:4177` (and the preview server on `4178`) (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
 
 | Endpoint | Purpose |
 | --- | --- |

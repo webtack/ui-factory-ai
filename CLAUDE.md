@@ -41,7 +41,7 @@ The change `button-component` is implemented and archived: the project scaffold 
 - `checker/`: the independent acceptance checker; shared code in `lib/`, one folder per supported component in `components/<id>/` (today `button`; the folder layout is the component registry the controller reads) (`npm run check:acceptance`; self-tests: `npm run test:checker`; shares the root dependencies); `docs/checker.md` describes it.
 - `factory/`: the controller (`controller.ts`, `core/`, `executors/`, `api.ts`, `cli.ts`; `npm run factory -- run|decide|status|serve`; tests `npm test -- factory`; `docs/factory.md`). Run evidence goes to git-ignored `runs/`, with the component of a passed run in `runs/<id>/component/`; a run creates no branch or worktree in the project.
 - `scripts/demo/`: the seeded defect demo (`npm run demo`; tests `npm test -- scripts`; `docs/demo.md`); the defective button lives on the branch `demo/defect`, the recorded runs in `evidence/`.
-- `panel/`: the web panel (npm workspace; `npm run build -w panel`, `npm test -w panel`, `npm run test:e2e -w panel`); `factory serve` serves it; `docs/panel.md` describes it.
+- `panel/`: the web panel (npm workspace; `npm run build -w panel`, `npm test -w panel`, `npm run test:e2e -w panel`); `factory serve` builds and serves it; `docs/panel.md` describes it.
 - Node.js 22.12 or newer. `docs/README.md` is the docs entry point; `docs/button.md` describes the component.
 
 ## Workflow

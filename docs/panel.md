@@ -7,11 +7,10 @@ The panel is a small web page for the factory controller (see [factory.md](facto
 Requires Node.js 22.12 or newer and `npm install` (the panel is the npm workspace `panel/`).
 
 ```
-npm run build -w panel                     # once, and after changing panel/
-npm run factory -- serve --budget 5        # API, panel and preview server
+npm run factory -- serve --budget 5        # builds the panel, then starts the API, panel and preview server
 ```
 
-Then open <http://127.0.0.1:4177/>. The controller serves the panel build (`panel/dist`) at its root; if the build is missing, `GET /` answers `404` with the hint to build it. The preview server listens on `127.0.0.1:4178` (`--preview-port` changes it). Both servers accept loopback hosts only.
+Then open <http://127.0.0.1:4177/>. `serve` builds the panel into `panel/dist` on every start, so no separate build step is needed; if the build fails, the server does not start. The controller serves that build at its root. The preview server listens on `127.0.0.1:4178` (`--preview-port` changes it). Both servers accept loopback hosts only.
 
 A run needs a clean working tree (see [factory.md](factory.md) and [isolation.md](isolation.md)). The panel does not ask for a checker digest: the controller computes it from the snapshot of `HEAD` when the run is created and the panel shows it, with its source `auto`, once the run exists. An `auto` digest records which checker was used; it is not a human review.
 

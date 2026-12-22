@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createApi, listen } from './api.ts';
 import { createPreviewServer } from './preview-server.ts';
@@ -14,7 +16,7 @@ const USAGE = `Usage:
       Record the human decision on a run whose checks passed.
   factory status <run-id> [options]
   factory serve --budget <usd> [options]
-      Start the local API on 127.0.0.1 (default port 4177).
+      Build the panel, then start the local API and the panel on 127.0.0.1 (default port 4177).
 
 Options:
   --executor stub|claude   Executor (default stub: no model call, so it takes no instruction).
@@ -30,6 +32,17 @@ Options:
 
 Exit codes of "run": 0 checks passed, awaiting human decision; 1 any other final status; 2 refused or usage error.
 `;
+
+/**
+ * Builds the web panel into `panel/dist`, so that `serve` never serves a missing or stale build.
+ * It builds the panel of this checkout (the one `createApi` serves), whatever `--repo` points to.
+ *
+ * @returns `false` when the build failed; npm and Vite have already printed the reason.
+ */
+function buildPanel(): boolean {
+  const cwd = fileURLToPath(new URL('..', import.meta.url));
+  return spawnSync('npm run build -w panel', { cwd, shell: true, stdio: 'inherit' }).status === 0;
+}
 
 /**
  * CLI entry point (`npm run factory -- <command>`).
@@ -80,6 +93,10 @@ async function main(argv: string[]): Promise<number> {
 
   try {
     if (command === 'serve') {
+      if (!buildPanel()) {
+        console.error('The panel build failed; the server was not started.');
+        return 2;
+      }
       const port = await listen(createApi(controller, config), config);
       await new Promise<void>((resolve, reject) => {
         const preview = createPreviewServer(controller, config);

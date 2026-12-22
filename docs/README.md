@@ -66,7 +66,7 @@ Details and an import example: [factory.md](factory.md#result).
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
 | `npm run demo` | Runs the seeded defect demo and writes `evidence/` (see [demo.md](demo.md)). |
-| `npm run build -w panel` | Builds the panel into `panel/dist`, which `factory serve` serves (see [panel.md](panel.md)). |
+| `npm run build -w panel` | Builds the panel into `panel/dist`; `factory serve` runs it by itself before starting (see [panel.md](panel.md)). |
 | `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow with a scripted executor (no model call). |
 
 ## Project layout
