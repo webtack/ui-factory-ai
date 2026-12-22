@@ -7,11 +7,11 @@ Defines the web panel through which a person orders a component, supervises a fa
 ## Requirements
 
 ### Requirement: Run screen
-The panel SHALL show the current stage, the attempt number with the configured limit, a live preview of the component under test, the progress table, the event log as readable events, collapsed until opened, and a stop button.
+The panel SHALL show the current stage, the attempt number with the configured limit, a live preview of the component under test, the attempt tables, the event log as readable events, collapsed until opened, and a stop button.
 
 #### Scenario: Progress events
 - **WHEN** the controller emits "build passed" and "focus-reachable failed"
-- **THEN** the progress table shows both results and the event log lists both events in order, without showing the agent's full conversation
+- **THEN** the table of that attempt shows both results and the event log lists both events in order, without showing the agent's full conversation
 
 ### Requirement: Stop control
 The stop button SHALL be available while a run is active and SHALL show that the run is stopping until the controller confirms.
@@ -141,7 +141,7 @@ For a run that has a component result, the result screen SHALL show the path of 
 - **THEN** no component folder is stated
 
 ### Requirement: Result screen content
-The panel SHALL show the verdict, the progress table, the count of passed, failed and not run checks of the latest attempt, the verified commit SHA, a preview of the built component and links to the evidence. Outside the code diff the person opens, it SHALL NOT show a source file path or a list of changed files.
+The panel SHALL show the verdict, the attempt tables, the count of passed, failed and not run checks of the latest attempt, the verified commit SHA, a preview of the built component and links to the evidence. Outside the attempt tables, the code drawer and the code diff the person opens, it SHALL NOT show a source file path or a list of changed files.
 
 #### Scenario: Not-run is not passed
 - **WHEN** a check has status `not-run`
@@ -157,7 +157,7 @@ The panel SHALL show the verdict, the progress table, the count of passed, faile
 
 #### Scenario: No change listing
 - **WHEN** the verified attempt changed files of the component
-- **THEN** the screen shows no list of changed files and no diff until the person opens one
+- **THEN** the screen shows no separate list of changed files and no code until the person opens it
 
 #### Scenario: No build
 - **WHEN** the attempt has no verified commit or no build exists
@@ -172,7 +172,7 @@ While a run is active the panel SHALL show which stage it is in, an activity ind
 
 #### Scenario: Activity listed
 - **WHEN** the controller reports that the executor edits `src/button/button.css`
-- **THEN** the executor cell of that attempt names that action and file, and so does the event log
+- **THEN** the table of that attempt has a row naming that action and file, and so does the event log
 
 #### Scenario: Reload during a run
 - **WHEN** the page is reloaded while a stage is running
@@ -209,7 +209,7 @@ The run and result screens SHALL show the recorded cost of each attempt and the 
 - **THEN** the cost summary names no budget amount
 
 ### Requirement: Reasons are shown only when there are any
-Below the progress table the panel SHALL list the reason of every check result that has one, naming the check and the attempt. When no result has a reason, it SHALL show no list.
+Below the attempt tables the panel SHALL list the reason of every check result that has one, naming the check and the attempt. When no result has a reason, it SHALL show no list.
 
 #### Scenario: All checks passed
 - **WHEN** no check result of any attempt has a reason
@@ -220,19 +220,27 @@ Below the progress table the panel SHALL list the reason of every check result t
 - **THEN** the list shows the attempt 1 reason with the check and the attempt
 
 ### Requirement: Progress table
-The run and result screens SHALL show a table with a row for the executor, a row for every check and a column for every started attempt. A check cell SHALL read `passed`, `failed` or `not run` as the checker reported it, `checking` while the checker is running that attempt, and `-` when there is no result. The table SHALL state each attempt's verdict and duration.
+The run and result screens SHALL show one table per started attempt, with a numbered row for the executor start, each executor file action and each check, in the order they happened, naming the responsible file. A row SHALL appear only once its step has started. Each table SHALL state the attempt's verdict and duration.
 
 #### Scenario: Two attempts
 - **WHEN** attempt 1 failed `focus-reachable` and attempt 2 passed it
-- **THEN** the `focus-reachable` row shows `failed` under attempt 1 and `passed` under attempt 2
+- **THEN** the table of attempt 1 shows it `failed` and the table of attempt 2 shows it `passed`
+
+#### Scenario: Executor steps
+- **WHEN** the executor reads one file and then edits another
+- **THEN** two rows appear in that order, each naming its file
 
 #### Scenario: Checker running
-- **WHEN** the checker is running attempt 2 and has reported no result for it
-- **THEN** the check cells of attempt 2 read `checking` and none reads `passed`
+- **WHEN** the checker is running a check and has not reported its result
+- **THEN** that row reads `checking`, and checks not yet started have no row
 
 #### Scenario: No result
-- **WHEN** an attempt ended without a result for a check, for example the run was stopped
-- **THEN** that cell reads `-`
+- **WHEN** an attempt ended while a check was running, for example the run was stopped
+- **THEN** that row reads `-`
+
+#### Scenario: No file actions
+- **WHEN** the executor reports no file actions, such as the stub
+- **THEN** the table has the executor start row followed by the checks
 
 #### Scenario: Invalid attempt
 - **WHEN** an attempt is invalid
@@ -240,10 +248,10 @@ The run and result screens SHALL show a table with a row for the executor, a row
 
 #### Scenario: Reload
 - **WHEN** the page of a run with two attempts is reloaded
-- **THEN** the table shows both attempts again
+- **THEN** both tables appear again with the same rows
 
 ### Requirement: Change between attempts
-When two or more valid attempts have check results, the table SHALL show a `Change` column comparing the two latest of them: `fixed` (failed, then passed), `broken` (passed, then failed), `still failing` (failed twice) or `=` (passed twice). When either of the two has no `passed` or `failed` result for a check, its cell SHALL read `-`.
+When two or more valid attempts have check results, the panel SHALL show a comparison table of the checks with a `Change` column comparing the two latest of them: `fixed` (failed, then passed), `broken` (passed, then failed), `still failing` (failed twice) or `=` (passed twice). When either of the two has no `passed` or `failed` result for a check, its cell SHALL read `-`.
 
 #### Scenario: Repaired check
 - **WHEN** a check failed in attempt 1 and passed in attempt 2
@@ -259,10 +267,10 @@ When two or more valid attempts have check results, the table SHALL show a `Chan
 
 #### Scenario: One attempt
 - **WHEN** only one attempt has check results
-- **THEN** the table has no `Change` column
+- **THEN** no comparison table is shown
 
 ### Requirement: Code diff per attempt
-The progress table SHALL have a `Code diff` row that lets the person open the recorded diff of each attempt below the table, stating which attempt it is and that it is compared with the version before it. The diff SHALL be loaded only when opened, shown as plain text with added and removed lines told apart, and SHALL NOT be linked to a single check.
+Each attempt table SHALL let the person open the recorded diff of that attempt, stating which attempt it is and that it is compared with the version before it. The diff SHALL be loaded only when opened, shown as plain text with added and removed lines told apart, and SHALL NOT be linked to a single check.
 
 #### Scenario: Open a diff
 - **WHEN** the person opens the diff of attempt 2
@@ -274,7 +282,7 @@ The progress table SHALL have a `Code diff` row that lets the person open the re
 
 #### Scenario: No diff recorded
 - **WHEN** an attempt has no recorded diff, for example the executor is still working
-- **THEN** its cell reads `-` and offers nothing to open
+- **THEN** its table offers no diff
 
 #### Scenario: Empty diff
 - **WHEN** the recorded diff of an attempt is empty
@@ -285,7 +293,7 @@ The progress table SHALL have a `Code diff` row that lets the person open the re
 - **THEN** the panel shows an error instead of an empty diff
 
 ### Requirement: Attempt evidence in the panel
-The progress table SHALL have an `Evidence` row that lets the person open each attempt's task, feedback, checker report, checker log and commit SHA below the table, naming the attempt and the file. The files SHALL be shown as plain text. Executor logs SHALL NOT be offered.
+Each attempt table SHALL let the person open that attempt's task, feedback, checker report, checker log and commit SHA, naming the attempt and the file. The files SHALL be shown as plain text. Executor logs SHALL NOT be offered.
 
 #### Scenario: Open a report
 - **WHEN** the person opens `report.md` of attempt 1
@@ -304,7 +312,7 @@ The progress table SHALL have an `Evidence` row that lets the person open each a
 - **THEN** the panel shows an error and no empty content
 
 ### Requirement: Demo record page
-The panel SHALL offer a `Demo record` page showing the run recorded in `evidence/`: its summary, run id, final status, and the same progress table with diffs and evidence. It SHALL state that the defect was seeded on purpose and is not an agent mistake, and SHALL NOT offer to accept, decline, stop or start anything.
+The panel SHALL offer a `Demo record` page showing the run recorded in `evidence/`: its summary, run id, final status, and the same attempt tables with code, diffs and evidence. It SHALL state that the defect was seeded on purpose and is not an agent mistake, and SHALL NOT offer to accept, decline, stop or start anything.
 
 #### Scenario: Record shown
 - **WHEN** the page is opened and `evidence/` holds a record
@@ -317,3 +325,26 @@ The panel SHALL offer a `Demo record` page showing the run recorded in `evidence
 #### Scenario: No record
 - **WHEN** `evidence/` holds no record
 - **THEN** the page says there is none and how to create one
+
+### Requirement: Code drawer
+Selecting the file of a row SHALL open its code in a drawer beside the tables, with syntax highlighting, line numbers and preserved indentation, as text and never as markup. The tables SHALL keep updating while it is open.
+
+#### Scenario: Check code
+- **WHEN** the person opens the file of the `activate-enter` row
+- **THEN** the drawer shows that file scrolled to the check, with its lines highlighted
+
+#### Scenario: Executor start
+- **WHEN** the person opens the file of the executor start row
+- **THEN** the drawer shows the executor adapter code and offers the task of that attempt
+
+#### Scenario: Edit step
+- **WHEN** the person opens the file of an edit row
+- **THEN** the drawer shows the text the executor asked to replace and to write, and states that the attempt's diff shows what was kept
+
+#### Scenario: Read step
+- **WHEN** a row is a read or a search
+- **THEN** it names the file and offers no code
+
+#### Scenario: Code cannot be read
+- **WHEN** the code cannot be loaded
+- **THEN** the drawer shows an error and no empty content
