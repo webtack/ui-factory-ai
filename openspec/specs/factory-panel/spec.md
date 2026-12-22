@@ -339,7 +339,7 @@ The panel SHALL offer a `Demo record` page showing the run recorded in `evidence
 - **THEN** the page says there is none and how to create one
 
 ### Requirement: Code drawer
-Selecting the file of a row SHALL open its code, and selecting a diff or evidence link under a table SHALL open that file, in one drawer that lies over the page without moving or resizing its content, with syntax highlighting and preserved indentation, as text and never as markup. A source file or an evidence file SHALL have line numbers. Opening another file SHALL replace what the drawer shows. The tables SHALL keep updating while it is open.
+Selecting the file of a row SHALL open its code, and selecting a diff or evidence link under a table SHALL open that file, in one drawer, with syntax highlighting and preserved indentation, as text and never as markup. A source file or an evidence file SHALL have line numbers. Opening another file SHALL replace what the drawer shows. The tables SHALL keep updating while it is open.
 
 #### Scenario: Check code
 - **WHEN** the person opens the file of the `activate-enter` row
@@ -382,8 +382,8 @@ Selecting the file of a row SHALL open its code, and selecting a diff or evidenc
 - **THEN** the drawer shows an error and no empty content
 
 #### Scenario: One drawer
-- **WHEN** the drawer shows a check file and the person opens `checker.log` of an attempt
-- **THEN** the drawer shows that log instead, and there is one drawer
+- **WHEN** the person closes a check file and opens `checker.log` of an attempt
+- **THEN** one drawer shows that log
 
 #### Scenario: Page stays in place
 - **WHEN** the person opens the drawer on a wide screen
@@ -392,6 +392,13 @@ Selecting the file of a row SHALL open its code, and selecting a diff or evidenc
 #### Scenario: Closing the drawer
 - **WHEN** the person closes the drawer or switches from a file diff to another file
 - **THEN** the panel stays usable and focus is not lost to an error
+
+### Requirement: Drawer over the page
+The code drawer SHALL lie over the page without moving or resizing its content. The page behind it SHALL be dimmed by an overlay, and clicking the overlay SHALL close the drawer.
+
+#### Scenario: Click on the overlay
+- **WHEN** the person clicks the dimmed page beside the drawer
+- **THEN** the drawer and the overlay are gone and nothing under the click is activated
 
 ### Requirement: Executor remark in the drawer
 The drawer of an edited file SHALL show the recorded remarks of that file's edits in that attempt as the executor's words, apart from the panel's own notices, as text, in the order of the edits and each distinct remark once.
