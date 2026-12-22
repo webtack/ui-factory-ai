@@ -14,7 +14,7 @@
 @@check {"id":"no-form-submit","status":"passed","reason":null}
 @@check {"id":"a11y-scan","status":"running","reason":null}
 @@check {"id":"a11y-scan","status":"passed","reason":null}
-PASSED (exit 0); report: <repo>/runs/run-20261222-154314-f2adae/attempts/2/report/report.md
+PASSED (exit 0); report: <repo>/runs/run-20261222-185655-a052f8/attempts/2/report/report.md
   passed  build
   passed  focus-reachable
   passed  focus-visible

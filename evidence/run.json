@@ -1,5 +1,5 @@
 {
-  "id": "run-20261222-154314-f2adae",
+  "id": "run-20261222-185655-a052f8",
   "status": "passed-awaiting-human",
   "card": {
     "component": "button"
@@ -7,44 +7,45 @@
   "cardHash": "7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910",
   "approval": {
     "cardHash": "7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910",
-    "approvedAt": "2026-12-22T15:43:14.173Z"
+    "approvedAt": "2026-12-22T18:56:55.745Z"
   },
   "limits": {
     "maxFixAttempts": 2,
-    "budgetUsd": 0
+    "budgetUsd": 0,
+    "timeLimitSeconds": 600
   },
   "checkerDigest": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
   "checkerDigestSource": "supplied",
-  "baseSha": "d4ab4f3bb3d8f0cd756929f293013739ed88546a",
+  "baseSha": "ac147f751615d9545be87c839b4eb6fa343f4e62",
   "attempts": [
     {
       "number": 1,
-      "sha": "f98f869bc0a193db00ad496777c03f3f21611f0a",
-      "reportSha": "f98f869bc0a193db00ad496777c03f3f21611f0a",
+      "sha": "d91126eb065ca78132cb17165aa8c05e55f14f8a",
+      "reportSha": "d91126eb065ca78132cb17165aa8c05e55f14f8a",
       "invalid": false,
-      "checkerCommand": "node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/1/report",
+      "checkerCommand": "node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-185655-a052f8/attempts/1/report",
       "checkerExitCode": 1,
       "checkerManifestHash": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
       "executorExitCode": 0,
       "verdict": "failed",
-      "startedAt": "2026-12-22T15:43:14.301Z",
-      "finishedAt": "2026-12-22T15:43:15.658Z",
+      "startedAt": "2026-12-22T18:56:55.873Z",
+      "finishedAt": "2026-12-22T18:56:57.524Z",
       "usage": {
         "status": "no-model"
       }
     },
     {
       "number": 2,
-      "sha": "4d53f5cf2a8e728c04222bb1a3c55cd30473dc59",
-      "reportSha": "4d53f5cf2a8e728c04222bb1a3c55cd30473dc59",
+      "sha": "0852968888052b0046579ee28de922c62ac26fc9",
+      "reportSha": "0852968888052b0046579ee28de922c62ac26fc9",
       "invalid": false,
-      "checkerCommand": "node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-154314-f2adae/attempts/2/report",
+      "checkerCommand": "node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-185655-a052f8/attempts/2/report",
       "checkerExitCode": 0,
       "checkerManifestHash": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
       "executorExitCode": 0,
       "verdict": "passed",
-      "startedAt": "2026-12-22T15:43:15.661Z",
-      "finishedAt": "2026-12-22T15:43:17.001Z",
+      "startedAt": "2026-12-22T18:56:57.527Z",
+      "finishedAt": "2026-12-22T18:56:58.913Z",
       "usage": {
         "status": "no-model"
       }
@@ -54,47 +55,47 @@
     {
       "status": "draft",
       "event": "create",
-      "at": "2026-12-22T15:43:14.171Z"
+      "at": "2026-12-22T18:56:55.743Z"
     },
     {
       "status": "awaiting-approval",
       "event": "submit",
-      "at": "2026-12-22T15:43:14.172Z"
+      "at": "2026-12-22T18:56:55.744Z"
     },
     {
       "status": "approved",
       "event": "approve",
-      "at": "2026-12-22T15:43:14.173Z"
+      "at": "2026-12-22T18:56:55.745Z"
     },
     {
       "status": "executing",
       "event": "start",
-      "at": "2026-12-22T15:43:14.300Z"
+      "at": "2026-12-22T18:56:55.872Z"
     },
     {
       "status": "checking",
       "event": "executor-done",
-      "at": "2026-12-22T15:43:14.430Z"
+      "at": "2026-12-22T18:56:55.998Z"
     },
     {
       "status": "rejected",
       "event": "check-failed",
-      "at": "2026-12-22T15:43:15.659Z"
+      "at": "2026-12-22T18:56:57.525Z"
     },
     {
       "status": "executing",
       "event": "retry",
-      "at": "2026-12-22T15:43:15.660Z"
+      "at": "2026-12-22T18:56:57.526Z"
     },
     {
       "status": "checking",
       "event": "executor-done",
-      "at": "2026-12-22T15:43:15.788Z"
+      "at": "2026-12-22T18:56:57.662Z"
     },
     {
       "status": "passed-awaiting-human",
       "event": "check-passed",
-      "at": "2026-12-22T15:43:17.021Z"
+      "at": "2026-12-22T18:56:58.933Z"
     }
   ],
   "note": null

@@ -1,6 +1,6 @@
 {
-  "snapshotPath": "<repo>/.factory/snapshots/d4ab4f3bb3d8f0cd756929f293013739ed88546a/checker",
-  "sha": "d4ab4f3bb3d8f0cd756929f293013739ed88546a",
+  "snapshotPath": "<repo>/.factory/snapshots/ac147f751615d9545be87c839b4eb6fa343f4e62/checker",
+  "sha": "ac147f751615d9545be87c839b4eb6fa343f4e62",
   "approvedDigest": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
   "approvedDigestSource": "supplied",
   "rootHashBefore": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
@@ -10,16 +10,16 @@
       "permissions": {
         "defaultMode": "default",
         "allow": [
-          "Read(/<tmp>/factory-ws-12xlwS/workspace/**)",
-          "Edit(/<tmp>/factory-ws-12xlwS/workspace/**)"
+          "Read(/<tmp>/factory-ws-myv0F8/workspace/**)",
+          "Edit(/<tmp>/factory-ws-myv0F8/workspace/**)"
         ],
         "deny": [
           "Read(/<repo>/.factory/**)",
           "Edit(/<repo>/.factory/**)",
           "Read(/<repo>/runs/**)",
           "Edit(/<repo>/runs/**)",
-          "Read(/<repo>/.factory/snapshots/d4ab4f3bb3d8f0cd756929f293013739ed88546a/checker/**)",
-          "Edit(/<repo>/.factory/snapshots/d4ab4f3bb3d8f0cd756929f293013739ed88546a/checker/**)",
+          "Read(/<repo>/.factory/snapshots/ac147f751615d9545be87c839b4eb6fa343f4e62/checker/**)",
+          "Edit(/<repo>/.factory/snapshots/ac147f751615d9545be87c839b4eb6fa343f4e62/checker/**)",
           "Bash(git push *)",
           "Bash(git remote *)",
           "Bash(gh pr merge *)",
@@ -35,16 +35,16 @@
         "failIfUnavailable": true,
         "filesystem": {
           "allowWrite": [
-            "<tmp>/factory-ws-12xlwS/workspace"
+            "<tmp>/factory-ws-myv0F8/workspace"
           ],
           "denyWrite": [
             "<repo>",
-            "<repo>/.factory/snapshots/d4ab4f3bb3d8f0cd756929f293013739ed88546a/checker"
+            "<repo>/.factory/snapshots/ac147f751615d9545be87c839b4eb6fa343f4e62/checker"
           ],
           "denyRead": [
             "<repo>/.factory",
             "<repo>/runs",
-            "<repo>/.factory/snapshots/d4ab4f3bb3d8f0cd756929f293013739ed88546a/checker"
+            "<repo>/.factory/snapshots/ac147f751615d9545be87c839b4eb6fa343f4e62/checker"
           ]
         },
         "network": {
