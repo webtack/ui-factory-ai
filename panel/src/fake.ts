@@ -2,10 +2,10 @@ import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Exec
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
-  { id: 'build', title: 'The project builds with npm run build', file: 'checker/lib/server.mjs' },
-  { id: 'focus-reachable', title: 'Button can be reached with Tab', file: 'checker/components/button/checks.mjs' },
-  { id: 'activate-enter', title: 'Enter activates the button once', file: 'checker/components/button/checks.mjs' },
-  { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations', file: 'checker/lib/checks.mjs' },
+  { id: 'build', title: 'The project builds with npm run build', file: 'checker/lib/checks/build.mjs' },
+  { id: 'focus-reachable', title: 'Button can be reached with Tab', file: 'checker/components/button/checks/focus-reachable.mjs' },
+  { id: 'activate-enter', title: 'Enter activates the button once', file: 'checker/components/button/checks/activate-enter.mjs' },
+  { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations', file: 'checker/lib/checks/a11y-scan.mjs' },
 ];
 
 /** The fake controller's default component list: `button` with its checks. */

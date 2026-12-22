@@ -114,8 +114,6 @@ export interface Results {
 export interface Source {
   path: string;
   content: string;
-  /** First and last line (from 1) of the block that performs the step, or `null`. */
-  range: { start: number; end: number } | null;
 }
 
 /** What one edit or write step asked for; not necessarily what was kept. */

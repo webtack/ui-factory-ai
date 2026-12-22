@@ -2,8 +2,10 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
 import config from '../playwright.config.mjs';
-import { serveDirectory, runBuild } from './server.mjs';
-import { SHARED_BROWSER_CHECKS, checkIds, CheckFailure } from './checks.mjs';
+import { serveDirectory } from './server.mjs';
+import { runBuild } from './checks/build.mjs';
+import { SHARED_BROWSER_CHECKS, checkIds } from './checks.mjs';
+import { CheckFailure } from './helpers.mjs';
 import { loadComponent } from './components.mjs';
 import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
 

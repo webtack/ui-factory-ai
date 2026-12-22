@@ -270,8 +270,8 @@ The environment wins over the settings, and nothing else is read from that file.
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
 | `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |
 | `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`; `404` when there is none. |
-| `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content, range}`, where `range` is `{start, end}` (line numbers of the check) or `null`. For `build` it is `checker/lib/server.mjs`. |
-| `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape with `range: null`. `404` before the executor started. |
+| `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content}`. The file holds only that check: `checker/components/<component>/checks/<checkId>.mjs`, or `checker/lib/checks/<checkId>.mjs` for `build` and the shared checks. `404` for a run recorded when checks did not have their own files. |
+| `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape. `404` before the executor started. |
 | `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`, `/demo/attempts/:n/edits/:k`, `/demo/code/...` | The same for the [demo record](demo.md) in `evidence/`; `404` when there is none. |
 
 The code endpoints take a check id, never a file path. When the base commit cannot be read (for example in a shallow clone) they answer `404`; no other version is returned.
@@ -284,15 +284,15 @@ curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
 
 curl -s localhost:4177/components
 # {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx",
-#   "checks":[{"id":"build","title":"The project builds with npm run build","file":"checker/lib/server.mjs"},
-#             {"id":"focus-reachable","title":"Button can be reached with Tab","file":"checker/components/button/checks.mjs"}, ...,
-#             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations","file":"checker/lib/checks.mjs"}]}]}
+#   "checks":[{"id":"build","title":"The project builds with npm run build","file":"checker/lib/checks/build.mjs"},
+#             {"id":"focus-reachable","title":"Button can be reached with Tab","file":"checker/components/button/checks/focus-reachable.mjs"}, ...,
+#             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations","file":"checker/lib/checks/a11y-scan.mjs"}]}]}
 
-curl -s localhost:4177/demo/code/check/focus-reachable
-# {"path":"checker/components/button/checks.mjs","content":"…","range":{"start":53,"end":62}}
+curl -s localhost:4177/runs/run-…/code/check/focus-reachable
+# {"path":"checker/components/button/checks/focus-reachable.mjs","content":"…"}
 
-curl -s localhost:4177/demo/code/executor
-# {"path":"factory/executors/stub.ts","content":"…","range":null}
+curl -s localhost:4177/runs/run-…/code/executor
+# {"path":"factory/executors/stub.ts","content":"…"}
 ```
 
 ## Limits of what is proven

@@ -10,9 +10,8 @@ import { type ComponentInfo, parseComponent } from './registry.ts';
  * renderTask(card, buttonComponent());
  */
 export function buttonComponent(): ComponentInfo {
-  const dir = resolve(import.meta.dirname, '..', '..', 'checker', 'components', 'button');
-  const read = (...parts: string[]): string => readFileSync(resolve(...parts), 'utf8');
-  const info = parseComponent('button', read(dir, 'component.json'), read(dir, 'checks.mjs'), read(dir, '..', '..', 'lib', 'checks.mjs'));
+  const root = resolve(import.meta.dirname, '..', '..');
+  const info = parseComponent('button', (path) => readFileSync(resolve(root, path), 'utf8'));
   if (!info) throw new Error('The button component is not supported by the checker folder');
   return info;
 }

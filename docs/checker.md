@@ -67,14 +67,45 @@ The checker is organised by component. Each supported component has a folder:
 ```
 checker/components/<id>/
   component.json   id, label and source (the component's source file)
-  checks.mjs       exports CHECKS, the component's browser checks
+  checks.mjs       imports the check files and lists them in CHECKS
+  checks/<check>.mjs  one browser check per file, named by the check's id
   fixtures/        purpose-built pages used by the self-tests
   test/            self-tests of the component's checks
 ```
 
-A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` and the `source` are not empty) and a `checks.mjs` that exports at least one check. There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. `source` is the repository path of the component's source file, for example `"source": "src/button/Button.tsx"`; a declaration without it is not supported (the checker names the missing field), and the controller returns it in `GET /components` so the panel can show where the component lives. Today only `button` exists.
+A component is **supported** when its folder has a valid `component.json` (the `id` equals the folder name, the `label` and the `source` are not empty) and a `checks.mjs` that lists at least one check, each defined in the file `checks/<check>.mjs` of that folder that carries the check's id (a missing file or another id in it makes the component unsupported). There is no other list: the folder layout is the registry, and the factory controller reads it to decide which components a requirement card may name. "Supported" means "has the checks in its folder", not that the checks are complete. `source` is the repository path of the component's source file, for example `"source": "src/button/Button.tsx"`; a declaration without it is not supported (the checker names the missing field), and the controller returns it in `GET /components` so the panel can show where the component lives. Today only `button` exists.
 
-A run executes `build`, the checks of the selected component, the shared check `a11y-scan` (defined, like `build`, in `checker/lib/checks.mjs`). Every check has an id and a title that states what is verified; the factory shows these titles on the requirement card and in the executor's task. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
+A run executes `build`, the checks of the selected component, the shared check `a11y-scan`. The shared checks have one file each too, in `checker/lib/checks/`; `checker/lib/checks.mjs` lists the shared browser checks, and `build.mjs` also holds the function that runs the build. Every check has an id and a title that states what is verified; the factory shows these titles on the requirement card and in the executor's task. Checks of other components never run, and `report.json` and `report.md` name the component that was checked. The component always comes from the caller (`--component`, or the controller's approved card), never from reading card text.
+
+### Adding a check
+
+The `button` component keeps the demo page's test ids in `ids.mjs`, and the checks of all components share the page helpers in `checker/lib/helpers.mjs`. A check file is self-contained: it holds everything that check does, so a person who opens it reads that check only.
+
+```js
+// checker/components/button/checks/has-label.mjs
+import { CheckFailure, pass, sel } from '../../../lib/helpers.mjs';
+import { IDS } from '../ids.mjs';
+
+export default {
+  id: 'has-label',
+  title: 'Button has a text label',
+  async run({ page }) {
+    const text = await page.locator(sel(IDS.button)).textContent();
+    if (!text?.trim()) throw new CheckFailure('The button has no text');
+    return pass();
+  },
+};
+```
+
+Then import it in `checks.mjs` and add the name to `CHECKS`, whose order is the report order:
+
+```js
+import hasLabel from './checks/has-label.mjs';
+
+export const CHECKS = [focusReachable, hasLabel];
+```
+
+The factory controller cannot import checker modules, so it reads these files as text. Keep the `import name from './checks/<check>.mjs';` form, list only imported names in the array, and write `id` and `title` next to each other as plain string literals.
 
 To add a component, add a folder `checker/components/<id>/` with the files above; no card, schema or panel change is needed. This is a change of the checker, so the checker digest changes and a run needs a new approval.
 

@@ -57,8 +57,9 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   page.on('console', (message) => { if (/content security policy/i.test(message.text())) violations.push(message.text()); });
   await page.getByRole('button', { name: /code of focus-reachable in attempt 2/ }).click();
   const drawer = page.getByRole('dialog', { name: 'Check focus-reachable' });
-  await expect(drawer.locator('.marked').first()).toContainText('{');
-  await expect(drawer.locator('.marked').nth(1)).toContainText("id: 'focus-reachable'");
+  await expect(drawer.getByText('checker/components/button/checks/focus-reachable.mjs')).toBeVisible();
+  await expect(drawer.locator('.line', { hasText: /^\s*id: / })).toHaveCount(1);
+  await expect(drawer.locator('.line', { hasText: /^\s*id: / })).toContainText("id: 'focus-reachable'");
   await expect(drawer.locator('.line span[style]').first()).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);

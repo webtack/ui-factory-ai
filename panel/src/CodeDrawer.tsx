@@ -3,7 +3,7 @@ import type { RequestedEdit, Source } from './api.ts';
 import type { LoadEvidence } from './EvidenceViewer.tsx';
 import { highlight, type Token } from './highlight.ts';
 
-/** What the drawer shows: a check's definition, the executor adapter of an attempt, or a requested edit. */
+/** What the drawer shows: a check's file, the executor adapter of an attempt, or a requested edit. */
 export type CodeTarget =
   | { kind: 'check'; check: string }
   | { kind: 'executor'; attempt: number }
@@ -32,31 +32,26 @@ function useLoaded<T>(load: () => Promise<T>): { value: T | null; error: string 
 }
 
 /**
- * Code with line numbers and highlighting, as text. It is scrolled to the marked lines. Until the highlighter
+ * Code with line numbers and highlighting, as text. Until the highlighter
  * has loaded, and if it cannot, the code is shown uncolored.
  */
-function Code({ content, path, range = null, label }: { content: string; path: string; range?: Source['range']; label: string }) {
+function Code({ content, path, label }: { content: string; path: string; label: string }) {
   const [tokens, setTokens] = useState<Token[][] | null>(null);
-  const first = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let current = true;
     highlight(content, path).then((lines) => current && setTokens(lines), () => {});
     return () => { current = false; };
   }, [content, path]);
-  useEffect(() => { first.current?.scrollIntoView?.({ block: 'start' }); }, [range?.start]);
 
   const lines = content.replace(/\n$/, '').split('\n');
   return (
     <pre tabIndex={0} className="code" aria-label={label}>
-      {lines.map((line, i) => {
-        const marked = range !== null && i + 1 >= range.start && i + 1 <= range.end;
-        return (
-          <span key={i} ref={range?.start === i + 1 ? first : undefined} className={marked ? 'line marked' : 'line'} data-line={i + 1}>
-            {tokens?.[i] ? tokens[i].map((t, j) => <span key={j} style={{ color: t.color }}>{t.content}</span>) : line}
-            {'\n'}
-          </span>
-        );
-      })}
+      {lines.map((line, i) => (
+        <span key={i} className="line" data-line={i + 1}>
+          {tokens?.[i] ? tokens[i].map((t, j) => <span key={j} style={{ color: t.color }}>{t.content}</span>) : line}
+          {'\n'}
+        </span>
+      ))}
     </pre>
   );
 }
@@ -70,8 +65,8 @@ function SourceView({ code, reference }: { code: LoadCode; reference: string }) 
   if (!value) return <p>Loading…</p>;
   return (
     <>
-      <p><code>{value.path}</code>, as committed when the run started{value.range && `; lines ${value.range.start}–${value.range.end} perform this check`}</p>
-      <Code content={value.content} path={value.path} range={value.range} label={value.path} />
+      <p><code>{value.path}</code>, as committed when the run started</p>
+      <Code content={value.content} path={value.path} label={value.path} />
     </>
   );
 }

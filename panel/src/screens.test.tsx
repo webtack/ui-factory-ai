@@ -551,8 +551,8 @@ const fixedRun = (patch: Parameters<typeof fakeServer>[1] = {}) => fakeServer('p
   events: [...checkEvents(1, failed), ...checkEvents(2, fixed)],
   ...patch,
 });
-const SHARED = 'checker/lib/server.mjs';
-const BUTTON = 'checker/components/button/checks.mjs';
+const SHARED = 'checker/lib/checks/build.mjs';
+const BUTTON = 'checker/components/button/checks/focus-reachable.mjs';
 
 describe('attempt tables', () => {
   it('shows a table per attempt with verdict and duration, the comparison and the reason of the first', async () => {
@@ -610,11 +610,11 @@ describe('attempt tables', () => {
 });
 
 describe('code drawer', () => {
-  const source = { path: BUTTON, content: 'const a = 1;\n{\n  id: \'focus-reachable\',\n}\n', range: { start: 2, end: 4 } };
+  const source = { path: BUTTON, content: 'const a = 1;\nexport default {\n  id: \'focus-reachable\',\n};\n' };
   const openCode = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }));
   const drawer = (name: string | RegExp) => screen.findByRole('dialog', { name });
 
-  it('shows a check with numbered lines, its block marked, and closes with Escape', async () => {
+  it('shows the file of a check with numbered lines, none marked, and closes with Escape', async () => {
     const server = fixedRun({ code: { 'check/focus-reachable': source } });
     await open(server);
     expect(server.calls.some((c) => c.startsWith('code'))).toBe(false);
@@ -622,7 +622,8 @@ describe('code drawer', () => {
     await openCode(/code of focus-reachable in attempt 1/);
     const panel = await drawer('Check focus-reachable');
     const code = await within(panel).findByLabelText(BUTTON);
-    expect([...code.querySelectorAll('.marked')].map((l) => l.getAttribute('data-line'))).toEqual(['2', '3', '4']);
+    expect([...code.querySelectorAll('.line')].map((l) => l.getAttribute('data-line'))).toEqual(['1', '2', '3', '4']);
+    expect(code.querySelector('.marked')).toBeNull();
     expect(code.textContent).toBe(source.content);
     // The highlighter colors the tokens without changing the text.
     await waitFor(() => expect(code.querySelector('.line span[style]')).toBeTruthy(), { timeout: 5000 });
@@ -636,7 +637,7 @@ describe('code drawer', () => {
     const server = fakeServer('executing', {
       run: { attempts: [attempt(1, null, null)] },
       events: events(['executor-started', { attempt: 1, executor: 'stub' }]),
-      code: { executor: { path: 'factory/executors/stub.ts', content: 'export class StubExecutor {}', range: null } },
+      code: { executor: { path: 'factory/executors/stub.ts', content: 'export class StubExecutor {}' } },
       evidence: { '1/task.md': '# Build a button' },
     });
     await open(server);

@@ -156,11 +156,11 @@ describe('local API', () => {
     expect((await call('GET', `/runs/${id}/attempts/1/edits/1`)).body).toMatchObject({ path: 'src/button/note.txt', new: 'changed', cut: false });
     expect((await call('GET', `/runs/${id}/attempts/1/edits/2`)).status).toBe(404);
 
-    const committed = readFileSync(join(repo.dir, 'checker/components/button/checks.mjs'), 'utf8');
-    writeFileSync(join(repo.dir, 'checker/components/button/checks.mjs'), 'changed after the run');
+    const file = 'checker/components/button/checks/focus-reachable.mjs';
+    const committed = readFileSync(join(repo.dir, file), 'utf8');
+    writeFileSync(join(repo.dir, file), 'changed after the run');
     const check = (await call('GET', `/runs/${id}/code/check/focus-reachable`)).body;
-    expect(check).toMatchObject({ path: 'checker/components/button/checks.mjs', content: committed });
-    expect(check.content.split('\n').slice(check.range.start - 1, check.range.end).join('\n')).toMatch(/^ *\{\n *id: 'focus-reachable',[^]*\n {2}\},$/);
+    expect(check).toEqual({ path: file, content: committed });
     expect((await call('GET', `/runs/${id}/code/executor`)).body.path).toBe('factory/executors/stub.ts');
 
     for (const path of ['check/unknown', 'check/..%2F..%2Fpackage.json', 'executor/claude', 'package.json', 'check']) {

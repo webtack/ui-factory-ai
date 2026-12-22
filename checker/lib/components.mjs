@@ -3,7 +3,8 @@
  *
  * A component is supported when `checker/components/<id>/` holds a valid
  * `component.json` (`id` equal to the folder name, a non-empty `label`, a non-empty `source`) and a
- * `checks.mjs` that exports at least one check as `CHECKS`. The folder layout
+ * `checks.mjs` that exports at least one check as `CHECKS`. Every listed check is
+ * the default export of `checks/<check id>.mjs` in that folder. The folder layout
  * is the only list; there is no second registry to keep in sync. `source` is the
  * repository path of the component's source file; the controller lists it so the panel can show where the
  * component lives.
@@ -19,13 +20,28 @@ export const COMPONENTS_DIR = path.resolve(path.dirname(fileURLToPath(import.met
 export const COMPONENT_ID = /^[a-z][a-z0-9-]*$/;
 
 /**
+ * Verifies that a listed check is the default export of `checks/<check id>.mjs`, so the file that is shown for a
+ * check is the file that performs it.
+ *
+ * @throws {Error} When the file is missing or its default export is another definition.
+ */
+async function assertOwnFile(component, dir, check) {
+  const name = `checks/${check?.id}.mjs`;
+  const file = path.join(dir, name);
+  const own = COMPONENT_ID.test(check?.id) && fs.existsSync(file) ? (await import(pathToFileURL(file).href)).default : undefined;
+  if (own !== check) {
+    throw new Error(`Component "${component}" is unsupported: check "${check?.id}" is not defined in ${name}`);
+  }
+}
+
+/**
  * Loads one component: its metadata and its checks.
  *
  * @param {string} id Component id, the folder name under `components/`.
  * @param {string} [componentsDir] Folder holding the components (override for tests).
- * @returns {Promise<{id: string, label: string, source: string, checks: import('./checks.mjs').BrowserCheck[]}>}
+ * @returns {Promise<{id: string, label: string, source: string, checks: import('./helpers.mjs').BrowserCheck[]}>}
  * @throws {Error} When the component is unknown or unsupported (unusable id, missing or
- *   invalid `component.json`, id different from the folder name, no label, no `source`, no checks). The runner
+ *   invalid `component.json`, id different from the folder name, no label, no `source`, no checks, a listed check that is not the one in the file named by its id). The runner
  *   maps this to an environment error (exit code 2).
  * @example
  * const { label, checks } = await loadComponent('button');
@@ -57,5 +73,6 @@ export async function loadComponent(id, componentsDir = COMPONENTS_DIR) {
   if (!Array.isArray(CHECKS) || CHECKS.length === 0) {
     throw new Error(`Component "${id}" is unsupported: checks.mjs exports no checks`);
   }
+  for (const check of CHECKS) await assertOwnFile(id, dir, check);
   return { id, label: meta.label, source: meta.source, checks: CHECKS };
 }
