@@ -23,7 +23,8 @@ export interface AppProps {
 /**
  * The panel: the order, requirement card, run and result screens over one run. The visible screen is derived from the
  * controller's status for the run, never from local guesses. `#runs` lists the stored runs and `#demo` shows the
- * read-only demo record instead.
+ * read-only demo record instead. An address that names neither a run nor one of those pages (the `Run panel` link)
+ * stops following the open run and shows a new order; the run itself is not affected.
  *
  * @example
  * createRoot(root).render(<App />);
@@ -36,9 +37,12 @@ export function App(props: AppProps) {
 
   useEffect(() => {
     const follow = (): void => {
-      setPage(hashPage());
+      const next = hashPage();
+      setPage(next);
       const id = hashRunId();
-      if (id && id !== store.getState().runId) void store.attach(id);
+      // `#runs` and `#demo` keep the open run followed; only the run panel without a run lets it go.
+      if (id) { if (id !== store.getState().runId) void store.attach(id); }
+      else if (next === 'panel') store.detach();
     };
     follow();
     window.addEventListener('hashchange', follow);
@@ -57,7 +61,7 @@ export function App(props: AppProps) {
       <header>
         <h1>UI Component Factory</h1>
         <nav aria-label="Panel">
-          <a href={state.runId ? `#run=${state.runId}` : '#'} aria-current={page === 'panel' ? 'page' : undefined}>Run panel</a>
+          <a href="#" aria-current={page === 'panel' ? 'page' : undefined}>Run panel</a>
           <a href="#runs" aria-current={page === 'runs' ? 'page' : undefined}>Runs</a>
           <a href="#demo" aria-current={page === 'demo' ? 'page' : undefined}>Demo record</a>
         </nav>
@@ -72,7 +76,6 @@ export function App(props: AppProps) {
             {!loading && screen === 'order' && <OrderScreen client={client} run={state.run} onCreated={(id) => { window.location.hash = `run=${id}`; }} onChanged={refresh} />}
             {screen === 'run' && state.run && <RunScreen client={client} run={state.run} results={state.results} events={state.events} connection={state.connection} onChanged={refresh} />}
             {screen === 'result' && state.run && <ResultScreen key={state.run.id} client={client} run={state.run} results={state.results} events={state.events} onChanged={refresh} />}
-            {state.runId && <p><a href="#" onClick={() => { window.location.hash = ''; store.detach(); }}>New order</a></p>}
           </>
         )}
       </main>

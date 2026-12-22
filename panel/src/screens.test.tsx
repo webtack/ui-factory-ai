@@ -903,3 +903,39 @@ describe('runs page', () => {
     expect(screen.queryByRole('heading', { name: '1. Order' })).toBeNull();
   });
 });
+
+describe('run panel link', () => {
+  const runPanel = () => userEvent.click(screen.getByRole('link', { name: 'Run panel' }));
+  const orderShown = async () => {
+    expect(await screen.findByRole('heading', { name: '1. Order' })).toBeTruthy();
+    expect(window.location.hash).not.toContain('run=');
+  };
+
+  it('opens a new order from an open run, which carries no separate link', async () => {
+    const { store } = await open(fakeServer('accepted'));
+    expect(screen.queryByRole('link', { name: 'New order' })).toBeNull();
+    await runPanel();
+    await orderShown();
+    expect(store.getState().runId).toBeNull();
+  });
+
+  it.each(['Runs', 'Demo record'])('opens a new order, not the run left for %s', async (page) => {
+    await open(fakeServer('accepted'));
+    await userEvent.click(screen.getByRole('link', { name: page }));
+    await waitFor(() => expect(screen.getByRole('link', { name: page }).getAttribute('aria-current')).toBe('page'));
+    await runPanel();
+    await orderShown();
+  });
+
+  it('leaves a run in progress untouched and reachable from the runs page', async () => {
+    const run: RunSummary = { id: 'run-1', status: 'executing', component: 'button', createdAt: '2026-12-22T10:00:00.000Z', attempts: 1, cardHash: 'a'.repeat(64), active: true };
+    const server = fakeServer('executing', { runs: [run] });
+    await open(server);
+    await runPanel();
+    await orderShown();
+    expect(server.calls).not.toContain('stop');
+    await userEvent.click(screen.getByRole('link', { name: 'Runs' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'run-1' }));
+    expect(await screen.findByRole('heading', { name: '3. Run' })).toBeTruthy();
+  });
+});

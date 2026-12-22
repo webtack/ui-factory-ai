@@ -28,6 +28,8 @@ The panel has a dark theme. Its header carries the product name and three links:
 
 The screen follows the run status reported by the controller; reloading the page keeps following the same run (the run id is in the URL, `#run=<id>`).
 
+**Run panel** always opens a new order, from any page and whatever run was open. Leaving a run this way does not stop or change it, also while it is being executed: open it again from [Runs](#runs).
+
 ### 1. Order
 
 1. Choose the component. It is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers.
