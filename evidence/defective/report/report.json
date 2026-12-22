@@ -3,12 +3,12 @@
   "exitCode": 1,
   "component": "button",
   "commit": {
-    "sha": "fc07db440421d8b0c62852bb00c828e2e4d90618",
+    "sha": "61c92b1735ef3a09d8517c1b0c6f55b2a116949f",
     "dirty": false
   },
-  "command": "node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-Z4l1x4/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-215220-e515c6/attempts/1/report",
-  "startedAt": "2026-12-21T21:52:21.269Z",
-  "finishedAt": "2026-12-21T21:52:22.623Z",
+  "command": "node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/1/report",
+  "startedAt": "2026-12-22T07:07:29.829Z",
+  "finishedAt": "2026-12-22T07:07:31.156Z",
   "checks": [
     {
       "id": "build",
@@ -46,41 +46,10 @@
       "reason": null
     },
     {
-      "id": "param-text",
-      "status": "failed",
-      "reason": "Ordered text \"Зберегти\" but the accessible name is - text: Зберегти"
-    },
-    {
-      "id": "param-background",
-      "status": "passed",
-      "reason": null
-    },
-    {
-      "id": "param-color",
-      "status": "passed",
-      "reason": null
-    },
-    {
-      "id": "param-size",
-      "status": "passed",
-      "reason": null
-    },
-    {
-      "id": "param-contrast",
-      "status": "passed",
-      "reason": null
-    },
-    {
       "id": "a11y-scan",
       "status": "passed",
       "reason": null
     }
   ],
-  "params": {
-    "text": "Зберегти",
-    "background": "navy",
-    "color": "white",
-    "size": "normal"
-  },
-  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\". The parameter and contrast checks cover the rendered text, colour pair and font size of one button on the demo page; they do not prove full accessibility."
+  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\"."
 }

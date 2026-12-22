@@ -1,1 +1,1 @@
-node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-215220-e515c6/attempts/2/report
+node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/2/report

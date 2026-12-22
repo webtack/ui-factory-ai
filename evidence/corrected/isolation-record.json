@@ -1,25 +1,25 @@
 {
-  "snapshotPath": "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1/checker",
-  "sha": "2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1",
-  "approvedDigest": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
+  "snapshotPath": "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker",
+  "sha": "c750d5bc4ad50270bed0cce1e20375e0afc70cd5",
+  "approvedDigest": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
   "approvedDigestSource": "supplied",
-  "rootHashBefore": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
-  "rootHashAfter": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
+  "rootHashBefore": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "rootHashAfter": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
   "policy": {
     "settings": {
       "permissions": {
         "defaultMode": "default",
         "allow": [
-          "Read(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-Z4l1x4/workspace/**)",
-          "Edit(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-Z4l1x4/workspace/**)"
+          "Read(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace/**)",
+          "Edit(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace/**)"
         ],
         "deny": [
           "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/**)",
           "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/**)",
           "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/**)",
           "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/**)",
-          "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1/checker/**)",
-          "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1/checker/**)",
+          "Read(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker/**)",
+          "Edit(//Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker/**)",
           "Bash(git push *)",
           "Bash(git remote *)",
           "Bash(gh pr merge *)",
@@ -35,16 +35,16 @@
         "failIfUnavailable": true,
         "filesystem": {
           "allowWrite": [
-            "/private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-Z4l1x4/workspace"
+            "/private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-hAussc/workspace"
           ],
           "denyWrite": [
             "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3",
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1/checker"
+            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker"
           ],
           "denyRead": [
             "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory",
             "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs",
-            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1/checker"
+            "/Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/.factory/snapshots/c750d5bc4ad50270bed0cce1e20375e0afc70cd5/checker"
           ]
         },
         "network": {

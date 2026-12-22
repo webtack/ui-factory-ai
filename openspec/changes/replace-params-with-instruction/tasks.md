@@ -25,4 +25,4 @@ Every task that adds or changes public code includes English comments and JSDoc,
 
 - [x] 4.1 Update `docs/README.md`, `docs/demo.md`, `factory-assessment.md`, `docs/submission-checklist.md`, `docs/video-script.md`, `docs/pull-request.md` and `CLAUDE.md` where they mention parameters, check lists or screen numbers; verify `grep -rniE "param-|--params|VITE_BUTTON_PARAMS" docs demo src factory checker panel/src CLAUDE.md factory-assessment.md` finds nothing stale.
 - [x] 4.2 Run the whole suite (`npm run typecheck`, `npm test`, `npm run test:checker`, `npm test -w panel`), because shared fixtures and the checker changed, and verify it passes.
-- [ ] 4.3 After the owner has committed the change, regenerate the demo evidence with `npm run demo` and verify the defective button is rejected, the corrected one passes, and `evidence/` lists the new check ids.
+- [x] 4.3 After the owner has committed the change, regenerate the demo evidence with `npm run demo` and verify the defective button is rejected, the corrected one passes, and `evidence/` lists the new check ids.

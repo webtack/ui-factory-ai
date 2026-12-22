@@ -1,5 +1,5 @@
 {
-  "id": "run-20261221-215220-e515c6",
+  "id": "run-20261222-070729-1f0d1b",
   "status": "passed-awaiting-human",
   "card": {
     "component": "button"
@@ -7,89 +7,89 @@
   "cardHash": "7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910",
   "approval": {
     "cardHash": "7cb44555a8b3c692bbca50217972476a8bb0c14ba3a9c9c54fd389c0efc66910",
-    "approvedAt": "2026-12-21T21:52:20.755Z"
+    "approvedAt": "2026-12-22T07:07:29.288Z"
   },
   "limits": {
     "maxFixAttempts": 2,
     "budgetUsd": 5
   },
-  "checkerDigest": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
+  "checkerDigest": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
   "checkerDigestSource": "supplied",
-  "baseSha": "2d87416d3c5c6125987b5d2c5a94f27fc8cc71d1",
-  "branch": "factory/run-20261221-215220-e515c6",
+  "baseSha": "c750d5bc4ad50270bed0cce1e20375e0afc70cd5",
+  "branch": "factory/run-20261222-070729-1f0d1b",
   "attempts": [
     {
       "number": 1,
-      "sha": "fc07db440421d8b0c62852bb00c828e2e4d90618",
-      "reportSha": "fc07db440421d8b0c62852bb00c828e2e4d90618",
+      "sha": "61c92b1735ef3a09d8517c1b0c6f55b2a116949f",
+      "reportSha": "61c92b1735ef3a09d8517c1b0c6f55b2a116949f",
       "invalid": false,
-      "checkerCommand": "node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-215220-e515c6/attempts/1/report",
+      "checkerCommand": "node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/1/report",
       "checkerExitCode": 1,
-      "checkerManifestHash": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
+      "checkerManifestHash": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
       "executorExitCode": 0,
       "verdict": "failed",
-      "startedAt": "2026-12-21T21:52:20.899Z",
-      "finishedAt": "2026-12-21T21:52:22.631Z"
+      "startedAt": "2026-12-22T07:07:29.450Z",
+      "finishedAt": "2026-12-22T07:07:31.164Z"
     },
     {
       "number": 2,
-      "sha": "ed312eabbc4295c9a5fe7cba172d0720588ed51c",
-      "reportSha": "ed312eabbc4295c9a5fe7cba172d0720588ed51c",
+      "sha": "656b23b469c6c3f65435f75a914749be0d5fdf16",
+      "reportSha": "656b23b469c6c3f65435f75a914749be0d5fdf16",
       "invalid": false,
-      "checkerCommand": "node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261221-215220-e515c6/attempts/2/report",
+      "checkerCommand": "node checker/run.mjs --component button --target . --out /Users/ruslan/Documents/AI/Crash_Course/ui-factory-3/runs/run-20261222-070729-1f0d1b/attempts/2/report",
       "checkerExitCode": 0,
-      "checkerManifestHash": "c6ffd3e268f1909912fbbd6e51e0300bd6c7b8f8b6a87ff03c3da95b1971b5ac",
+      "checkerManifestHash": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
       "executorExitCode": 0,
       "verdict": "passed",
-      "startedAt": "2026-12-21T21:52:22.633Z",
-      "finishedAt": "2026-12-21T21:52:24.223Z"
+      "startedAt": "2026-12-22T07:07:31.166Z",
+      "finishedAt": "2026-12-22T07:07:32.518Z"
     }
   ],
   "history": [
     {
       "status": "draft",
       "event": "create",
-      "at": "2026-12-21T21:52:20.751Z"
+      "at": "2026-12-22T07:07:29.286Z"
     },
     {
       "status": "awaiting-approval",
       "event": "submit",
-      "at": "2026-12-21T21:52:20.754Z"
+      "at": "2026-12-22T07:07:29.287Z"
     },
     {
       "status": "approved",
       "event": "approve",
-      "at": "2026-12-21T21:52:20.755Z"
+      "at": "2026-12-22T07:07:29.287Z"
     },
     {
       "status": "executing",
       "event": "start",
-      "at": "2026-12-21T21:52:20.899Z"
+      "at": "2026-12-22T07:07:29.449Z"
     },
     {
       "status": "checking",
       "event": "executor-done",
-      "at": "2026-12-21T21:52:21.047Z"
+      "at": "2026-12-22T07:07:29.605Z"
     },
     {
       "status": "rejected",
       "event": "check-failed",
-      "at": "2026-12-21T21:52:22.631Z"
+      "at": "2026-12-22T07:07:31.165Z"
     },
     {
       "status": "executing",
       "event": "retry",
-      "at": "2026-12-21T21:52:22.632Z"
+      "at": "2026-12-22T07:07:31.165Z"
     },
     {
       "status": "checking",
       "event": "executor-done",
-      "at": "2026-12-21T21:52:22.710Z"
+      "at": "2026-12-22T07:07:31.298Z"
     },
     {
       "status": "passed-awaiting-human",
       "event": "check-passed",
-      "at": "2026-12-21T21:52:24.224Z"
+      "at": "2026-12-22T07:07:32.519Z"
     }
   ],
   "note": null
