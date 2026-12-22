@@ -1,6 +1,6 @@
 /**
  * End-to-end harness: a real controller (API, panel, preview server) over a throw-away git repo,
- * with the stub executor and a scripted checker that rejects attempt 1 and passes attempt 2.
+ * with a scripted executor that changes a file (so it may take an instruction) and a scripted checker that rejects attempt 1 and passes attempt 2.
  * It never calls a model and never starts a browser of its own. Run by Playwright's `webServer`.
  */
 import { execFileSync } from 'node:child_process';
@@ -50,7 +50,11 @@ const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
   return { exitCode: report.exitCode, command: report.command, reportDir, report, stopped: false };
 };
 
-const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor() });
+const controller = new FactoryController(config, {
+  checker,
+  executorFor: () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'note.txt'), `attempt ${input.attempt}\n`)),
+  executorSetup: { name: 'scripted', followsInstructions: true },
+});
 await listen(createApi(controller, config), config);
 await new Promise<void>((resolve) => createPreviewServer(controller, config).listen(previewPort, config.host, resolve));
 writeFileSync(stateFile, JSON.stringify({ digest: snapshot.manifest.rootHash, runsDir }));

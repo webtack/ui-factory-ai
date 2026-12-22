@@ -4,28 +4,39 @@ import { join } from 'node:path';
 import { type Card, hashCard, parseCard, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
-import { commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
+import { changedOutsideChecker, commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
 import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
-import type { Executor } from './executors/types.ts';
+import type { Executor, ExecutorSetup } from './executors/types.ts';
 import { ClaudeExecutor } from './executors/claude.ts';
 import { StubExecutor } from './executors/stub.ts';
 import { runGuarded } from './isolation/guard.ts';
 import type { DigestSource } from './isolation/record.ts';
 import { assertApprovedDigest, DigestMismatchError, verifyManifest } from './isolation/manifest.ts';
 import { generatePolicy, type ExecutorPolicy } from './isolation/policy.ts';
+import { claudeExecutorEnv } from './isolation/token.ts';
 import { createSnapshot, createWorkspace, readStoredManifest, removeWorkspace, snapshotRoot } from './isolation/snapshot.ts';
 
 /** Pieces that tests replace. */
 export interface ControllerDeps {
   /** Chooses the executor for a run; defaults to the one named in the configuration. */
   executorFor?: (policy: ExecutorPolicy, settingsFile: string) => Executor;
+  /** Describes the executor; defaults to the one named in the configuration. Set it with `executorFor`. */
+  executorSetup?: ExecutorSetup;
   /** Runs the checker; defaults to the pinned snapshot checker. */
   checker?: CheckerRunner;
+}
+
+/** Thrown when a card has an instruction and the configured executor cannot follow one. */
+export class InstructionError extends Error {
+  constructor(executor: string) {
+    super(`The "${executor}" executor cannot follow an instruction. Start the factory with --executor claude, or remove the instruction.`);
+    this.name = 'InstructionError';
+  }
 }
 
 /** Input of {@link FactoryController.createRun}. */
@@ -69,6 +80,22 @@ export class FactoryController {
     this.store = new RunStore(config.runsDir);
   }
 
+  /**
+   * The configured executor and whether it can follow an instruction: `claude` can, `stub` cannot.
+   *
+   * @example
+   * new FactoryController(loadConfig({ budgetUsd: 5 })).executorSetup; // { name: 'stub', followsInstructions: false }
+   */
+  get executorSetup(): ExecutorSetup {
+    return this.deps.executorSetup ?? { name: this.config.executor, followsInstructions: this.config.executor === 'claude' };
+  }
+
+  /** @throws {InstructionError} when the card has an instruction the executor cannot follow. */
+  private assertCanFollow(card: Card): void {
+    const { name, followsInstructions } = this.executorSetup;
+    if (card.instruction && !followsInstructions) throw new InstructionError(name);
+  }
+
   /** Id of the run in progress, if any. */
   get activeRunId(): string | null {
     return this.active?.id ?? null;
@@ -81,9 +108,11 @@ export class FactoryController {
    * Without `checkerDigest` the working tree must be clean; the snapshot of `HEAD` is created (or reused)
    * and its manifest root hash becomes the run's digest with source `auto`.
    *
-   * The component must be supported by the checker at `HEAD`; no run is created otherwise.
+   * The component must be supported by the checker at `HEAD`, and an instruction needs an executor that can
+   * follow it; no run is created otherwise.
    *
    * @throws {ComponentError} when the component is not supported.
+   * @throws {InstructionError} when there is an instruction and the executor cannot follow it.
    * @throws {Error} when the instruction is too long, or when no digest is supplied and the tree is dirty or the snapshot cannot be created.
    * @example
    * await controller.createRun({ component: 'button', instruction: 'Label it Pay' }); // digest source: auto
@@ -93,6 +122,7 @@ export class FactoryController {
     // Validate the component first: it is cheap and needs neither a snapshot nor a clean tree.
     const requested = assertSupportedComponent(input.component ?? 'button', this.listComponents());
     const card: Card = parseCard({ component: requested.id, instruction: input.instruction });
+    this.assertCanFollow(card);
     let digest = input.checkerDigest;
     let source: DigestSource = 'supplied';
     if (digest === undefined) {
@@ -131,10 +161,12 @@ export class FactoryController {
    * Edits the card; a previous approval becomes void.
    *
    * @throws {ComponentError} when the card's component is not supported; the run is left unchanged.
+   * @throws {InstructionError} when the card has an instruction the executor cannot follow; the run is left unchanged.
    */
   edit(id: string, card: Card): RunRecord {
     const parsed = parseCard(card);
     assertSupportedComponent(parsed.component, this.listComponents());
+    this.assertCanFollow(parsed);
     return editCard(this.store, id, parsed);
   }
 
@@ -167,7 +199,8 @@ export class FactoryController {
    * Starts an approved run and resolves when it reaches a final or waiting status.
    *
    * Refuses (the run stays `approved`) when another run is active, the card no longer matches its approved
-   * hash (for example a run approved while cards still had params), the tree is dirty, the checker
+   * hash (for example a run approved while cards still had params), the card has an instruction the executor
+   * cannot follow, the tree is dirty, the checker
    * snapshot does not match the approved digest, or the pinned snapshot does not support the card's component.
    *
    * @throws {Error} on refusal; no executor is started.
@@ -182,6 +215,11 @@ export class FactoryController {
       throw new Error(message);
     };
     if (run.approval?.cardHash !== hashCard(run.card)) refuse('Refused: the card does not match its approved version. Create and approve a new run.');
+    try {
+      this.assertCanFollow(run.card);
+    } catch (error) {
+      refuse(`Refused: ${(error as Error).message}`);
+    }
 
     const repo = this.config.repoRoot;
     const dirty = dirtyFiles(repo);
@@ -236,7 +274,11 @@ export class FactoryController {
     return this.store.read(id);
   }
 
-  /** The attempt loop: initial attempt plus fix attempts, bounded by `maxFixAttempts`. */
+  /**
+   * The attempt loop: initial attempt plus fix attempts, bounded by `maxFixAttempts`. When the card has an
+   * instruction and the workspace does not differ from the base commit, the run goes to a human at once:
+   * passing checks on an unchanged component would say nothing about the instruction.
+   */
   private async attempts(ctx: {
     id: string;
     runDir: string;
@@ -249,7 +291,8 @@ export class FactoryController {
     component: ComponentInfo;
   }): Promise<void> {
     const { id, runDir, workspaceDir, processes } = ctx;
-    const task = renderTask(this.store.read(id).card, ctx.component);
+    const { card } = this.store.read(id);
+    const task = renderTask(card, ctx.component);
     let feedback: string | null = null;
     let previousSha = ctx.baseSha;
     let counted = 0;
@@ -279,6 +322,7 @@ export class FactoryController {
       const policy = generatePolicy({
         workspaceDir, repoRoot: this.config.repoRoot, snapshotDir: ctx.snapshotDir,
         sourceEnv: process.env, extraEnvAllow: this.config.executorEnvAllow,
+        setEnv: this.executorSetup.name === 'claude' ? claudeExecutorEnv(process.env) : undefined,
       });
       const executor = this.executorFor(policy, join(dir, 'settings.json'));
       let spawnError: string | null = null;
@@ -286,6 +330,7 @@ export class FactoryController {
       let reportSha: string | null = null;
       let reportInvalid: string | null = null;
       let reportForFeedback = null as import('./core/checker.ts').CheckerReport | null;
+      let unchanged = false;
 
       const outcome = await runGuarded({
         repoRoot: this.config.repoRoot, sha: ctx.baseSha, snapshotDir: ctx.snapshotDir, manifest: ctx.manifest,
@@ -306,6 +351,9 @@ export class FactoryController {
           writeFileSync(join(dir, 'sha.txt'), attempt.sha + '\n');
           writeFileSync(join(dir, 'diff.patch'), diffBetween(workspaceDir, previousSha, attempt.sha));
           saveAttempt();
+          // Runs after the isolation verification, so a violation is reported even when nothing changed.
+          unchanged = Boolean(card.instruction) && !changedOutsideChecker(workspaceDir, ctx.baseSha, attempt.sha);
+          if (unchanged) return;
           this.store.apply(id, 'executor-done', { attempt: number, sha: attempt.sha });
           const reportDir = join(dir, 'report');
           const run = await (this.deps.checker ?? runSnapshotChecker)({
@@ -349,6 +397,14 @@ export class FactoryController {
         finish('error');
         this.store.log(id, 'isolation-violation', { attempt: number, result: outcome.status, differences: outcome.record.differences });
         return void this.store.apply(id, 'isolation-violation', { attempt: number, result: outcome.status });
+      }
+      if (unchanged) {
+        finish(null);
+        const reason = `The executor changed no file (exit code ${attempt.executorExitCode ?? 'none'}), so the instruction was not carried out and no check was run.`;
+        const ended = this.store.read(id);
+        ended.note = reason;
+        this.store.save(ended);
+        return void this.store.apply(id, 'no-changes', { attempt: number, reason });
       }
       if (reportInvalid) {
         attempt.invalid = true;

@@ -1,4 +1,4 @@
-import type { Attempt, Card, Check, CheckInfo, Client, Component, Results, Run, RunEvent, Status } from './api.ts';
+import type { Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
@@ -23,6 +23,10 @@ export interface FakeServer {
   components: Component[];
   /** When set, `getComponents` rejects with this message (the controller cannot be read). */
   componentsError: string | null;
+  /** Executor the fake controller reports; one that can follow an instruction unless a test says otherwise. */
+  executor: Executor;
+  /** When set, `getExecutor` rejects with this message. */
+  executorError: string | null;
 }
 
 /** A run record with sensible defaults. */
@@ -47,6 +51,10 @@ export function fakeClient(server: FakeServer): Client {
     getComponents: async () => {
       if (server.componentsError) throw new Error(server.componentsError);
       return structuredClone(server.components);
+    },
+    getExecutor: async () => {
+      if (server.executorError) throw new Error(server.executorError);
+      return { ...server.executor };
     },
     createRun: async (input) => { log(`createRun ${JSON.stringify(input)}`); return server.run; },
     getRun: async () => structuredClone(server.run),
@@ -84,5 +92,6 @@ export function fakeClient(server: FakeServer): Client {
 export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run">> & { run?: Partial<Run> } = {}): FakeServer {
   const { run, ...rest } = patch;
   return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, calls: [],
-    components: [BUTTON_COMPONENT], componentsError: null, ...rest };
+    components: [BUTTON_COMPONENT], componentsError: null,
+    executor: { name: 'claude', followsInstructions: true }, executorError: null, ...rest };
 }

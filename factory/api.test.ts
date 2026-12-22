@@ -40,7 +40,9 @@ beforeEach(async () => {
   snap = createSnapshot({ repoRoot: repo.dir, sha: repo.sha });
   runsDir = mkdtempSync(join(tmpdir(), 'factory-api-'));
   const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0 });
-  const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor() });
+  // A stand-in for an executor that can act on an instruction: it changes a file and calls no model.
+  const executorFor = () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'note.txt'), 'changed'));
+  const controller = new FactoryController(config, { checker, executorFor, executorSetup: { name: 'fake', followsInstructions: true } });
   server = createApi(controller, config);
   const port = await listen(server, config);
   base = `http://127.0.0.1:${port}`;
@@ -307,5 +309,60 @@ describe('local API', () => {
 
   it('answers 404 for an unknown run', async () => {
     expect((await call('GET', '/runs/run-nope')).status).toBe(404);
+  });
+});
+
+describe('executor that cannot follow an instruction (default configuration)', () => {
+  let stubServer: Server;
+  let stubBase: string;
+  let stub: FactoryController;
+  let able: FactoryController;
+
+  beforeEach(async () => {
+    const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0 });
+    stub = new FactoryController(config, { checker });
+    able = new FactoryController(config, { checker, executorSetup: { name: 'fake', followsInstructions: true } });
+    stubServer = createApi(stub, config);
+    stubBase = `http://127.0.0.1:${await listen(stubServer, config)}`;
+  });
+  afterEach(async () => { await new Promise((r) => stubServer.close(r)); });
+
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(stubBase + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+
+  it('reports the stub', async () => {
+    expect(await send('GET', '/executor')).toEqual({ status: 200, body: { name: 'stub', followsInstructions: false } });
+    expect((await send('POST', '/executor')).status).toBe(405);
+  });
+
+  it('refuses the order and creates no run', async () => {
+    const before = stub.store.list().length;
+    const res = await send('POST', '/runs', { instruction: 'Label it Pay' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/"stub" executor.*--executor claude/);
+    expect(stub.store.list()).toHaveLength(before);
+  });
+
+  it('refuses the edit and keeps the card and its approval', async () => {
+    const id = (await send('POST', '/runs', {})).body.id as string;
+    stub.submit(id);
+    stub.approve(id, stub.store.read(id).cardHash);
+    const before = stub.store.read(id);
+    const res = await send('PUT', `/runs/${id}/card`, { card: { component: 'button', instruction: 'Label it Pay' } });
+    expect(res.status).toBe(400);
+    expect(stub.store.read(id)).toEqual(before);
+  });
+
+  it('refuses to start a stored run with an instruction and records why', async () => {
+    const run = await able.createRun({ instruction: 'Label it Pay' });
+    able.submit(run.id);
+    able.approve(run.id, run.cardHash);
+    const res = await send('POST', `/runs/${run.id}/start`);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toContain('cannot follow an instruction');
+    expect(stub.store.read(run.id).status).toBe('approved');
+    expect(stub.store.events(run.id).map((e) => e.type)).toContain('start-refused');
   });
 });

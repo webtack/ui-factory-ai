@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * One flow through the three screens: order, approve, run (attempt 1 is rejected, attempt 2 passes),
- * result, human acceptance. The stub executor calls no model; the checker is scripted.
+ * result, human acceptance. The scripted executor calls no model; the checker is scripted.
  */
 test('order, approve, rejected attempt, passing attempt, accept', async ({ page }) => {
   const { digest } = JSON.parse(readFileSync(process.env.E2E_STATE!, 'utf8')) as { digest: string };
@@ -19,6 +19,7 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   const checkList = page.getByRole('list', { name: 'Checks that will verify the result' });
   await expect(checkList).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(1);
+  await expect(page.getByTestId('executor')).toContainText('scripted');
   await page.getByLabel('Instruction (optional)').fill('Label it Pay');
   await page.getByRole('button', { name: 'Create run' }).click();
   await expect(page.getByText('Not approved')).toBeVisible();

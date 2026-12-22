@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Card, type CheckInfo, type Client, type Component, type Run } from './api.ts';
+import { type Card, type CheckInfo, type Client, type Component, type Executor, type Run } from './api.ts';
 import { STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link OrderScreen}. */
@@ -28,6 +28,10 @@ const cardOf = (component: string, instruction: string): Card => (instruction.tr
  * list of checks the checker will run. The card is approved as one specific version. Editing the instruction
  * voids the approval, and running always goes through an explicit approval.
  *
+ * Both screens name the active executor. One that cannot follow an instruction blocks the instruction field,
+ * and a card that already has an instruction cannot be run until it is removed. While the executor cannot be
+ * read, a run can be neither created nor started.
+ *
  * @example
  * <OrderScreen client={client} run={state.run} onCreated={attach} onChanged={() => store.refresh()} />
  */
@@ -49,6 +53,41 @@ function useComponents(client: Client): { components: Component[] | null; error:
     return () => { current = false; };
   }, [client]);
   return { components, error };
+}
+
+/**
+ * Loads the active executor once.
+ *
+ * @returns `executor` (`null` while loading or unreadable) and `error` (set when the controller could not be read).
+ */
+function useExecutor(client: Client): { executor: Executor | null; error: string | null } {
+  const [executor, setExecutor] = useState<Executor | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    client.getExecutor().then((value) => current && setExecutor(value), (e: Error) => current && setError(e.message));
+    return () => { current = false; };
+  }, [client]);
+  return { executor, error };
+}
+
+/**
+ * Names the active executor and, when it cannot follow an instruction, says how to get one that can.
+ *
+ * @example
+ * <ExecutorNote executor={executor} error={error} />
+ */
+function ExecutorNote({ executor, error }: { executor: Executor | null; error: string | null }) {
+  if (error !== null) {
+    return <p role="alert" className="error">The active executor could not be read ({error}). A run cannot be created or started until the controller answers; reload the page to try again.</p>;
+  }
+  if (executor === null) return null;
+  return (
+    <p className={executor.followsInstructions ? undefined : 'notice'} data-testid="executor">
+      Executor: <code>{executor.name}</code>.
+      {!executor.followsInstructions && <> It cannot follow an instruction. To order one, restart the factory with <code>--executor claude</code>.</>}
+    </p>
+  );
 }
 
 /**
@@ -80,6 +119,7 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [instruction, setInstruction] = useState('');
+  const { executor, error: executorError } = useExecutor(client);
   const component = components?.find((c) => c.id === componentId);
   // With exactly one supported component there is nothing to choose: it is preselected.
   useEffect(() => { if (components?.length === 1) setComponentId(components[0].id); }, [components]);
@@ -108,9 +148,10 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
       {componentsError !== null && (
         <p role="alert" className="error">The supported components could not be loaded ({componentsError}). A run cannot be created until the controller answers; reload the page to try again.</p>
       )}
-      <InstructionField value={instruction} onChange={setInstruction} />
+      <ExecutorNote executor={executor} error={executorError} />
+      <InstructionField value={instruction} onChange={setInstruction} disabled={!executor?.followsInstructions} />
       {error && <p role="alert" className="error">{error}</p>}
-      <button onClick={() => void create()} disabled={busy || !component}>Create run</button>
+      <button onClick={() => void create()} disabled={busy || !component || !executor}>Create run</button>
     </section>
   );
 }
@@ -119,13 +160,13 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
  * The one free-text field of an order and its card. While it holds text it says who verifies it.
  *
  * @example
- * <InstructionField value={instruction} onChange={setInstruction} />
+ * <InstructionField value={instruction} onChange={setInstruction} disabled={!executor?.followsInstructions} />
  */
-function InstructionField({ value, onChange }: { value: string; onChange(v: string): void }) {
+function InstructionField({ value, onChange, disabled }: { value: string; onChange(v: string): void; disabled: boolean }) {
   return (
     <>
       <label htmlFor="instruction">Instruction (optional)</label>
-      <textarea id="instruction" rows={4} maxLength={MAX_INSTRUCTION} value={value} onChange={(e) => onChange(e.target.value)} />
+      <textarea id="instruction" rows={4} maxLength={MAX_INSTRUCTION} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
       {value.trim() && <p className="notice" data-testid="instruction-note">No automated check verifies the instruction. You verify it yourself before accepting the result.</p>}
     </>
   );
@@ -134,7 +175,8 @@ function InstructionField({ value, onChange }: { value: string; onChange(v: stri
 /**
  * The card of a run: the component by its label, its instruction (editable) and the read-only list of checks.
  * Saving a changed instruction gives a new card version and voids an approval; "Approve and run" approves exactly the
- * version on screen. Approval is not possible while the checks cannot be read.
+ * version on screen. Approval is not possible while the checks or the executor cannot be read, or while the card
+ * has an instruction the executor cannot follow; that instruction can be removed here.
  */
 function CardReview({ client, run, onChanged }: { client: Client; run: Run; onChanged(): Promise<void> | void }) {
   const [busy, setBusy] = useState(false);
@@ -147,6 +189,9 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
   // An approval counts only for exactly the version it names.
   const approved = run.approval !== null && run.approval.cardHash === run.cardHash;
   const checksReadable = (component?.checks?.length ?? 0) > 0;
+  const { executor, error: executorError } = useExecutor(client);
+  const incapable = executor !== null && !executor.followsInstructions;
+  const runnable = executor !== null && !(incapable && run.card.instruction);
 
   async function act(work: () => Promise<unknown>): Promise<void> {
     setBusy(true);
@@ -183,12 +228,19 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
         {run.checkerDigestSource === 'supplied' ? 'supplied by the caller' : 'automatic (computed from HEAD; it records which checker was used and is not a human review)'}
       </p>
       <p data-testid="card-component">Component: <strong>{component?.label ?? run.card.component}</strong></p>
-      <InstructionField value={instruction} onChange={setInstruction} />
+      <ExecutorNote executor={executor} error={executorError} />
+      <InstructionField value={instruction} onChange={setInstruction} disabled={!executor?.followsInstructions} />
+      {incapable && run.card.instruction && (
+        <>
+          <p className="notice">This card has an instruction, so it cannot run with this executor. Remove the instruction and save, or restart the factory with <code>--executor claude</code>.</p>
+          <button className="secondary" onClick={() => setInstruction('')} disabled={busy || instruction === ''}>Remove instruction</button>
+        </>
+      )}
       {(components !== null || componentsError !== null) && <ChecksList checks={component?.checks} />}
       {dirty && <p className="notice">You have unsaved edits. Save them to get a new card version; any earlier approval is void.</p>}
       {error && <p role="alert" className="error">{error}</p>}
       <button className="secondary" onClick={() => void save()} disabled={busy || !dirty}>Save card changes</button>
-      <button onClick={() => void approveAndRun()} disabled={busy || dirty || !checksReadable}>Approve and run</button>
+      <button onClick={() => void approveAndRun()} disabled={busy || dirty || !checksReadable || !runnable}>Approve and run</button>
     </section>
   );
 }

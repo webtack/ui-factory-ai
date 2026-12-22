@@ -1,0 +1,9 @@
+PASSED (exit 0); report: /private/tmp/claude-501/s/303622317413/scratchpad/clone/runs/run-20261222-081610-8e897b/attempts/1/report/report.md
+  passed  build
+  passed  focus-reachable
+  passed  focus-visible
+  passed  activate-enter
+  passed  activate-space
+  passed  disabled-inert
+  passed  no-form-submit
+  passed  a11y-scan

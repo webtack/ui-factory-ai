@@ -35,6 +35,13 @@ export interface ExecutorResult {
   spawnError: string | null;
 }
 
+/** Which executor the factory is set up with, and whether it can act on a card's instruction. */
+export interface ExecutorSetup {
+  name: string;
+  /** False for an executor that calls no model, such as the stub: an instruction is then refused. */
+  followsInstructions: boolean;
+}
+
 /** A pluggable executor. */
 export interface Executor {
   readonly name: string;

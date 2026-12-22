@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   build: { outDir: 'dist', emptyOutDir: true },
-  server: { proxy: { '/runs': 'http://127.0.0.1:4177' } },
+  server: { proxy: Object.fromEntries(['/runs', '/components', '/executor'].map((path) => [path, 'http://127.0.0.1:4177'])) },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

@@ -1,0 +1,76 @@
+{
+  "snapshotPath": "/private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/snapshots/9a88627333ff36460997e4c7ddc13edf3bfb04a3/checker",
+  "sha": "9a88627333ff36460997e4c7ddc13edf3bfb04a3",
+  "approvedDigest": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "approvedDigestSource": "auto",
+  "rootHashBefore": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "rootHashAfter": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "policy": {
+    "settings": {
+      "permissions": {
+        "defaultMode": "default",
+        "allow": [
+          "Read(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-2ztDT2/workspace/**)",
+          "Edit(//private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-2ztDT2/workspace/**)"
+        ],
+        "deny": [
+          "Read(//private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/**)",
+          "Edit(//private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/**)",
+          "Read(//private/tmp/claude-501/s/303622317413/scratchpad/clone/runs/**)",
+          "Edit(//private/tmp/claude-501/s/303622317413/scratchpad/clone/runs/**)",
+          "Read(//private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/snapshots/9a88627333ff36460997e4c7ddc13edf3bfb04a3/checker/**)",
+          "Edit(//private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/snapshots/9a88627333ff36460997e4c7ddc13edf3bfb04a3/checker/**)",
+          "Bash(git push *)",
+          "Bash(git remote *)",
+          "Bash(gh pr merge *)",
+          "Bash(gh release *)",
+          "Bash(gh auth *)",
+          "Bash(npm publish *)",
+          "Bash(npm login *)",
+          "Bash(npm adduser *)"
+        ]
+      },
+      "sandbox": {
+        "enabled": true,
+        "failIfUnavailable": true,
+        "filesystem": {
+          "allowWrite": [
+            "/private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-2ztDT2/workspace"
+          ],
+          "denyWrite": [
+            "/private/tmp/claude-501/s/303622317413/scratchpad/clone",
+            "/private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/snapshots/9a88627333ff36460997e4c7ddc13edf3bfb04a3/checker"
+          ],
+          "denyRead": [
+            "/private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory",
+            "/private/tmp/claude-501/s/303622317413/scratchpad/clone/runs",
+            "/private/tmp/claude-501/s/303622317413/scratchpad/clone/.factory/snapshots/9a88627333ff36460997e4c7ddc13edf3bfb04a3/checker"
+          ]
+        },
+        "network": {
+          "allowedDomains": []
+        }
+      }
+    },
+    "envAllowList": [
+      "PATH",
+      "LANG",
+      "LC_ALL",
+      "LC_CTYPE",
+      "TMPDIR",
+      "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB",
+      "CLAUDE_CODE_OAUTH_TOKEN"
+    ]
+  },
+  "result": "verified",
+  "differences": {
+    "modified": [],
+    "added": [],
+    "removed": []
+  },
+  "limits": [
+    "Separation between the executor and the checker under the same operating-system user is detection, not a sandbox.",
+    "The manifest does not cover browser binaries, the Node runtime or the operating system.",
+    "The executor CLI holds its own model credential, so \"no secrets\" is not absolute."
+  ]
+}

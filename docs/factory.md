@@ -16,7 +16,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Only `budgetUs
 | `host` / `port` | `127.0.0.1` / `4177` | API bind address. Only loopback addresses are accepted. |
 | `previewPort` | `4178` | Port of the read-only preview server used by the panel (`--preview-port`). |
 | `claudeBin` | `claude` | Claude Code executable. |
-| `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor, such as the model credential. |
+| `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor. It is set in code that calls `loadConfig`; the CLI has no option for it. The `claude` executor's login token is passed without it (see [Login](#login)). |
 
 A run is bounded only by the attempt limit and the budget. There is no wall-clock limit; a human can stop a run at any time.
 
@@ -29,7 +29,7 @@ A run is bounded only by the attempt limit and the budget. There is no wall-cloc
 | `rejected` | A check failed; a fix attempt follows while attempts remain. |
 | `passed-awaiting-human` | All executed checks passed. Not accepted yet. |
 | `accepted` / `declined` | The human decision. |
-| `handed-to-human` | The attempt limit was reached. |
+| `handed-to-human` | The attempt limit was reached, or the card has an instruction and the executor changed no file. The run's `note` tells the second case. |
 | `environment-error` | The checker could not run (exit code 2). Not a defect and not counted as a fix attempt. |
 | `isolation-violation` | The checker snapshot or the approved digest did not verify. |
 | `stopped` | A human stopped the run. |
@@ -40,20 +40,21 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 1. **Create.** The run is created from a component and an optional instruction (see [Cards and components](#cards-and-components)); the card is exactly those, built without any language model. An unsupported component or an instruction over 2000 characters creates no run.
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
-3. **Start.** The controller refuses to start unless the card still matches its approved hash, the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
+3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
 4. **Attempts.** Each attempt runs the executor in the worktree, then the **controller** commits the result to the branch `factory/<run-id>` (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
+   **Nothing changed.** When the card has an instruction and the workspace does not differ from the base commit outside `checker/`, there is nothing to check: the checker does not run, no further attempt starts and the run ends as `handed-to-human` with the note `The executor changed no file (exit code 1), so the instruction was not carried out and no check was run.` The attempt keeps its log and diff, has no report and no verdict (the CLI prints `not checked`). An isolation violation is still reported first. A card without an instruction is checked as it is.
 7. **Verification of the report.** The SHA inside `report.json` must equal the attempt's commit SHA; otherwise the attempt is marked `invalid` and cannot pass.
 8. **Stop.** Stopping ends the running process groups; no later stage starts. Process-group termination works on macOS and Linux only.
 9. **Decide.** Only an explicit human action records `accepted` or `declined`.
 
 ## Executors
 
-- `stub` (default): deterministic, calls no model, so it **cannot follow an instruction**: it leaves the workspace unchanged and the checker verifies the base commit. Used for tests and demos. Use `--executor claude` to act on an instruction.
-- `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). The executor must not commit; the controller does.
+- `stub` (default): deterministic, calls no model, so it **cannot follow an instruction**, and a card with one is refused at creation, at edit and at start (`The "stub" executor cannot follow an instruction. Start the factory with --executor claude, or remove the instruction.`). Without an instruction it leaves the workspace unchanged and the checker verifies the base commit. Used for tests and demos.
+- `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--tools Read,Edit,Write,Glob,Grep`, `--strict-mcp-config`, `--permission-mode acceptEdits`, `--permission-prompts none`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). It can read, search and edit files only: it has no shell and no MCP server, so it cannot run tests or a build; the checker does. The executor must not commit; the controller does. With the scrub variable set (see [isolation.md](isolation.md)) Claude Code 2.1.355 forces the permission mode back to `default` and says so in `executor.log`; edits inside the workspace are still allowed by the rules of the generated settings.
 
-If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is only logged: the workspace is still committed and the checker decides.
+If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is logged and the checker decides, unless the card has an instruction and nothing was changed (see [Run flow](#run-flow)).
 
 The command contract passes `FACTORY_WORKSPACE`, `FACTORY_TASK_FILE` and `FACTORY_PREVIOUS_REPORT` in the environment.
 
@@ -121,7 +122,7 @@ Runs stored earlier may have a card with `title`, `requirements`, `notes` or `pa
 
 The instruction reaches only the executor: the task text (`attempts/<n>/task.md`) names the component, contains the instruction unchanged in its own section, says that the checks apply whatever the instruction says, and lists the id and title of every check of the pinned checker under "Checks that will verify the result". The checker's code stays hidden; only what is verified is named.
 
-**No automated check verifies the instruction.** The checker never receives it, so a run can pass every check without doing what you asked (always the case with the `stub` executor). Read the result and compare it with your instruction before accepting. An instruction that asks for something a check forbids (for example removing the focus indicator) does not change the checks: the run is rejected.
+**No automated check verifies the instruction.** The checker never receives it, so a run can pass every check without doing what you asked (a change to any file is enough for the checks to run). Read the result and compare it with your instruction before accepting. An instruction that asks for something a check forbids (for example removing the focus indicator) does not change the checks: the run is rejected.
 
 ## Running a stub run (no model call)
 
@@ -131,7 +132,7 @@ The stub executor changes nothing, so the real checker verifies the base commit:
 npm run factory -- run --budget 5 --yes
 ```
 
-The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component and `--instruction <text>` the instruction for the executor. After a passed run with an instruction the CLI prints that no automated check verified it.
+The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component and `--instruction <text>` the instruction, which needs `--executor claude`. After a passed run with an instruction the CLI prints that no automated check verified it.
 
 `--yes` approves the shown card version (without it the CLI asks). It never accepts the result: a passing run ends as `passed-awaiting-human`, and you decide separately:
 
@@ -149,7 +150,24 @@ npm run factory -- run --executor claude --component button \
   --instruction 'Label the button "Pay" and make it red' --budget 5
 ```
 
-The `claude` executor needs a logged-in Claude Code CLI; pass extra environment variable names it needs through the `executorEnvAllow` configuration. All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
+All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
+
+### Login
+
+The `claude` executor runs with a scrubbed environment, without `HOME`, so a Claude Code login kept in the Keychain or in your user files is not available to it. It logs in with a token:
+
+```
+claude setup-token                       # creates a long-lived token
+export CLAUDE_CODE_OAUTH_TOKEN=<token>   # then start the factory from this shell
+```
+
+Instead of exporting it you can keep it in the `env` section of your Claude Code settings (`~/.claude/settings.json`, or `settings.json` in `CLAUDE_CONFIG_DIR`):
+
+```json
+{ "env": { "CLAUDE_CODE_OAUTH_TOKEN": "<token>" } }
+```
+
+The environment wins over the settings, and nothing else is read from that file. Without a token the run still starts; the CLI then reports in `executor.log` that it is not logged in, and a run with an instruction is handed to a human. `apiKeyHelper` is not supported, and an API key can be passed only through `executorEnvAllow` in code. How the token is protected: [isolation.md](isolation.md).
 
 ## Local API
 
@@ -157,10 +175,11 @@ The `claude` executor needs a logged-in Claude Code CLI; pass extra environment 
 
 | Endpoint | Purpose |
 | --- | --- |
+| `GET /executor` | The configured executor, `{name, followsInstructions}`: `claude` can follow an instruction, `stub` cannot. |
 | `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel shows it on the result screen. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
-| `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
+| `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters, an instruction the executor cannot follow or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List (`{id, status, component, attempts, cardHash}` per run), read, read the card and its approval. |
-| `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
+| `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. An instruction the executor cannot follow is rejected with `400`. |
 | `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
 | `POST /runs/:id/start` | Start in the background (`409` with the reason when refused). |
 | `POST /runs/:id/stop` | Stop and end running processes. |
@@ -174,7 +193,7 @@ The `claude` executor needs a logged-in Claude Code CLI; pass extra environment 
 ```
 curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
   -d '{"component":"button","instruction":"Label the button Pay"}'
-# 201 {"id":"run-…","status":"draft","card":{"component":"button","instruction":"Label the button Pay"},"cardHash":"…",…}
+# 201 (with --executor claude; the default stub answers 400) {"id":"run-…","status":"draft","card":{"component":"button","instruction":"Label the button Pay"},"cardHash":"…",…}
 
 curl -s localhost:4177/components
 # {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx",

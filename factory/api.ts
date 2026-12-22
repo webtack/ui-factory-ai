@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { latestPreviewDir } from './core/preview.ts';
 import { serveStatic } from './static.ts';
 import type { FactoryConfig } from './config.ts';
-import { FactoryController } from './controller.ts';
+import { FactoryController, InstructionError } from './controller.ts';
 import { parseCard } from './core/card.ts';
 import { IllegalTransitionError, TERMINAL } from './core/states.ts';
 import { ComponentError } from './core/registry.ts';
@@ -92,6 +92,8 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Endpoints (JSON unless noted):
  * - `GET /components`: the supported components, `{components: [{id, label, source, checks}]}` (`checks` is `[{id, title}]`, every check the checker reports for
  *   the component, `build` first), read from the checker at `HEAD` (no clean tree needed)
+ * - `GET /executor`: the configured executor, `{name, followsInstructions}`; with `followsInstructions` false, a card
+ *   with an instruction is refused at creation and edit (400) and at start (409)
  * - `POST /runs` `{component?, instruction?, checkerDigest?}`: create a run whose card is the component with that
  *   instruction (no language model; other fields such as `params`, `card` or `requirements` are rejected with 400);
  *   `component` defaults to `button`; an unsupported component or an instruction over 2000 characters is rejected with 400
@@ -121,6 +123,10 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     if (parts[0] === 'components' && parts.length === 1) {
       if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
       return send(res, 200, { components: controller.listComponents() });
+    }
+    if (parts[0] === 'executor' && parts.length === 1) {
+      if (method !== 'GET') throw new HttpError(405, 'Method not allowed');
+      return send(res, 200, controller.executorSetup);
     }
     if (parts[0] !== 'runs') {
       if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
@@ -201,7 +207,7 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
     handle(req, res).catch((error: unknown) => {
       if (res.headersSent) return void res.end();
       if (error instanceof HttpError) return send(res, error.status, { error: error.message, ...error.body });
-      if (error instanceof ComponentError) return send(res, 400, { error: error.message });
+      if (error instanceof ComponentError || error instanceof InstructionError) return send(res, 400, { error: error.message });
       if (error instanceof IllegalTransitionError) return send(res, 409, { error: error.message });
       const message = (error as Error).message;
       const status = /Invalid requirement card|Approval refused/.test(message) ? 400 : 500;

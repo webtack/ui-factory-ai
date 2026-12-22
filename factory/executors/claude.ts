@@ -20,6 +20,9 @@ export interface ClaudeCommand {
   env: Record<string, string>;
 }
 
+/** The only tools the executor gets: reading, searching and editing files, none that runs code. */
+export const EXECUTOR_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep'] as const;
+
 /** Builds the prompt: the task, plus the failing check ids and reasons on a fix attempt. */
 export function buildPrompt(input: Pick<ExecutorInput, 'task' | 'feedback' | 'attempt'>): string {
   const parts = [
@@ -37,9 +40,12 @@ export function buildPrompt(input: Pick<ExecutorInput, 'task' | 'feedback' | 'at
 /**
  * Builds the `claude -p` command for one attempt.
  *
- * Flags were checked against `claude --help`: `-p/--print`, `--settings <file>`, `--max-budget-usd <amount>`,
- * `--no-session-persistence`, `--setting-sources`. The environment is exactly `policy.env` (a scrubbed
- * allow-list) plus the command contract variables.
+ * Flags were checked against `claude --help` (2.1.355): `-p/--print`, `--settings <file>`,
+ * `--max-budget-usd <amount>`, `--no-session-persistence`, `--setting-sources`, `--tools`, `--strict-mcp-config`,
+ * `--permission-mode` and `--permission-prompts`. The executor gets {@link EXECUTOR_TOOLS} only, so it can run no
+ * command, and no MCP server is loaded. The environment is exactly `policy.env` (a scrubbed allow-list plus what
+ * the factory sets) plus the command contract variables. Because that sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, the CLI
+ * (2.1.355) forces the permission mode to `default`; the allow rules of the settings file then permit the edits.
  *
  * @example
  * const cmd = buildClaudeCommand(options, input);
@@ -55,6 +61,13 @@ export function buildClaudeCommand(options: ClaudeExecutorOptions, input: Execut
       options.settingsFile,
       '--setting-sources',
       'project',
+      '--tools',
+      EXECUTOR_TOOLS.join(','),
+      '--strict-mcp-config',
+      '--permission-mode',
+      'acceptEdits',
+      '--permission-prompts',
+      'none',
       '--max-budget-usd',
       String(input.budgetUsd),
       '--no-session-persistence',

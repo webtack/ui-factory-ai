@@ -19,6 +19,8 @@ test-results/
 # Logs
 *.log
 npm-debug.log*
+# The logs are part of the recorded real-executor run
+!evidence-claude/**/*.log
 
 # OS and editor files
 .DS_Store

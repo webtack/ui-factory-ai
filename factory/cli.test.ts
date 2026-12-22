@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createFixtureRepo } from './isolation/fixture.ts';
 
@@ -30,6 +30,18 @@ describe('factory CLI usage', () => {
     expect(run('nonsense').stderr).toContain('--component <id>');
     expect(run('nonsense').stderr).toContain('--instruction <text>');
     expect(run('nonsense').stderr).not.toContain('--params');
+  });
+
+  it('refuses an instruction with the default stub executor and creates no run', () => {
+    const repo = createFixtureRepo();
+    try {
+      const out = run('run', '--instruction', 'Label it Pay', '--budget', '1', '--repo', repo.dir, '--runs', `${repo.dir}/runs-out`);
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('Start the factory with --executor claude');
+      expect(existsSync(`${repo.dir}/runs-out`)).toBe(false);
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
   });
 
   it('rejects an unsupported component before creating a run', () => {

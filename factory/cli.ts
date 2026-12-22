@@ -17,7 +17,7 @@ const USAGE = `Usage:
       Start the local API on 127.0.0.1 (default port 4177).
 
 Options:
-  --executor stub|claude   Executor (default stub: no model call).
+  --executor stub|claude   Executor (default stub: no model call, so it takes no instruction).
   --max-fix <n>            Fix attempts after the first failed check (default 2).
   --repo <dir>             Checkout to run from (default .).
   --runs <dir>             Evidence directory (default runs).
@@ -25,7 +25,7 @@ Options:
   --preview-port <n>       Preview server port (serve, default 4178).
   --component <id>         Component to build (default button); must be supported by the checker.
   --instruction <text>     What the executor should do, at most 2000 characters, e.g. 'Label it Pay'.
-                           No check verifies it; you do, before accepting. The stub executor ignores it.
+                           Needs --executor claude. No check verifies it; you do, before accepting.
   --yes                    Approve the shown card without asking. It never accepts the result.
 
 Exit codes of "run": 0 checks passed, awaiting human decision; 1 any other final status; 2 refused or usage error.
@@ -91,7 +91,7 @@ async function main(argv: string[]): Promise<number> {
     }
     if (command === 'status') {
       const run = controller.store.read(positionals[0] ?? '');
-      console.log(`${run.id}: ${run.status}\nattempts: ${run.attempts.map((a) => `${a.number}=${a.verdict}`).join(', ') || 'none'}`);
+      console.log(`${run.id}: ${run.status}\nattempts: ${run.attempts.map((a) => `${a.number}=${a.verdict ?? 'not checked'}`).join(', ') || 'none'}`);
       return 0;
     }
     if (command === 'decide') {
@@ -120,7 +120,8 @@ async function main(argv: string[]): Promise<number> {
     }
     controller.approve(run.id, run.cardHash);
     const finished = await controller.start(run.id);
-    for (const a of finished.attempts) console.log(`attempt ${a.number}: ${a.verdict} sha=${a.sha?.slice(0, 12) ?? '-'}`);
+    for (const a of finished.attempts) console.log(`attempt ${a.number}: ${a.verdict ?? 'not checked'} sha=${a.sha?.slice(0, 12) ?? '-'}`);
+    if (finished.note) console.log(finished.note);
     console.log(`status: ${finished.status}\nevidence: ${controller.store.dir(run.id)}`);
     if (finished.status === 'passed-awaiting-human') {
       if (finished.card.instruction) console.log('The instruction was not checked by any automated check; verify it yourself before accepting.');

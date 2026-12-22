@@ -35,6 +35,14 @@ export interface Component {
   checks: CheckInfo[];
 }
 
+/** The configured executor (`GET /executor`). */
+export interface Executor {
+  /** For example `stub` or `claude`. */
+  name: string;
+  /** False when the executor cannot act on a card's instruction; the controller then refuses one. */
+  followsInstructions: boolean;
+}
+
 /** Evidence of one attempt as stored in `run.json`. */
 export interface Attempt {
   number: number;
@@ -116,6 +124,8 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 export interface Client {
   /** The components the controller supports; the Order screen offers exactly these. */
   getComponents(): Promise<Component[]>;
+  /** The executor the controller is set up with. */
+  getExecutor(): Promise<Executor>;
   /** Creates a run whose card is `component` with the optional `instruction`. */
   createRun(input: { component?: string; instruction?: string }): Promise<Run>;
   getRun(id: string): Promise<Run>;
@@ -166,6 +176,7 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
   const run = (id: string): string => `/runs/${encodeURIComponent(id)}`;
   return {
     getComponents: async () => (await request<{ components: Component[] }>('GET', '/components')).components,
+    getExecutor: () => request('GET', '/executor'),
     createRun: (input) => request('POST', '/runs', input),
     getRun: (id) => request('GET', run(id)),
     getResults: (id) => request('GET', `${run(id)}/results`),

@@ -38,4 +38,11 @@ describe('generatePolicy', () => {
     expect(policy.env).toEqual({ PATH: '/bin', LANG: 'en_US.UTF-8', MODEL_KEY: 'k' });
     expect(policy.env).not.toHaveProperty('GITHUB_TOKEN');
   });
+
+  it('adds what the factory sets and records the names only', () => {
+    const set = generatePolicy({ ...base, sourceEnv: { PATH: '/bin', GITHUB_TOKEN: 'secret' }, setEnv: { CLAUDE_CODE_OAUTH_TOKEN: 't' } });
+    expect(set.env).toEqual({ PATH: '/bin', CLAUDE_CODE_OAUTH_TOKEN: 't' });
+    expect(set.envAllowList).toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    expect(JSON.stringify([set.settings, set.envAllowList])).not.toContain('"t"');
+  });
 });

@@ -49,6 +49,16 @@ export function commitAttempt(workspaceDir: string, attempt: number, runId: stri
   return headSha(workspaceDir);
 }
 
+/**
+ * Whether two commits differ anywhere outside `checker/`, which the executor's workspace does not have.
+ *
+ * @example
+ * changedOutsideChecker(workspace, baseSha, attemptSha); // false: the executor changed no file
+ */
+export function changedOutsideChecker(dir: string, from: string, to: string): boolean {
+  return git(dir, ['diff', '--name-only', from, to, '--', '.', ':(exclude)checker']) !== '';
+}
+
 /** Unified diff between two commits (the attempt against the previous version). */
 export function diffBetween(dir: string, from: string, to: string): string {
   return execFileSync('git', ['diff', '--binary', from, to], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });

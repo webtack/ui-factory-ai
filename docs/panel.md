@@ -31,14 +31,16 @@ The screen follows the run status reported by the controller; reloading the page
 2. Optionally write an **Instruction** (at most 2000 characters): what you want in your own words, for example `Label the button "Pay" and make it red`. There are no other fields: no text, colour, size or stack controls, and no digest field.
 3. Press **Create run**.
 
-No automated check verifies the instruction; you verify it yourself on the result screen. Only the `claude` executor acts on it: the default `stub` executor calls no model and leaves the component unchanged, so start the factory with `--executor claude` when you write an instruction (see [factory.md](factory.md#executors)).
+The order and the card name the active executor (`Executor: claude.`). Only `claude` can act on an instruction. With the default `stub` executor, which calls no model, the screen says so and the instruction field is disabled; restart the factory with `--executor claude` to order one (see [factory.md](factory.md#executors)). A run without an instruction can be created with either. If the executor cannot be read, the panel shows an error and neither creates nor runs a card.
+
+No automated check verifies the instruction; you verify it yourself on the result screen.
 
 ### 2. Requirement card
 
 1. The card shows the component's name (fixed by the order), the instruction, its version (a hash), a badge (**Approved** or **Not approved**) and the checker digest with its source (automatic), read-only.
 2. Below the instruction the panel lists, read-only, **the checks that will verify the result**: the id and title of every check the checker runs for the component (`build`, the component's own checks and the shared ones), as the controller reports them. You cannot add, remove or reword a check; they are code in the checker. If they cannot be read, the panel shows an error and the card cannot be approved.
 3. Change the instruction if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
-4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits or while the checks cannot be read.
+4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits, while the checks or the executor cannot be read, and while the card has an instruction that the executor cannot follow (for example a run created before a restart). In that case press **Remove instruction**, then **Save card changes**.
 
 The factory does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is shown.
 
@@ -61,7 +63,7 @@ Shows the verdict, the checks of the latest attempt with the status `passed`, `f
 | --- | --- |
 | Checks passed, awaiting human acceptance | All executed checks passed on the verified commit. Nothing is accepted: press **Accept** or **Decline**; neither is preselected. |
 | Accepted by a human / Declined by a human | The decision you recorded. The panel never publishes anything. |
-| Handed to a human | The attempt limit was reached without passing the checks. |
+| Handed to a human | The attempt limit was reached without passing the checks, or the executor changed no file for a card with an instruction. In the second case the screen says `The executor changed no file (exit code …), so the instruction was not carried out and no check was run.`, and there is no **Accept**. |
 | Environment error | The checker could not run. This is not a detected defect and says nothing about the component. |
 | Isolation violation | The checker snapshot or the approved digest did not verify; the result cannot be trusted. |
 | Stopped | A human stopped the run; nothing was accepted. |
@@ -85,7 +87,8 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
-| `GET /` and other paths outside `/runs` and `/components` | The built panel (`panel/dist`), `index.html` as the fallback. |
+| `GET /executor` | The active executor and whether it can follow an instruction. |
+| `GET /` and other paths outside `/runs`, `/components` and `/executor` | The built panel (`panel/dist`), `index.html` as the fallback. |
 | `GET /runs/:id/attempts/:n/diff` | The diff of one attempt (text); the panel turns it into the list of files changed by the executor (without `checker/` paths) and shows the text under Technical details. |
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |
@@ -97,4 +100,4 @@ npm test -w panel          # component and store tests (jsdom)
 npm run test:e2e -w panel  # one browser flow: order, card, approve, a rejected attempt, a passing attempt, accept
 ```
 
-The end-to-end flow starts a real controller over a throw-away git repository with the stub executor (no model call) and a scripted checker; it needs `npx playwright install chromium` once. It does not exercise the real checker.
+The end-to-end flow starts a real controller over a throw-away git repository with a scripted executor that changes a file (no model call) and a scripted checker; it needs `npx playwright install chromium` once. It does not exercise the real checker.

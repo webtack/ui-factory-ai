@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { basename, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from './config.ts';
 import type { CheckerReport, CheckerRunner } from './core/checker.ts';
 import { FactoryController } from './controller.ts';
@@ -51,9 +51,14 @@ function fakeChecker(exitCodes: number[], opts: { wrongSha?: boolean; calls?: { 
   };
 }
 
+/** A controller with a scripted executor that counts as able to follow an instruction. */
 function setup(checker: CheckerRunner, script?: StubScript, overrides: Record<string, unknown> = {}) {
   const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir, ...overrides });
-  const controller = new FactoryController(config, { checker, executorFor: () => new StubExecutor(script) });
+  const controller = new FactoryController(config, {
+    checker,
+    executorFor: () => new StubExecutor(script),
+    executorSetup: { name: 'stub', followsInstructions: true },
+  });
   return controller;
 }
 
@@ -377,10 +382,13 @@ describe('instruction', () => {
     expect(controller.edit(run.id, { component: 'button', instruction: 'Make it blue' }).status).toBe('awaiting-approval');
   });
 
-  it('gives the instruction to the task text only; the checker does not receive it and the stub changes nothing', async () => {
+  it('gives the instruction to the task text only; the checker does not receive it', async () => {
     const seen: string[] = [];
     const inner = fakeChecker([0]);
-    const controller = setup(async (input) => (seen.push(JSON.stringify({ ...input, processes: undefined })), inner(input)));
+    const controller = setup(
+      async (input) => (seen.push(JSON.stringify({ ...input, processes: undefined })), inner(input)),
+      (input) => writeFileSync(join(input.workspaceDir, 'note.txt'), 'changed'),
+    );
     const run = await controller.createRun({ instruction, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
     controller.approve(run.id, run.cardHash);
@@ -389,7 +397,6 @@ describe('instruction', () => {
     expect(taskOf(controller, run.id)).toContain(instruction);
     expect(seen).toHaveLength(1);
     expect(seen[0]).not.toContain(instruction);
-    expect(readFileSync(join(controller.store.dir(run.id), 'attempts', '1', 'diff.patch'), 'utf8')).not.toMatch(/diff --git a\/(?!checker\/)/);
   });
 
   it('refuses to start a run approved with fields the card no longer has, and starts no executor', async () => {
@@ -405,5 +412,88 @@ describe('instruction', () => {
     await expect(controller.start(id)).rejects.toThrow(/Create and approve a new run/);
     expect(executors).toBe(0);
     expect(controller.store.read(id).status).toBe('approved');
+  });
+});
+
+describe('claude executor environment', () => {
+  const token = 'oauth-token-for-test-only';
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('gives the CLI the token and the scrub request, and writes the token to no run file', async () => {
+    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', token);
+    vi.stubEnv('GITHUB_TOKEN', 'must-not-pass');
+    const seen = join(runsDir, '..', `${basename(runsDir)}-env.txt`);
+    const bin = join(repo.dir, '..', `${basename(repo.dir)}-claude.sh`);
+    writeFileSync(bin, `#!/bin/sh\nenv > '${seen}'\n`, { mode: 0o755 });
+    try {
+      const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir, executor: 'claude', claudeBin: bin });
+      const controller = new FactoryController(config, { checker: fakeChecker([0]) });
+      const id = await approved(controller);
+      await controller.start(id);
+      const env = readFileSync(seen, 'utf8');
+      expect(env).toContain(`CLAUDE_CODE_OAUTH_TOKEN=${token}`);
+      expect(env).toContain('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1');
+      expect(env).not.toContain('GITHUB_TOKEN');
+      const dir = controller.store.dir(id);
+      const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+      expect(files.length).toBeGreaterThan(5);
+      for (const f of files) expect(readFileSync(join(f.parentPath, f.name), 'utf8'), f.name).not.toContain(token);
+      const record = readFileSync(join(dir, 'attempts', '1', 'isolation-record.json'), 'utf8');
+      expect(record).toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    } finally {
+      rmSync(seen, { force: true });
+      rmSync(bin, { force: true });
+    }
+  });
+});
+
+describe('instruction and an executor that changes nothing', () => {
+  const capable = { name: 'fake', followsInstructions: true };
+
+  async function run(exitCode: number, instruction: string | undefined, script: (workspaceDir: string) => void = () => {}) {
+    const calls = { n: 0 };
+    const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
+    const controller = new FactoryController(config, {
+      checker: fakeChecker([0], { calls }),
+      executorSetup: capable,
+      executorFor: () => ({ name: 'fake', run: async (input) => { script(input.workspaceDir); return { exitCode, spawnError: null }; } }),
+    });
+    const created = await controller.createRun({ instruction });
+    controller.submit(created.id);
+    controller.approve(created.id, created.cardHash);
+    return { run: await controller.start(created.id), calls, controller };
+  }
+
+  it.each([0, 1])('hands the run to a human without checking (exit code %i)', async (exitCode) => {
+    const { run: ended, calls, controller } = await run(exitCode, 'Label it Pay');
+    expect(ended.status).toBe('handed-to-human');
+    expect(ended.note).toContain('changed no file');
+    expect(ended.note).toContain(`exit code ${exitCode}`);
+    expect(calls.n).toBe(0);
+    expect(ended.attempts).toHaveLength(1);
+    expect(ended.attempts[0]).toMatchObject({ verdict: null, checkerExitCode: null, executorExitCode: exitCode });
+    expect(existsSync(join(controller.store.dir(ended.id), 'attempts', '1', 'report'))).toBe(false);
+  });
+
+  it('checks as usual once a file changed, whatever the exit code', async () => {
+    const { run: ended, calls } = await run(1, 'Label it Pay', (dir) => writeFileSync(join(dir, 'note.txt'), 'x'));
+    expect(ended.status).toBe('passed-awaiting-human');
+    expect(calls.n).toBe(1);
+  });
+
+  it('checks the base commit when the card has no instruction', async () => {
+    const { run: ended, calls } = await run(0, undefined);
+    expect(ended.status).toBe('passed-awaiting-human');
+    expect(calls.n).toBe(1);
+  });
+
+  it('still reports an isolation violation first', async () => {
+    const { run: ended } = await run(0, 'Label it Pay', () => {
+      const file = join(snap.snapshotDir, 'lib', 'checks.mjs');
+      chmodSync(file, 0o644);
+      writeFileSync(file, 'export const checks = [];\n');
+    });
+    expect(ended.status).toBe('isolation-violation');
   });
 });

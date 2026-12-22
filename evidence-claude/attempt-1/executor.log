@@ -1,0 +1,14 @@
+⚠ Permission mode forced to default — CLAUDE_CODE_SUBPROCESS_ENV_SCRUB is set (allowed_non_write_users hardening). Declare allowedTools explicitly, or set CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0 to opt out.
+Both demo buttons (enabled and disabled) are now labelled "Pay". I haven't run the build, tests or acceptance checks, because this session has no tool for running commands.
+
+**Changed:**
+- `demo/main.tsx`: the shared `LABEL` is now `'Pay'`.
+- `src/button/Button.test.tsx` and the JSDoc examples in `src/button/Button.tsx`: they use "Pay" too.
+- `docs/button.md`: the usage example and the label descriptions match.
+
+The component's behaviour, styling and `data-testid` values are unchanged.
+
+**For your review:**
+- **Spec:** `openspec/specs/accessible-button/spec.md` still says "Зберегти". It gives that as the label when there is no instruction, so I left it alone.
+- **Leftover "Save" wording:** the counter under the button still reads "Saved:", the page title is "Save button demo", and the `data-testid` values still start with `save-button`. The instruction only asked for the label, and the `data-testid` values can't change without a spec change.
+- **Deleted checker files:** git status showed the files under `checker/` as deleted when the session started. I didn't touch them.

@@ -58,6 +58,11 @@ export interface PolicyInput {
   sourceEnv: NodeJS.ProcessEnv;
   /** Extra variable names to pass, such as the model credential the CLI itself needs. */
   extraEnvAllow?: string[];
+  /**
+   * Variables the factory itself sets for the executor, overriding the source environment (see
+   * `claudeExecutorEnv`). Only their names are recorded.
+   */
+  setEnv?: Record<string, string>;
   /** Domains the executor may reach (default none beyond the CLI's own). */
   allowedDomains?: string[];
 }
@@ -81,12 +86,14 @@ export function generatePolicy(input: PolicyInput): ExecutorPolicy {
   const snapshot = resolve(input.snapshotDir);
   const protectedRoots = [join(repo, '.factory'), join(repo, 'runs'), snapshot];
 
-  const envAllowList = [...DEFAULT_ENV_ALLOW_LIST, ...(input.extraEnvAllow ?? [])];
+  const set = input.setEnv ?? {};
+  const envAllowList = [...new Set<string>([...DEFAULT_ENV_ALLOW_LIST, ...(input.extraEnvAllow ?? []), ...Object.keys(set)])];
   const env: Record<string, string> = {};
   for (const name of envAllowList) {
     const value = input.sourceEnv[name];
     if (value !== undefined) env[name] = value;
   }
+  Object.assign(env, set);
 
   const settings: ExecutorSettings = {
     permissions: {

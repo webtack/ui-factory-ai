@@ -56,7 +56,7 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 
 ## Limits (see `factory-assessment.md`)
 
-- The defect is seeded; the recorded runs use the `stub` executor, so no model was called.
+- The defect is seeded; the recorded demo runs use the `stub` executor, so no model was called. One run with the `claude` executor is recorded separately in `evidence-claude/`.
 - There is no time limit on a run, only attempts and budget.
 - The checker does not compare screenshots (there is no reference-image mechanism).
 - No automated check verifies the order's free-text instruction; a human does.

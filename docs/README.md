@@ -19,6 +19,7 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [pull-request.md](pull-request.md): the draft pull request description.
 - [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
 - [../evidence/INDEX.md](../evidence/INDEX.md): the recorded runs, from SHA to verdict.
+- [../evidence-claude/README.md](../evidence-claude/README.md): one recorded run with the real `claude` executor.
 
 ## Quick start
 
@@ -56,7 +57,7 @@ npm install
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
 | `npm run demo` | Runs the seeded defect demo and writes `evidence/` (see [demo.md](demo.md)). |
 | `npm run build -w panel` | Builds the panel into `panel/dist`, which `factory serve` serves (see [panel.md](panel.md)). |
-| `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow against the stub executor. |
+| `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow with a scripted executor (no model call). |
 
 ## Project layout
 

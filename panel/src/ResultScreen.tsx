@@ -12,10 +12,17 @@ export interface ResultScreenProps {
   onChanged(): Promise<void> | void;
 }
 
-/** Message of a handoff status: the reason is named, and nothing claims more than was verified. */
+/**
+ * Message of a handoff status: the reason is named, and nothing claims more than was verified. A handoff whose
+ * last attempt has no verdict was never checked (the executor changed nothing for an instruction); it is told
+ * apart from the attempt limit, whose last attempt failed.
+ */
 export function handoffMessage(run: Run): { text: string; tone: 'bad' | 'good' | '' } | null {
   switch (run.status) {
     case 'handed-to-human':
+      if (run.attempts.length && run.attempts.reduce((a, b) => (b.number > a.number ? b : a)).verdict === null) {
+        return { tone: 'bad', text: `${run.note ?? 'The executor changed nothing, so no check was run.'} The run is handed to a human.` };
+      }
       return { tone: 'bad', text: `Attempt limit reached after ${run.attempts.length} attempts without passing the checks. The run is handed to a human.` };
     case 'environment-error':
       return { tone: 'bad', text: `The checker could not run (${run.note ?? 'environment problem'}). This is not a detected defect in the component, and the result says nothing about its quality.` };

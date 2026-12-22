@@ -1,0 +1,55 @@
+{
+  "verdict": "passed",
+  "exitCode": 0,
+  "component": "button",
+  "commit": {
+    "sha": "67199bf94f88f9df0b463fdb81147f801a639036",
+    "dirty": false
+  },
+  "command": "node checker/run.mjs --component button --target /private/var/folders/99/f7lgk6ws4dx7cqhxbm9w1v6c0000gn/T/factory-ws-2ztDT2/workspace --out /private/tmp/claude-501/s/303622317413/scratchpad/clone/runs/run-20261222-081610-8e897b/attempts/1/report",
+  "startedAt": "2026-12-22T08:16:34.019Z",
+  "finishedAt": "2026-12-22T08:16:35.067Z",
+  "checks": [
+    {
+      "id": "build",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "focus-reachable",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "focus-visible",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "activate-enter",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "activate-space",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "disabled-inert",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "no-form-submit",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "id": "a11y-scan",
+      "status": "passed",
+      "reason": null
+    }
+  ],
+  "limits": "Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is not a pass. Passing checks mean \"awaiting human acceptance\", never \"published\"."
+}

@@ -59,7 +59,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 5.1 No private data, untrusted input and network in one role | 1 | The executor gets a scrubbed environment and no network domains by default (`factory/isolation/policy.ts`, `factory/isolation/policy.test.ts`). The Claude Code CLI keeps its own model credential, so this is partial. |
+| 5.1 No private data, untrusted input and network in one role | 1 | The executor gets a scrubbed environment and no network domains by default (`factory/isolation/policy.ts`, `factory/isolation/policy.test.ts`). The `claude` executor gets file tools only (no shell, no MCP server; `factory/executors/claude.ts`). The Claude Code CLI holds its own model token, so this is partial. |
 | 5.2 Access to a control file is denied | 1 | The policy denies `runs/` and the checker is absent from the workspace (`docs/isolation.md`). The settings are enforced by Claude Code, not verified by this project, and no real executor attempt at reading them was recorded. |
 | 5.3 Author cannot approve own release | 1 | The executor cannot accept a run; only a human action records `accepted` (`factory/controller.ts`). The approval is bound to a card hash, not to a SHA, and one person plays both roles in this project. |
 | 5.4 CI config, hooks and dependencies reviewed separately | 0 | The digest covers `package.json`, the lockfile and the Playwright and axe-core packages, but there is no CI and no separate review. |
@@ -100,13 +100,13 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 ## Limits and not implemented
 
-- **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded runs use the `stub` executor, so no model was called and no money was spent; the `claude` executor is implemented and unit-tested but its run is not part of the evidence.
+- **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded demo runs use the `stub` executor, so no model was called. One separate run with the `claude` executor is recorded in [evidence-claude/](evidence-claude/README.md): it followed a label instruction and passed the checks; it was not accepted, and it did not try to reach the checker.
 - **No time limit.** The task card ([docs/project-card.md](docs/project-card.md)) planned 30 minutes per run; the approved specs bound a run by attempts and budget only (`openspec/specs/factory-run-control/spec.md`), and the specs win.
 - **No visual comparison.** The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported.
-- **The instruction is not verified automatically.** A run can pass every check without doing what the order's free text asked; the default `stub` executor always ignores it. A human compares the result with the instruction before accepting.
+- **The instruction is not verified automatically.** A run can pass every check without doing what the order's free text asked. The default `stub` executor cannot act on it, so an instruction is refused with it, and a run whose executor changed no file is handed to a human unchecked; that any file changed does not show the instruction was followed. A human compares the result with the instruction before accepting.
 - **No independent reviewer role** and no second model.
 - **Isolation is detection, not a sandbox.** The executor and the checker share one operating-system user, host and `node_modules`. `chmod` can be undone by that user; the manifest makes tampering visible afterwards. It does not cover browser binaries, Node or the operating system. There is no container or separate OS user.
-- **The executor CLI holds its own model credential**, so "no secrets" is not absolute. The permission and sandbox settings are enforced by Claude Code and are not verified here.
+- **The executor CLI holds its own model credential**, so "no secrets" is not absolute. The factory passes it `CLAUDE_CODE_OAUTH_TOKEN` and asks Claude Code to strip it from subprocesses. The permission and sandbox settings are enforced by Claude Code and are not verified here.
 - **Automated accessibility checks do not prove accessibility.** axe-core covers a subset of problems; Chromium only; no screen-reader, zoom or high-contrast checks.
 - **Platform.** Process-group stopping works on macOS and Linux only; Windows is not supported. One run at a time.
 - **Acceptance is human.** No run in the evidence is accepted; the demo never records a decision.

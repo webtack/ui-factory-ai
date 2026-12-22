@@ -25,6 +25,15 @@ describe('Claude Code executor dry run (no model is called)', () => {
     expect(cmd.args).toEqual(expect.arrayContaining(['--settings', '/runs/r/attempts/2/settings.json', '--max-budget-usd', '2', '--no-session-persistence']));
   });
 
+  it('can read and edit files only: no shell, no MCP server, nobody to answer a prompt', () => {
+    const value = (flag: string) => cmd.args[cmd.args.indexOf(flag) + 1];
+    expect(value('--tools')).toBe('Read,Edit,Write,Glob,Grep');
+    expect(value('--permission-mode')).toBe('acceptEdits');
+    expect(value('--permission-prompts')).toBe('none');
+    expect(cmd.args).toContain('--strict-mcp-config');
+    expect(cmd.args).not.toContain('--mcp-config');
+  });
+
   it('uses only the scrubbed environment plus the contract variables', () => {
     expect(cmd.env).toEqual({
       PATH: '/usr/bin', ANTHROPIC_API_KEY: 'k',

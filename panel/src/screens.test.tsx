@@ -160,6 +160,50 @@ describe('order screen', () => {
   });
 });
 
+describe('executor on the order and the card', () => {
+  const stub = { name: 'stub', followsInstructions: false };
+  const field = async () => (await screen.findByLabelText('Instruction (optional)')) as HTMLTextAreaElement;
+  const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+  it('names a stub on the order, blocks the instruction and still creates a run without one', async () => {
+    const server = fakeServer('draft', { executor: stub });
+    const client = fakeClient(server);
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    expect((await screen.findByTestId('executor')).textContent).toMatch(/stub.*cannot follow an instruction.*--executor claude/);
+    expect((await field()).disabled).toBe(true);
+    await waitFor(() => expect(button('Create run').disabled).toBe(false));
+    await userEvent.click(button('Create run'));
+    await waitFor(() => expect(server.calls[0]).toBe('createRun {"component":"button"}'));
+  });
+
+  it('does not run a card with an instruction with a stub, and lets the instruction be removed', async () => {
+    const server = fakeServer('awaiting-approval', { executor: stub, run: { card: { component: 'button', instruction: 'Make it red' } } });
+    await open(server);
+    await screen.findByTestId('executor');
+    await screen.findByRole('list', { name: 'Checks that will verify the result' });
+    expect((await field()).disabled).toBe(true);
+    expect(button('Approve and run').disabled).toBe(true);
+
+    await userEvent.click(button('Remove instruction'));
+    await userEvent.click(button('Save card changes'));
+    expect(server.calls).toContain('editCard {"component":"button"}');
+    await waitFor(() => expect(button('Approve and run').disabled).toBe(false));
+  });
+
+  it('allows neither creating nor running while the executor cannot be read', async () => {
+    const order = fakeClient(fakeServer('draft', { executorError: 'connection refused' }));
+    render(<App client={order} store={new RunStore({ client: order, openStream: noStream })} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('connection refused');
+    expect(button('Create run').disabled).toBe(true);
+    cleanup();
+
+    await open(fakeServer('awaiting-approval', { executorError: 'connection refused' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('connection refused');
+    await screen.findByRole('list', { name: 'Checks that will verify the result' });
+    expect(button('Approve and run').disabled).toBe(true);
+  });
+});
+
 const events = (...items: [string, Record<string, unknown>][]): RunEvent[] => items.map(([type, data], i) => ({ seq: i + 1, at: '2026-12-21T10:00:00Z', type, data }));
 
 describe('run screen', () => {
@@ -360,6 +404,15 @@ describe('result screen', () => {
   it.each(handoffs)('%s has its own message naming the reason, and no decision buttons', async (status, message) => {
     await open(fakeServer(status, { run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha, 'failed'), attempt(3, sha, 'failed')], note: 'executor could not start' }, checks }));
     expect(screen.getByTestId('verdict').textContent).toMatch(message);
+    expect(screen.queryByRole('group', { name: 'Human decision' })).toBeNull();
+  });
+
+  it('an idle executor is named as the reason, not the attempt limit', async () => {
+    const note = 'The executor changed no file (exit code 1), so the instruction was not carried out and no check was run.';
+    await open(fakeServer('handed-to-human', { run: { card: { component: 'button', instruction: 'Label it Pay' }, attempts: [attempt(1, sha, null)], note } }));
+    const verdict = screen.getByTestId('verdict').textContent;
+    expect(verdict).toContain(note);
+    expect(verdict).not.toMatch(/Attempt limit/);
     expect(screen.queryByRole('group', { name: 'Human decision' })).toBeNull();
   });
 

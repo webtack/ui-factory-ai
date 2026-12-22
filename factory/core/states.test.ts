@@ -13,6 +13,7 @@ const LEGAL: [string, string, string][] = [
   ['approved', 'edit', 'awaiting-approval'],
   ['approved', 'stop', 'stopped'],
   ['executing', 'executor-done', 'checking'],
+  ['executing', 'no-changes', 'handed-to-human'],
   ['executing', 'isolation-violation', 'isolation-violation'],
   ['executing', 'check-error', 'environment-error'],
   ['executing', 'stop', 'stopped'],

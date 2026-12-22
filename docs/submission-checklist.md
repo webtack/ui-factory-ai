@@ -18,7 +18,7 @@ What the course asks for in the homework submission, and where each item lives i
 | 10 | Verification instructions that work without the chat history. | [README.md](README.md) and [demo.md](demo.md) ("Run it from a clean clone"). | Present; verified by task 3.3 |
 | 11 | Video demo, a guideline of 1 to 3 minutes: the task, the factory run, the rejection on the defect, the working result. Attached as an MP4 or an HTTPS link in the "Відеодемо" section of the pull request. | Script: [video-script.md](video-script.md). The recording itself is made and uploaded by the owner. | Owner action |
 | 12 | PR template: full first and last name, the confirmation box, a link to the implementation, the verification instructions and the evidence of both runs. | Draft text: [pull-request.md](pull-request.md). | Owner action |
-| 13 | Public-safe content: no keys, private data or closed code. | `runs/` and `.factory/` are git-ignored; the committed `evidence/` contains local absolute paths but no credentials (check before pushing, see below). | Check before pushing |
+| 13 | Public-safe content: no keys, private data or closed code. | `runs/` and `.factory/` are git-ignored; the committed `evidence/` and `evidence-claude/` contain local absolute paths but no credentials (check before pushing, see below). | Check before pushing |
 
 ## Notes
 
