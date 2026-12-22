@@ -15,7 +15,7 @@ export interface RunScreenProps {
 }
 
 /**
- * Screen 2, run: current stage, attempt number with its limit, a sandboxed live preview of the
+ * Screen 3, run: current stage, attempt number with its limit, a sandboxed live preview of the
  * built component, the check results as readable events (never the agent's conversation) and a stop
  * button that shows "Stopping" until the controller reports `stopped`.
  *
@@ -42,7 +42,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
 
   return (
     <section aria-labelledby="run-h">
-      <h2 id="run-h">2. Run</h2>
+      <h2 id="run-h">3. Run</h2>
       <p><strong>Stage:</strong> <span data-testid="stage">{STAGE_LABEL[run.status]}</span></p>
       <p><strong>Attempt:</strong> <span data-testid="attempt">{attempt} of {limit}</span> (the initial attempt plus {run.limits.maxFixAttempts} fixes, then a human decides)</p>
       {connection === 'reconnecting' && <p role="status" className="notice">Connection to the controller lost, reconnecting…</p>}

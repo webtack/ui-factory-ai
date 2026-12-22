@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { type ComponentInfo, describeParams } from './registry.ts';
+import type { ComponentInfo } from './registry.ts';
 
 /** Free-text component value that cards used before the component registry; read as `button`. */
 const LEGACY_BUTTON = 'Save button';
 
+/** Longest instruction a card may carry, counted after trimming. */
+export const MAX_INSTRUCTION = 2000;
+
 /**
  * The fields of a card, shared by the input schema and the schema used to read stored cards.
- * A card is a component and its params; everything the checker verifies is code in the checker, so the
- * card carries no title, free-text requirements or notes.
+ * A card is a component and an optional instruction; everything the checker verifies is code in the checker,
+ * so the checker never reads the card.
  */
 const cardShape = {
   /**
@@ -22,27 +25,35 @@ const cardShape = {
     .transform((value) => (value === LEGACY_BUTTON ? 'button' : value))
     .default('button'),
   /**
-   * Optional values for the parameters the component declares (for `button`: `text`, `background`, `color`,
-   * `size`; colours and sizes are ids from the checker's palette). Shape only here; the controller validates
-   * them against the declaration. An omitted parameter takes its declared default. The params are part of the
-   * card hash, so a human approves them with the rest of the card.
+   * Optional free text that tells the executor what is wanted. It is trimmed, a blank value counts as absent,
+   * and it is part of the card hash, so a human approves it with the card. No automated check verifies it.
    */
-  params: z.record(z.string(), z.string()).optional(),
+  instruction: z.string().trim().max(MAX_INSTRUCTION).optional(),
 };
 
-/**
- * The requirement card a human approves: a component and its params. Input is strict: a field that is not
- * part of the card (such as the removed `title`, `requirements` and `notes`) is rejected by name, so a
- * client cannot keep sending prose that would be ignored.
- */
-export const CardSchema = z.strictObject(cardShape);
-export type Card = z.infer<typeof CardSchema>;
+/** Leaves a blank instruction out of the card, so it serialises and hashes like a card without one. */
+function withoutBlankInstruction({ component, instruction }: { component: string; instruction?: string }): Card {
+  return instruction ? { component, instruction } : { component };
+}
+
+/** A requirement card: the component and, optionally, the instruction for the executor. */
+export interface Card {
+  component: string;
+  instruction?: string;
+}
 
 /**
- * Schema for cards read from storage: unknown keys (the `title`, `requirements` and `notes` of cards stored
- * before they were removed) are dropped instead of rejected.
+ * The requirement card a human approves: a component and an instruction. Input is strict: a field that is not
+ * part of the card (such as the removed `params` or `requirements`) is rejected by name, so a client cannot
+ * keep sending values that would be ignored.
  */
-const StoredCardSchema = z.object(cardShape);
+export const CardSchema = z.strictObject(cardShape).transform(withoutBlankInstruction);
+
+/**
+ * Schema for cards read from storage: unknown keys (the `title`, `requirements`, `notes` and `params` of cards
+ * stored before they were removed) are dropped instead of rejected.
+ */
+const StoredCardSchema = z.object(cardShape).transform(withoutBlankInstruction);
 
 /** Recursively sorts object keys so that equal cards always serialise identically. */
 function canonical(value: unknown): unknown {
@@ -63,7 +74,7 @@ function canonical(value: unknown): unknown {
  * so any later edit changes the hash and voids the approval.
  *
  * @example
- * hashCard({ component: 'button', params: { text: 'Pay' } });
+ * hashCard({ component: 'button', instruction: 'Label it Pay' });
  */
 export function hashCard(card: Card): string {
   return createHash('sha256').update(JSON.stringify(canonical(card))).digest('hex');
@@ -76,7 +87,7 @@ export function hashCard(card: Card): string {
  * @throws {Error} with the list of problems when the data is not a valid card; a field that is not part of
  * the card is named in the message.
  * @example
- * parseCard({ component: 'button', params: { text: 'Pay' } });
+ * parseCard({ component: 'button', instruction: 'Label it Pay' });
  * parseCard({ component: 'button', requirements: ['x'] }); // Error: Invalid requirement card: card: Unrecognized key: "requirements"
  */
 export function parseCard(data: unknown): Card {
@@ -88,8 +99,8 @@ export function parseCard(data: unknown): Card {
 }
 
 /**
- * Reads a card from storage. Fields that no longer exist (`title`, `requirements`, `notes` of older cards)
- * are ignored. Only the shape is read: the stored card hash is never recomputed from the result, so an old
+ * Reads a card from storage. Fields that no longer exist (`title`, `requirements`, `notes`, `params` of older
+ * cards) are ignored. Only the shape is read: the stored card hash is never recomputed from the result, so an old
  * run keeps the hash and approval recorded for the card as it was approved.
  *
  * @example
@@ -100,22 +111,21 @@ export function readStoredCard(data: unknown): Card {
 }
 
 /**
- * Renders the task text given to the executor: the component, the effective params (given ones plus
- * defaults, by name and concrete value) and the id and title of every check the checker will run. The checker's
- * code stays hidden from the executor; only what is verified is named. There are no prose requirements.
+ * Renders the task text given to the executor: the component, the instruction of the card (unchanged, in its
+ * own section, when there is one) and the id and title of every check the checker will run. The checker's code
+ * stays hidden from the executor; only what is verified is named.
  *
  * @example
  * renderTask(card, button);
- * // "# Button\n\nComponent: button\n\nParameters (the page must render exactly these):\n- Text: \"Pay\"...\n\nChecks that will verify the result:\n- build: The project builds with npm run build..."
+ * // "# Button\n\nComponent: button\n\nInstruction:\n\nLabel it Pay\n\n...Checks that will verify the result:\n- build: ..."
  */
 export function renderTask(card: Card, component: ComponentInfo): string {
-  const params = describeParams(card.params, component);
   return [
     `# ${component.label}`,
     '',
     `Component: ${component.id}`,
     '',
-    ...(params.length ? ['Parameters (the page must render exactly these):', ...params, ''] : []),
+    ...(card.instruction ? ['Instruction:', '', card.instruction, '', 'The checks below apply whatever the instruction says.', ''] : []),
     'Checks that will verify the result:',
     ...component.checks.map((c) => `- ${c.id}: ${c.title}`),
     '',

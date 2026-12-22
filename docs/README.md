@@ -2,7 +2,7 @@
 
 A crash-course project about "software factories": a controlled pipeline that creates a UI component and independently proves that it can be accepted. *A good-looking component is not yet a correct one.*
 
-The first component is an accessible **Button** (component id `button`; text, background and text colour from a fixed palette, and size are order parameters that the checker verifies). An order is a component and its parameters, with no free text: the requirement card is exactly that, and it is shown with the list of checks the checker will run for the component, so what is approved is what is verified ([checker.md](checker.md), [factory.md](factory.md)). The factory accepts a card only for a component the checker has checks for. The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
+The first component is an accessible **Button** (component id `button`). An order is a component and one optional free-text instruction for the executor. The requirement card a human approves is exactly that, and it is shown with the list of checks the checker will run for the component. No automated check verifies the instruction: the person who accepts the result does ([checker.md](checker.md), [factory.md](factory.md)). The factory accepts a card only for a component the checker has checks for. The agent saying "done" does not mean the result is accepted: acceptance is decided by independent checks and, finally, by a human.
 
 ## Documents
 
@@ -12,7 +12,7 @@ The first component is an accessible **Button** (component id `button`; text, ba
 - [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.
 - [factory.md](factory.md): the factory controller: run flow, limits, statuses, evidence layout, CLI and local API.
-- [panel.md](panel.md): the web panel: start, the three screens, status meanings, a worked example.
+- [panel.md](panel.md): the web panel: start, the four screens, status meanings, a worked example.
 - [demo.md](demo.md): the seeded defect demo: rejection of a `div` button and acceptance of the fix by the same checker.
 - [submission-checklist.md](submission-checklist.md): what the course asks for in the submission and where each item lives.
 - [video-script.md](video-script.md): the script and shot list of the demo video.

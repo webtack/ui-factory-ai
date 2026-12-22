@@ -70,7 +70,7 @@ const CHECKER_PREFIX = 'checker/';
  * @returns the files the executor owns, in the order of the diff.
  * @example
  * executorChanges(summarizeDiff(diffText));
- * // diff with removed checker/run.mjs and changed demo/params.ts -> [{ path: 'demo/params.ts', ... }]
+ * // diff with removed checker/run.mjs and changed demo/main.tsx -> [{ path: 'demo/main.tsx', ... }]
  */
 export function executorChanges(files: DiffFile[]): DiffFile[] {
   return files.filter((f) => !f.path.startsWith(CHECKER_PREFIX) || (f.renamedFrom !== undefined && !f.renamedFrom.startsWith(CHECKER_PREFIX)));

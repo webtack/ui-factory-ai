@@ -21,27 +21,36 @@ git status --short                                   # must print nothing
 
 For panel development, `npm run dev -w panel` serves the page with live reload and proxies `/runs` to a controller on port 4177.
 
-## The three screens
+## The four screens
 
 The screen follows the run status reported by the controller; reloading the page keeps following the same run (the run id is in the URL, `#run=<id>`).
 
 ### 1. Order
 
-1. Choose the component. There is no free-text request and no stack choice: an order is a component and its parameters. The component is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers. When the component declares parameters, the screen shows them below the dropdown, pre-filled with the defaults: a **Text** field, a **Background colour** and a **Text colour** choice offering exactly the palette the controller reports (white, navy, red, yellow) and a **Size** choice (small, normal, extra large). The values go on the card, and you can change them again on the card review (a change creates a new version and voids the approval). If the chosen text and background colours have a contrast ratio below 4.5:1, a **Low contrast** warning appears next to the controls. It never blocks the order: the checker (`param-contrast`) decides whether the pair is acceptable, and a rejected pair comes back as a failed check with the measured ratio. There is no digest field; after the run is created the screen shows the checker digest and its source (automatic), read-only.
-2. Below the parameters the panel lists, read-only, **the checks that will verify the result**: the id and title of every check the checker runs for the chosen component (`build`, the component's own checks and the shared ones), as the controller reports them. You cannot add, remove or reword a check; they are code in the checker. If they cannot be read, the panel shows an error and the card cannot be approved. Press **Create run**.
-3. The card is shown by the component's name (read-only: it is fixed by the order) with its parameters, the same list of checks, its version (a hash) and a badge, **Approved** or **Not approved**. Change a parameter if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
+1. Choose the component. It is a dropdown of the components the controller reports as supported (`GET /components`, read from the checker; today only "Button", which is preselected when it is the only one). If the list cannot be loaded the panel shows an error and does not let you create a run; reload the page once the controller answers.
+2. Optionally write an **Instruction** (at most 2000 characters): what you want in your own words, for example `Label the button "Pay" and make it red`. There are no other fields: no text, colour, size or stack controls, and no digest field.
+3. Press **Create run**.
+
+No automated check verifies the instruction; you verify it yourself on the result screen. Only the `claude` executor acts on it: the default `stub` executor calls no model and leaves the component unchanged, so start the factory with `--executor claude` when you write an instruction (see [factory.md](factory.md#executors)).
+
+### 2. Requirement card
+
+1. The card shows the component's name (fixed by the order), the instruction, its version (a hash), a badge (**Approved** or **Not approved**) and the checker digest with its source (automatic), read-only.
+2. Below the instruction the panel lists, read-only, **the checks that will verify the result**: the id and title of every check the checker runs for the component (`build`, the component's own checks and the shared ones), as the controller reports them. You cannot add, remove or reword a check; they are code in the checker. If they cannot be read, the panel shows an error and the card cannot be approved.
+3. Change the instruction if needed and press **Save card changes**: this creates a new version and voids any earlier approval.
 4. **Approve and run** approves exactly the version on screen, then starts the run. It is disabled while there are unsaved edits or while the checks cannot be read.
 
 The factory does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is shown.
 
-### 2. Run
+### 3. Run
 
 Shows the current stage, the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), a preview of the built component, the progress as readable events (`build passed`, `focus-reachable failed (...)`) and a **Stop run** button. The agent's own conversation is never shown. The preview is a sandboxed iframe served from the separate preview port; it appears after the first build. **Stop run** shows "Stopping…" until the controller reports `stopped`.
 
-### 3. Result
+### 4. Result
 
 Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the verified commit SHA, the built component, the files the executor changed and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed.
 
+- **Instruction:** when the card has one, it is shown next to **Accept** and **Decline** with the statement that no automated check verified it. It is not a row of the checks table and is not counted as passed. Compare the component with it before you accept.
 - **Component:** the same sandboxed preview as on the Run screen and a line `Component source: src/button/Button.tsx`, the source file the component declares in the checker (returned by `GET /components`). Without a verified build there is no preview, no source line, and the screen says so.
 - **Changed by the executor:** the files the executor changed with their added and removed line counts (a binary or renamed file is listed without counts). Paths under `checker/` are not listed: the executor's workspace has no checker folder, so the diff against the base commit shows the checker as removed, and those entries are not executor changes. When nothing else changed, the screen says "The executor changed no files."
 - **Technical details:** a block that is closed until you open it. It holds the **full diff** (every path, nothing filtered) and the links to the evidence (`report.md`, `report.json`, `checker.log`).
@@ -63,11 +72,11 @@ Automated accessibility checks cover only a subset of problems; a green run does
 
 With the committed project (clean working tree):
 
-1. Open <http://127.0.0.1:4177/>. Order: component "Button"; optionally change the text, colours or size. Read the list of checks under the parameters.
+1. Start the factory with `npm run factory -- serve --budget 5 --executor claude` and open <http://127.0.0.1:4177/>. Order: component "Button", instruction `Label the button "Pay" and make it red` (leave it empty to verify the button as it is, which also works with the default stub).
 2. Press **Create run**.
 3. Read the card and its checks, see **Not approved**, press **Approve and run**.
 4. On the run screen watch `build passed`, then each browser check. If a check fails, the next attempt starts (up to two fixes).
-5. On the result screen the table lists every check with its status. After a green run look at the component preview and its source path, read the list of files changed by the executor (open **Technical details** for the full diff and the report), then press **Accept** or **Decline**.
+5. On the result screen the table lists every check with its status. After a green run look at the component preview and its source path, read the list of files changed by the executor (open **Technical details** for the full diff and the report), then check that the button does what your instruction says, then press **Accept** or **Decline**.
 
 ## Read-only endpoints the panel uses
 
@@ -85,7 +94,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 
 ```
 npm test -w panel          # component and store tests (jsdom)
-npm run test:e2e -w panel  # one browser flow: order, approve, a rejected attempt, a passing attempt, accept
+npm run test:e2e -w panel  # one browser flow: order, card, approve, a rejected attempt, a passing attempt, accept
 ```
 
 The end-to-end flow starts a real controller over a throw-away git repository with the stub executor (no model call) and a scripted checker; it needs `npx playwright install chromium` once. It does not exercise the real checker.

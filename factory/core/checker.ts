@@ -10,8 +10,6 @@ export interface CheckerReport {
   component?: string;
   commit: { sha: string | null; dirty: boolean | null };
   command: string;
-  /** Effective params the checker verified (defaults included). */
-  params?: Record<string, string>;
   checks: { id: string; status: string; reason: string | null }[];
 }
 
@@ -33,8 +31,6 @@ export interface CheckerInput {
   snapshotDir: string;
   /** Registry key of the component to check, taken from the approved card and passed as `--component`. */
   component: string;
-  /** Approved params of the card, passed as `--params`; `undefined` when the card has none (the checker applies the defaults). */
-  params?: Record<string, string>;
   /** The workspace to verify (the attempt's committed code). */
   workspaceDir: string;
   /** Where `report.json` and `report.md` are written. */
@@ -48,8 +44,8 @@ export type CheckerRunner = (input: CheckerInput) => Promise<CheckerRun>;
 
 /**
  * Runs the pinned checker snapshot against the workspace:
- * `node <snapshot>/run.mjs --component <id> [--params <json>] --target <workspace> --out <dir>`. The component
- * and the params come from the approved card; the checker never reads the card itself.
+ * `node <snapshot>/run.mjs --component <id> --target <workspace> --out <dir>`. The component comes from the
+ * approved card; the checker never reads the card itself and never receives the instruction.
  * The checker is trusted code and keeps the full environment (it needs a browser).
  * Exit codes map as `0` passed, `1` failed, `2` environment error.
  *
@@ -57,9 +53,8 @@ export type CheckerRunner = (input: CheckerInput) => Promise<CheckerRun>;
  * const run = await runSnapshotChecker({ snapshotDir, workspaceDir, reportDir, logFile, processes });
  */
 export const runSnapshotChecker: CheckerRunner = async (input) => {
-  const paramsJson = input.params && Object.keys(input.params).length ? JSON.stringify(input.params) : null;
-  const args = [join(input.snapshotDir, 'run.mjs'), '--component', input.component, ...(paramsJson ? ['--params', paramsJson] : []), '--target', input.workspaceDir, '--out', input.reportDir];
-  const command = `node checker/run.mjs --component ${input.component}${paramsJson ? ` --params '${paramsJson}'` : ''} --target . --out ${input.reportDir}`;
+  const args = [join(input.snapshotDir, 'run.mjs'), '--component', input.component, '--target', input.workspaceDir, '--out', input.reportDir];
+  const command = `node checker/run.mjs --component ${input.component} --target . --out ${input.reportDir}`;
   const result = await input.processes.run({
     command: process.execPath,
     args,

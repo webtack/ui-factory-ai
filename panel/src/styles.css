@@ -11,6 +11,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .badge { display: inline-block; padding: .15rem .6rem; border-radius: 1rem; font-size: .85rem; border: 1px solid; }
 .badge.ok { color: #0b6b2e; border-color: #0b6b2e; }
 .badge.warn { color: #8a4b00; border-color: #8a4b00; }
+.instruction { white-space: pre-wrap; background: #fff; border: 1px solid #d0d5dc; margin: .5rem 0; padding: .5rem .75rem; }
 .error { color: #a30000; white-space: pre-wrap; }
 .notice { border-left: 4px solid #8a93a0; background: #fff; padding: .5rem .75rem; margin: .75rem 0; }
 .notice.bad { border-color: #a30000; }

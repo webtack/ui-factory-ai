@@ -11,7 +11,7 @@ const policy = generatePolicy({
   extraEnvAllow: ['ANTHROPIC_API_KEY'],
 });
 const input: ExecutorInput = {
-  attempt: 2, workspaceDir: '/tmp/ws/workspace', task: '# Save', taskFile: '/runs/r/attempts/2/task.md', params: {},
+  attempt: 2, workspaceDir: '/tmp/ws/workspace', task: '# Save', taskFile: '/runs/r/attempts/2/task.md',
   feedback: '- focus-reachable: not reachable', feedbackFile: '/runs/r/attempts/2/feedback.md',
   logFile: '/runs/r/attempts/2/executor.log', processes: new ProcessTracker(), budgetUsd: 2,
 };

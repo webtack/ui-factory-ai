@@ -16,21 +16,20 @@ describe('factory CLI usage', () => {
     expect(run('nonsense').stderr).not.toContain('--order');
   });
 
-  it('rejects --params that is not a JSON object of text values', () => {
-    for (const bad of ['nope', '[]', '{"size":5}', '{"requirements":"x"}']) {
-      const out = run('run', '--params', bad, '--budget', '1');
-      expect(out.status, bad).toBe(2);
-    }
-    expect(run('run', '--params', 'nope', '--budget', '1').stderr).toContain('--params must be a JSON object');
+  it('refuses the removed --params option', () => {
+    const out = run('run', '--params', '{"text":"Pay"}', '--budget', '1');
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('--params');
   });
 
   it('documents the digest as optional', () => {
     expect(run('nonsense').stderr).toContain('[--checker-digest <hash>]');
   });
 
-  it('documents --component and --params', () => {
+  it('documents --component and --instruction', () => {
     expect(run('nonsense').stderr).toContain('--component <id>');
-    expect(run('nonsense').stderr).toContain('--params <json>');
+    expect(run('nonsense').stderr).toContain('--instruction <text>');
+    expect(run('nonsense').stderr).not.toContain('--params');
   });
 
   it('rejects an unsupported component before creating a run', () => {

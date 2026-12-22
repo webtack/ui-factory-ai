@@ -28,12 +28,12 @@ test('serves index.html at / and rejects path traversal', async () => {
 
 test('parseArgs reads options and rejects unknown ones', () => {
   assert.deepEqual(parseArgs(['--target', 'a', '--dist', 'b', '--out', 'c']), {
-    help: false, component: 'button', target: 'a', dist: 'b', out: 'c', browserPath: null, params: null,
+    help: false, component: 'button', target: 'a', dist: 'b', out: 'c', browserPath: null,
   });
-  assert.equal(parseArgs(['--params', '{"size":"xl"}']).params, '{"size":"xl"}');
   assert.equal(parseArgs(['--component', 'modal']).component, 'modal');
   assert.throws(() => parseArgs(['--component']), /needs a value/);
   assert.equal(parseArgs(['--help']).help, true);
   assert.throws(() => parseArgs(['--nope']), /Unknown option/);
+  assert.throws(() => parseArgs(['--params', '{}']), /Unknown option/);
   assert.throws(() => parseArgs(['--target']), /needs a value/);
 });

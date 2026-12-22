@@ -5,7 +5,6 @@
  * `docs/button.md`). Shared helpers come from `checker/lib/checks.mjs`.
  */
 import { CheckFailure, MAX_TABS, sel, pass, isActive, tabTo, readCounter } from '../../lib/checks.mjs';
-import { MIN_CONTRAST, toRgbString, contrastRatio } from '../../lib/contrast.mjs';
 
 /** Test ids of the demo page contract (see `docs/button.md`). */
 export const IDS = {
@@ -42,36 +41,6 @@ async function expectActivation(page, key) {
   if (after !== before + 1) {
     throw new CheckFailure(`One ${key} press changed the counter from ${before} to ${after}, expected ${before + 1}`);
   }
-}
-
-/** Computed style of the enabled button as the browser renders it. */
-const renderedStyle = (page) =>
-  page.locator(sel(IDS.button)).evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return { background: cs.backgroundColor, color: cs.color, fontSize: cs.fontSize };
-  });
-
-/**
- * Builds a check that compares one computed style property with the ordered value.
- *
- * @param {{id: string, title: string}} definition Check id and title; written as literals at the call site so the factory can read them from the source.
- * @param {'background'|'color'|'size'} name Parameter name.
- * @param {string} prop Key of {@link renderedStyle}.
- * @param {(entry: object) => string} expected Expected computed value of the ordered entry.
- */
-function styleCheck({ id, title }, name, prop, expected) {
-  return {
-    id,
-    title,
-    async run({ page, params }) {
-      const want = expected(params.entries[name]);
-      const got = (await renderedStyle(page))[prop];
-      if (got !== want) {
-        throw new CheckFailure(`Ordered ${name} "${params.values[name]}" (${want}) but the button renders ${got}`);
-      }
-      return pass();
-    },
-  };
 }
 
 /**
@@ -165,37 +134,6 @@ export const CHECKS = [
       if (await isActive(page, IDS.button)) await page.keyboard.press('Enter');
       const submits = await page.evaluate(() => window.__submits);
       if (submits !== 0) throw new CheckFailure(`Activating the button inside a form submitted it ${submits} time(s)`);
-      return pass();
-    },
-  },
-  {
-    id: 'param-text',
-    title: 'The accessible name equals the ordered text',
-    async run({ page, params }) {
-      const want = params.values.text;
-      const button = page.locator(sel(IDS.button));
-      const named = page.getByRole('button', { name: want, exact: true }).and(button);
-      if ((await named.count()) !== 1) {
-        const actual = (await button.ariaSnapshot({ timeout: 2000 }).catch(() => '')).trim() || 'no button';
-        throw new CheckFailure(`Ordered text ${JSON.stringify(want)} but the accessible name is ${actual}`);
-      }
-      return pass();
-    },
-  },
-  styleCheck({ id: 'param-background', title: 'The computed background colour equals the ordered one' }, 'background', 'background', (e) => toRgbString(e.value)),
-  styleCheck({ id: 'param-color', title: 'The computed text colour equals the ordered one' }, 'color', 'color', (e) => toRgbString(e.value)),
-  styleCheck({ id: 'param-size', title: 'The computed font size equals the ordered size' }, 'size', 'fontSize', (e) => e.fontSize),
-  {
-    id: 'param-contrast',
-    title: 'The rendered colour pair has a contrast ratio of at least 4.5:1',
-    async run({ page }) {
-      // WCAG relative-luminance ratio of what the browser renders, not of the ordered ids.
-      // 4.5:1 applies to every size on purpose (one simple rule; see docs/checker.md).
-      const { background, color } = await renderedStyle(page);
-      const ratio = contrastRatio(color, background);
-      if (!(ratio >= MIN_CONTRAST)) {
-        throw new CheckFailure(`Contrast of ${color} on ${background} is ${Number.isNaN(ratio) ? 'unknown' : ratio.toFixed(2)}:1, below the required ${MIN_CONTRAST}:1`);
-      }
       return pass();
     },
   },

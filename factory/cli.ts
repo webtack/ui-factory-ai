@@ -8,8 +8,8 @@ import { FactoryController } from './controller.ts';
 import { parseCard } from './core/card.ts';
 
 const USAGE = `Usage:
-  factory run [--component <id>] [--params <json>] [--checker-digest <hash>] --budget <usd> [--yes] [options]
-      Create a run from a component and its params, show the card, ask for approval (or --yes), execute, check, and print the result.
+  factory run [--component <id>] [--instruction <text>] [--checker-digest <hash>] --budget <usd> [--yes] [options]
+      Create a run from a component and an instruction, show the card, ask for approval (or --yes), execute, check, and print the result.
   factory decide <run-id> accept|decline [options]
       Record the human decision on a run whose checks passed.
   factory status <run-id> [options]
@@ -24,35 +24,18 @@ Options:
   --port <n>               API port (serve).
   --preview-port <n>       Preview server port (serve, default 4178).
   --component <id>         Component to build (default button); must be supported by the checker.
-  --params <json>          Params of the component as a JSON object, e.g. '{"text":"Pay","size":"xl"}';
-                           omitted params take the component's defaults.
+  --instruction <text>     What the executor should do, at most 2000 characters, e.g. 'Label it Pay'.
+                           No check verifies it; you do, before accepting. The stub executor ignores it.
   --yes                    Approve the shown card without asking. It never accepts the result.
 
 Exit codes of "run": 0 checks passed, awaiting human decision; 1 any other final status; 2 refused or usage error.
 `;
 
 /**
- * Reads the `--params` option.
- *
- * @returns `undefined` when the option is absent, the params object, or `null` when the value is not a JSON
- * object of text values or names a field that is not a param of a card (for example `requirements`).
- * @example
- * readParams('{"text":"Pay"}'); // { text: 'Pay' }
- */
-function readParams(value: string | undefined): Record<string, string> | undefined | null {
-  if (value === undefined) return undefined;
-  try {
-    return parseCard({ params: JSON.parse(value) }).params ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * CLI entry point (`npm run factory -- <command>`).
  *
  * @example
- * npm run factory -- run --component button --params '{"text":"Pay"}' --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
+ * npm run factory -- run --component button --instruction 'Label it Pay' --executor claude --budget 5 --yes   # digest computed from HEAD; add --checker-digest <hash> to pin one
  */
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
@@ -63,7 +46,7 @@ async function main(argv: string[]): Promise<number> {
       allowPositionals: true,
       options: {
         'checker-digest': { type: 'string' }, budget: { type: 'string' },
-        component: { type: 'string' }, params: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
+        component: { type: 'string' }, instruction: { type: 'string' }, yes: { type: 'boolean', default: false }, executor: { type: 'string' },
         'max-fix': { type: 'string' }, repo: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'preview-port': { type: 'string' },
       },
     });
@@ -122,12 +105,7 @@ async function main(argv: string[]): Promise<number> {
     }
 
     // run
-    const params = readParams(values.params);
-    if (params === null) {
-      console.error('--params must be a JSON object of text values, e.g. \'{"text":"Pay"}\'.\n\n' + USAGE);
-      return 2;
-    }
-    const run = await controller.createRun({ component: values.component, params, checkerDigest: values['checker-digest'] });
+    const run = await controller.createRun({ component: values.component, instruction: values.instruction, checkerDigest: values['checker-digest'] });
     controller.submit(run.id);
     console.log(`run ${run.id}\ncard (${run.cardHash}):\n${JSON.stringify(run.card, null, 2)}`);
     let approve = values.yes;
@@ -145,6 +123,7 @@ async function main(argv: string[]): Promise<number> {
     for (const a of finished.attempts) console.log(`attempt ${a.number}: ${a.verdict} sha=${a.sha?.slice(0, 12) ?? '-'}`);
     console.log(`status: ${finished.status}\nevidence: ${controller.store.dir(run.id)}`);
     if (finished.status === 'passed-awaiting-human') {
+      if (finished.card.instruction) console.log('The instruction was not checked by any automated check; verify it yourself before accepting.');
       console.log(`Checks passed; NOT accepted. Decide: npm run factory -- decide ${run.id} accept|decline`);
       return 0;
     }

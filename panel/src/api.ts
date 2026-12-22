@@ -13,36 +13,8 @@ export type Status =
 export interface Card {
   /** Registry key of the component, for example `button`. */
   component: string;
-  /** Values for the component's declared parameters (palette and size ids); an omitted one takes its default. */
-  params?: Record<string, string>;
-}
-
-/** One parameter a component declares (text, a palette colour or one of a list of options). */
-export interface ParamSpec {
-  type: 'text' | 'palette' | 'options';
-  label?: string;
-  /** Name of the entry list under `palettes` (type `palette`). */
-  palette?: string;
-  /** Name of the entry list on the declaration, `sizes` (type `options`). */
-  options?: string;
-  minLength?: number;
-  maxLength?: number;
-  default: string;
-}
-
-/** A palette colour (`value`) or a size (`fontSize`). */
-export interface ParamOption {
-  id: string;
-  label: string;
-  value?: string;
-  fontSize?: string;
-}
-
-/** The parameters a component declares; owned by the checker, shown by the panel. */
-export interface ParamDeclaration {
-  params: Record<string, ParamSpec>;
-  palettes: Record<string, ParamOption[]>;
-  sizes: ParamOption[];
+  /** Free text for the executor; no automated check verifies it, the person who accepts does. */
+  instruction?: string;
 }
 
 /** One check the checker runs for a component: its id in the report and the title that states what is verified. */
@@ -59,8 +31,6 @@ export interface Component {
   label: string;
   /** Repository path of the component's source file, for example `src/button/Button.tsx`. */
   source: string;
-  /** The parameters the component declares; empty `params` means none. */
-  declaration: ParamDeclaration;
   /** Every check a run reports for this component, `build` first; shown read-only on the card. */
   checks: CheckInfo[];
 }
@@ -146,8 +116,8 @@ export type FetchLike = (input: string, init?: { method?: string; headers?: Reco
 export interface Client {
   /** The components the controller supports; the Order screen offers exactly these. */
   getComponents(): Promise<Component[]>;
-  /** Creates a run whose card is `component` with `params`; no free text is sent. */
-  createRun(input: { component?: string; params?: Record<string, string> }): Promise<Run>;
+  /** Creates a run whose card is `component` with the optional `instruction`. */
+  createRun(input: { component?: string; instruction?: string }): Promise<Run>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;
@@ -172,7 +142,7 @@ export interface Client {
  * @example
  * const api = createClient();
  * const [component] = await api.getComponents();
- * const run = await api.createRun({ component: component.id, params: { text: 'Pay' } }); // the controller computes the checker digest
+ * const run = await api.createRun({ component: component.id, instruction: 'Label it Pay' }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
   async function request<T>(method: string, path: string, body?: unknown, parse: 'json' | 'text' = 'json'): Promise<T> {

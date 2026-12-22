@@ -2,36 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** One parameter a component declares in `component.json`. */
-export interface ParamSpec {
-  /** Free `text`, a colour from a `palette`, or one of a list of `options`. */
-  type: 'text' | 'palette' | 'options';
-  label?: string;
-  /** Name of the entry list under `palettes` (type `palette`). */
-  palette?: string;
-  /** Name of the entry list on the declaration, e.g. `sizes` (type `options`). */
-  options?: string;
-  minLength?: number;
-  maxLength?: number;
-  /** Value used when a card omits the parameter. */
-  default: string;
-}
-
-/** An entry of a palette or of an options list: a colour (`value`) or a size (`fontSize`). */
-export interface ParamOption {
-  id: string;
-  label: string;
-  value?: string;
-  fontSize?: string;
-}
-
-/** The parameter declaration of a component; empty `params` means it has none. The checker owns it. */
-export interface ParamDeclaration {
-  params: Record<string, ParamSpec>;
-  palettes: Record<string, ParamOption[]>;
-  sizes: ParamOption[];
-}
-
 /** One check the checker runs: its id in the report and the title that states what is verified. */
 export interface CheckInfo {
   id: string;
@@ -46,8 +16,6 @@ export interface ComponentInfo {
   label: string;
   /** Repository path of the component's source file, declared in `component.json`, e.g. `src/button/Button.tsx`. */
   source: string;
-  /** The parameters the component declares, with defaults, palettes and sizes. */
-  declaration: ParamDeclaration;
   /** Every check a run reports for this component, in report order: `build`, its own checks, the shared ones. */
   checks: CheckInfo[];
 }
@@ -108,20 +76,15 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
   } catch {
     return null;
   }
-  const { id, label, source, params, palettes, sizes } = (meta ?? {}) as { id?: unknown; label?: unknown; source?: unknown; params?: unknown; palettes?: unknown; sizes?: unknown };
+  const { id, label, source } = (meta ?? {}) as { id?: unknown; label?: unknown; source?: unknown };
   if (id !== folder || typeof label !== 'string' || label.trim() === '') return null;
   if (typeof source !== 'string' || source.trim() === '') return null;
-  const declaration: ParamDeclaration = {
-    params: (params && typeof params === 'object' ? params : {}) as ParamDeclaration['params'],
-    palettes: (palettes && typeof palettes === 'object' ? palettes : {}) as ParamDeclaration['palettes'],
-    sizes: Array.isArray(sizes) ? (sizes as ParamOption[]) : [],
-  };
   const own = readChecks(checksSource);
   const shared = readChecks(sharedSource);
   if (!own || own.length === 0 || !shared) return null;
   const build = shared.filter((c) => c.id === 'build');
   if (build.length !== 1) return null;
-  return { id, label, source, declaration, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
+  return { id, label, source, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
 }
 
 /**
@@ -129,7 +92,7 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
  * checkout), sorted by id.
  *
  * @example
- * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: {...}, checks: [...] }]
+ * listComponentsInDir(snapshotDir); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', checks: [...] }]
  */
 export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
   const root = join(checkerDir, 'components');
@@ -149,7 +112,7 @@ export function listComponentsInDir(checkerDir: string): ComponentInfo[] {
  * The start-time check against the pinned snapshot ({@link listComponentsInDir}) is the authoritative one.
  *
  * @example
- * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: {...}, checks: [...] }]
+ * listComponentsAtHead('/path/to/repo'); // [{ id: 'button', label: 'Button', source: 'src/button/Button.tsx', checks: [...] }]
  */
 export function listComponentsAtHead(repoRoot: string): ComponentInfo[] {
   const git = (args: string[]): string =>
@@ -178,86 +141,4 @@ export function assertSupportedComponent(component: string, supported: Component
     throw new ComponentError(`Unsupported component "${component}". Supported components: ${ids}.`);
   }
   return found;
-}
-
-/** The entries a parameter chooses from (palette colours or sizes), or `null` for free text. */
-function optionsOf(decl: ParamDeclaration, name: string): ParamOption[] | null {
-  const spec = decl.params[name];
-  if (spec?.palette) return decl.palettes[spec.palette] ?? [];
-  if (spec?.options) return (decl as unknown as Record<string, ParamOption[]>)[spec.options] ?? [];
-  return null;
-}
-
-/**
- * Validates the `params` of a card against what its component declares. A missing `params`, or a missing
- * parameter, is valid (the default applies).
- *
- * @throws {ComponentError} naming the parameter, the offending value and the allowed values.
- * @example
- * validateCardParams({ background: 'hotpink' }, button);
- * // ComponentError: Invalid params: background: "hotpink" is not allowed; use one of: white, navy, red, yellow
- */
-export function validateCardParams(params: Record<string, string> | undefined, component: ComponentInfo): void {
-  const problems: string[] = [];
-  for (const [name, value] of Object.entries(params ?? {})) {
-    const spec = component.declaration.params[name];
-    if (!spec) {
-      problems.push(`${name}: unknown parameter; ${Object.keys(component.declaration.params).length ? `use: ${Object.keys(component.declaration.params).join(', ')}` : `component "${component.id}" has no parameters`}`);
-      continue;
-    }
-    const options = optionsOf(component.declaration, name);
-    if (options) {
-      if (!options.some((o) => o.id === value)) problems.push(`${name}: ${JSON.stringify(value)} is not allowed; use one of: ${options.map((o) => o.id).join(', ')}`);
-    } else if (typeof value !== 'string' || value.trim().length < (spec.minLength ?? 1) || value.length > (spec.maxLength ?? Infinity)) {
-      problems.push(`${name}: must be text of ${spec.minLength ?? 1} to ${spec.maxLength ?? 'any number of'} characters`);
-    }
-  }
-  if (problems.length) throw new ComponentError(`Invalid params: ${problems.join('; ')}`);
-}
-
-/**
- * The effective params of a card: the given ones plus the declared default for each omitted parameter.
- *
- * @example
- * effectiveParams(undefined, button); // { text: 'Зберегти', background: 'navy', color: 'white', size: 'normal' }
- */
-export function effectiveParams(params: Record<string, string> | undefined, component: ComponentInfo): Record<string, string> {
-  return Object.fromEntries(Object.entries(component.declaration.params).map(([name, spec]) => [name, params?.[name] ?? spec.default]));
-}
-
-/**
- * Describes the effective params for the task text: palette colours and sizes by name and concrete value.
- *
- * @returns one line per parameter, empty when the component declares none.
- * @example
- * describeParams({ size: 'xl' }, button); // [..., '- Size: xl (font size 24px)']
- */
-export function describeParams(params: Record<string, string> | undefined, component: ComponentInfo): string[] {
-  const effective = effectiveParams(params, component);
-  return Object.entries(effective).map(([name, value]) => {
-    const label = component.declaration.params[name].label ?? name;
-    const entry = optionsOf(component.declaration, name)?.find((o) => o.id === value);
-    if (!entry) return `- ${label}: ${JSON.stringify(value)}`;
-    return `- ${label}: ${entry.id}${entry.value ? ` (${entry.value})` : ''}${entry.fontSize ? ` (font size ${entry.fontSize})` : ''}`;
-  });
-}
-
-/**
- * The effective params of a card resolved to the concrete values the demo page takes: a palette id becomes
- * its CSS colour, an option id (a size) stays its id, free text stays as it is. A component without
- * parameters gives `{}`.
- *
- * @example
- * resolveDemoParams({ background: 'red', size: 'small' }, button);
- * // { text: 'Зберегти', background: '#b00020', color: '#ffffff', size: 'small' }
- */
-export function resolveDemoParams(params: Record<string, string> | undefined, component: ComponentInfo): Record<string, string> {
-  const effective = effectiveParams(params, component);
-  return Object.fromEntries(
-    Object.entries(effective).map(([name, value]) => {
-      const spec = component.declaration.params[name];
-      const entry = spec.palette ? optionsOf(component.declaration, name)?.find((o) => o.id === value) : undefined;
-      return [name, entry?.value ?? value];
-    }),
-  );
 }

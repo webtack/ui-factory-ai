@@ -1,27 +1,4 @@
-import type { Attempt, Card, Check, CheckInfo, Client, Component, ParamDeclaration, Results, Run, RunEvent, Status } from './api.ts';
-
-/** The declaration of the `button` component as the checker owns it (same ids, values and defaults). */
-export const BUTTON_DECLARATION: ParamDeclaration = {
-  params: {
-    text: { type: 'text', label: 'Text', minLength: 1, maxLength: 40, default: 'Зберегти' },
-    background: { type: 'palette', palette: 'colors', label: 'Background colour', default: 'navy' },
-    color: { type: 'palette', palette: 'colors', label: 'Text colour', default: 'white' },
-    size: { type: 'options', options: 'sizes', label: 'Size', default: 'normal' },
-  },
-  palettes: {
-    colors: [
-      { id: 'white', label: 'White', value: '#ffffff' },
-      { id: 'navy', label: 'Navy', value: '#1d3557' },
-      { id: 'red', label: 'Red', value: '#b00020' },
-      { id: 'yellow', label: 'Yellow', value: '#ffd60a' },
-    ],
-  },
-  sizes: [
-    { id: 'small', label: 'Small', fontSize: '14px' },
-    { id: 'normal', label: 'Normal', fontSize: '16px' },
-    { id: 'xl', label: 'Extra large', fontSize: '24px' },
-  ],
-};
+import type { Attempt, Card, Check, CheckInfo, Client, Component, Results, Run, RunEvent, Status } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
@@ -31,8 +8,8 @@ export const BUTTON_CHECKS: CheckInfo[] = [
   { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations' },
 ];
 
-/** The fake controller's default component list: `button` with its parameters and checks. */
-export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', source: 'src/button/Button.tsx', declaration: BUTTON_DECLARATION, checks: BUTTON_CHECKS };
+/** The fake controller's default component list: `button` with its checks. */
+export const BUTTON_COMPONENT: Component = { id: 'button', label: 'Button', source: 'src/button/Button.tsx', checks: BUTTON_CHECKS };
 
 /** In-memory stand-in for the controller, used by component tests. State changes only when a test or an action says so. */
 export interface FakeServer {
@@ -80,8 +57,8 @@ export function fakeClient(server: FakeServer): Client {
     }) as Results,
     getEvents: async (_id, after = 0) => server.events.filter((e) => e.seq > after),
     editCard: async (_id, card) => {
-      log(`editCard ${JSON.stringify(card.params ?? {})}`);
-      server.run = { ...server.run, card, cardHash: `hash-of-${JSON.stringify(card.params ?? {})}`, approval: null, status: server.run.status === 'draft' ? 'draft' : 'awaiting-approval' };
+      log(`editCard ${JSON.stringify(card)}`);
+      server.run = { ...server.run, card, cardHash: `hash-of-${JSON.stringify(card)}`, approval: null, status: server.run.status === 'draft' ? 'draft' : 'awaiting-approval' };
       return server.run;
     },
     submit: async () => { log('submit'); server.run = { ...server.run, status: 'awaiting-approval' }; return server.run; },

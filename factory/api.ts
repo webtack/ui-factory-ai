@@ -90,12 +90,11 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * Creates the local HTTP API of the controller. It must be bound to loopback only (see {@link listen}).
  *
  * Endpoints (JSON unless noted):
- * - `GET /components`: the supported components, `{components: [{id, label, source, declaration, checks}]}` (`declaration` holds the
- *   parameters with defaults, the palettes and the sizes; `checks` is `[{id, title}]`, every check the checker reports for
+ * - `GET /components`: the supported components, `{components: [{id, label, source, checks}]}` (`checks` is `[{id, title}]`, every check the checker reports for
  *   the component, `build` first), read from the checker at `HEAD` (no clean tree needed)
- * - `POST /runs` `{component?, params?, checkerDigest?}`: create a run whose card is the component with those params
- *   (no language model; free-text fields such as `order`, `card` or `requirements` are rejected with 400);
- *   `component` defaults to `button`; an unsupported component or invalid params are rejected with 400
+ * - `POST /runs` `{component?, instruction?, checkerDigest?}`: create a run whose card is the component with that
+ *   instruction (no language model; other fields such as `params`, `card` or `requirements` are rejected with 400);
+ *   `component` defaults to `button`; an unsupported component or an instruction over 2000 characters is rejected with 400
  * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
@@ -133,12 +132,12 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
       if (method === 'GET') return send(res, 200, { runs: controller.store.list().map((id) => summary(controller, id)) });
       if (method === 'POST') {
         const body = await readJson(req);
-        const unknown = Object.keys(body).filter((key) => !['component', 'params', 'checkerDigest'].includes(key));
-        if (unknown.length) throw new HttpError(400, `Unsupported field${unknown.length > 1 ? 's' : ''}: ${unknown.map((k) => JSON.stringify(k)).join(', ')}. A run is created from "component" and "params" only.`);
+        const unknown = Object.keys(body).filter((key) => !['component', 'instruction', 'checkerDigest'].includes(key));
+        if (unknown.length) throw new HttpError(400, `Unsupported field${unknown.length > 1 ? 's' : ''}: ${unknown.map((k) => JSON.stringify(k)).join(', ')}. A run is created from "component" and "instruction" only.`);
         if (body.checkerDigest !== undefined && typeof body.checkerDigest !== 'string') throw new HttpError(400, '"checkerDigest" must be a string when given');
         if (body.component !== undefined && typeof body.component !== 'string') throw new HttpError(400, '"component" must be a string when given');
-        const params = body.params === undefined ? undefined : parseCard({ params: body.params }).params;
-        const run = await controller.createRun({ component: body.component, params, checkerDigest: body.checkerDigest });
+        if (body.instruction !== undefined && typeof body.instruction !== 'string') throw new HttpError(400, '"instruction" must be a string when given');
+        const run = await controller.createRun({ component: body.component, instruction: body.instruction, checkerDigest: body.checkerDigest });
         return send(res, 201, run);
       }
       throw new HttpError(405, 'Method not allowed');

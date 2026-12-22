@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import type { CheckerReport, CheckerRunner } from './core/checker.ts';
 import { FactoryController } from './controller.ts';
-import { parseCard } from './core/card.ts';
+import { hashCard, parseCard } from './core/card.ts';
 import { ComponentError } from './core/registry.ts';
 import { StubExecutor, type StubScript } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
@@ -328,6 +328,7 @@ describe('component registry', () => {
     const id = await approved(controller);
     const run = controller.store.read(id);
     run.card = { ...run.card, component: 'modal' };
+    run.approval = { ...run.approval!, cardHash: hashCard(run.card) };
     controller.store.save(run);
     await expect(controller.start(id)).rejects.toThrow(/Unsupported component "modal"/);
     expect(executors).toBe(0);
@@ -352,78 +353,57 @@ describe('component registry', () => {
   });
 });
 
-describe('component params', () => {
-  const params = { text: 'Pay', background: 'navy', color: 'white', size: 'xl' };
+describe('instruction', () => {
+  const instruction = 'Label it Pay and make it red';
+  const taskOf = (controller: FactoryController, id: string) => readFileSync(join(controller.store.dir(id), 'attempts', '1', 'task.md'), 'utf8');
 
-  it('rejects a card with params outside the declaration at creation and creates no run', async () => {
+  it('rejects an instruction over 2000 characters at creation and creates no run', async () => {
     const controller = setup(fakeChecker([0]));
-    const error = await controller.createRun({ params: { background: 'hotpink' }, checkerDigest: 'd' }).catch((e) => e);
-    expect(error).toBeInstanceOf(ComponentError);
-    expect(error.message).toContain('background: "hotpink" is not allowed; use one of: white, navy, red, yellow');
+    await expect(controller.createRun({ instruction: 'x'.repeat(2001), checkerDigest: 'd' })).rejects.toThrow(/instruction/);
     expect(controller.store.list()).toHaveLength(0);
   });
 
-  it('rejects an invalid edit and leaves the run unchanged; a changed colour voids the approval', async () => {
+  it('puts the trimmed instruction on the card and drops a blank one', async () => {
     const controller = setup(fakeChecker([0]));
-    const run = await controller.createRun({ params, checkerDigest: snap.manifest.rootHash });
-    controller.submit(run.id);
-    controller.approve(run.id, run.cardHash);
-    const before = controller.store.read(run.id);
-    expect(() => controller.edit(run.id, { ...before.card, params: { ...params, size: 'huge' } })).toThrow(/size: "huge"/);
-    expect(controller.store.read(run.id)).toEqual(before);
-    expect(controller.edit(run.id, { ...before.card, params: { ...params, background: 'red' } }).status).toBe('awaiting-approval');
+    expect((await controller.createRun({ instruction: ` ${instruction} `, checkerDigest: 'd' })).card).toStrictEqual({ component: 'button', instruction });
+    expect((await controller.createRun({ instruction: '  ', checkerDigest: 'd' })).card).toStrictEqual({ component: 'button' });
   });
 
-  it('passes exactly the approved params to the checker and states them in the task', async () => {
-    const seen: (Record<string, string> | undefined)[] = [];
+  it('voids the approval when the instruction changes', async () => {
+    const controller = setup(fakeChecker([0]));
+    const run = await controller.createRun({ instruction, checkerDigest: snap.manifest.rootHash });
+    controller.submit(run.id);
+    controller.approve(run.id, run.cardHash);
+    expect(controller.edit(run.id, { component: 'button', instruction: 'Make it blue' }).status).toBe('awaiting-approval');
+  });
+
+  it('gives the instruction to the task text only; the checker does not receive it and the stub changes nothing', async () => {
+    const seen: string[] = [];
     const inner = fakeChecker([0]);
-    const controller = setup(async (input) => (seen.push(input.params), inner(input)));
-    const run = await controller.createRun({ params, checkerDigest: snap.manifest.rootHash });
+    const controller = setup(async (input) => (seen.push(JSON.stringify({ ...input, processes: undefined })), inner(input)));
+    const run = await controller.createRun({ instruction, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
     controller.approve(run.id, run.cardHash);
-    await controller.start(run.id);
-    expect(seen).toEqual([params]);
-    expect(readFileSync(join(controller.store.dir(run.id), 'attempts', '1', 'task.md'), 'utf8')).toContain('- Size: xl (font size 24px)');
-    expect(controller.store.events(run.id).find((e) => e.type === 'run-started')?.data.params).toEqual(params);
+    const finished = await controller.start(run.id);
+    expect(finished.status).toBe('passed-awaiting-human');
+    expect(taskOf(controller, run.id)).toContain(instruction);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).not.toContain(instruction);
+    expect(readFileSync(join(controller.store.dir(run.id), 'attempts', '1', 'diff.patch'), 'utf8')).not.toMatch(/diff --git a\/(?!checker\/)/);
   });
 
-  it('passes no params for a card without them and states the defaults in the task', async () => {
-    const seen: unknown[] = [];
-    const inner = fakeChecker([0]);
-    const controller = setup(async (input) => (seen.push(input.params), inner(input)));
-    const id = await approved(controller);
-    await controller.start(id);
-    expect(seen).toEqual([undefined]);
-    expect(readFileSync(join(controller.store.dir(id), 'attempts', '1', 'task.md'), 'utf8')).toContain('- Text: "Зберегти"');
-  });
-
-  it('hands the resolved params to the executor and a default stub run applies them', async () => {
-    const seen: Record<string, string>[] = [];
-    const controller = new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), {
-      checker: fakeChecker([0]),
-      executorFor: () => { const stub = new StubExecutor(); const run = stub.run.bind(stub); stub.run = (input) => (seen.push(input.params), run(input)); return stub; },
-    });
-    const ordered = { text: 'Pay', background: 'red', color: 'yellow', size: 'small' };
-    const run = await controller.createRun({ params: ordered, checkerDigest: snap.manifest.rootHash });
-    controller.submit(run.id);
-    controller.approve(run.id, run.cardHash);
-    await controller.start(run.id);
-    expect(seen).toEqual([{ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' }]);
-    const sha = controller.store.read(run.id).attempts[0].sha;
-    const committed = execFileSync('git', ['show', `${sha}:demo/params.ts`], { cwd: repo.dir, encoding: 'utf8' });
-    expect(committed).toContain("{ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' }");
-  });
-
-  it('refuses to start when the params are not valid for the pinned snapshot, and starts no executor', async () => {
+  it('refuses to start a run approved with fields the card no longer has, and starts no executor', async () => {
     let executors = 0;
     const controller = new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), { checker: fakeChecker([0]), executorFor: () => (executors++, new StubExecutor()) });
     const id = await approved(controller);
-    const run = controller.store.read(id);
-    run.card = { ...run.card, params: { color: 'pink' } };
-    controller.store.save(run);
-    await expect(controller.start(id)).rejects.toThrow(/color: "pink"/);
+    // What a run approved while cards had params looks like: the recorded hash covers fields that reading drops.
+    const file = join(controller.store.dir(id), 'run.json');
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    stored.card.params = { text: 'Pay' };
+    stored.cardHash = stored.approval.cardHash = 'hash-of-the-card-with-params';
+    writeFileSync(file, JSON.stringify(stored));
+    await expect(controller.start(id)).rejects.toThrow(/Create and approve a new run/);
     expect(executors).toBe(0);
     expect(controller.store.read(id).status).toBe('approved');
   });
 });
-

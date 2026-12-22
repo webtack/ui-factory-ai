@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFixtureRepo } from '../isolation/fixture.ts';
 import { buttonComponent } from './testButton.ts';
-import { assertSupportedComponent, describeParams, effectiveParams, resolveDemoParams, validateCardParams, ComponentError, listComponentsAtHead, listComponentsInDir, parseComponent } from './registry.ts';
+import { assertSupportedComponent, ComponentError, listComponentsAtHead, listComponentsInDir, parseComponent } from './registry.ts';
 
 const checks = "export const CHECKS = [{ id: 'one', title: 'Does one thing', async run() {} }];";
 const shared = "export const BUILD_CHECK = { id: 'build', title: 'It builds' };\nexport const SHARED = [{ id: 'a11y-scan', title: 'No violations', async run() {} }];";
@@ -16,13 +16,12 @@ const CHECKS_OF_ALPHA = [
   { id: 'a11y-scan', title: 'No violations' },
 ];
 const meta = (id: string) => JSON.stringify({ id, label: `Label ${id}`, source: `src/${id}.tsx` });
-const NO_PARAMS = { params: {}, palettes: {}, sizes: [] };
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 describe('parseComponent', () => {
   it('supports a valid folder', () => {
-    expect(parseComponent('alpha', meta('alpha'), checks, shared)).toEqual({ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA });
+    expect(parseComponent('alpha', meta('alpha'), checks, shared)).toEqual({ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', checks: CHECKS_OF_ALPHA });
   });
   it.each([
     ['no component.json', null, checks],
@@ -65,7 +64,7 @@ describe('listing', () => {
       writeFileSync(join(checker, 'components', id, 'component.json'), files[0]);
       writeFileSync(join(checker, 'components', id, 'checks.mjs'), files[1]);
     }
-    expect(listComponentsInDir(checker)).toEqual([{ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', declaration: NO_PARAMS, checks: CHECKS_OF_ALPHA }]);
+    expect(listComponentsInDir(checker)).toEqual([{ id: 'alpha', label: 'Label alpha', source: 'src/alpha.tsx', checks: CHECKS_OF_ALPHA }]);
   });
 
   it('reads the committed checker at HEAD, ignoring uncommitted changes', () => {
@@ -125,61 +124,5 @@ describe('assertSupportedComponent', () => {
     expect(assertSupportedComponent('button', supported)).toEqual(supported[0]);
     expect(() => assertSupportedComponent('modal', supported)).toThrow(ComponentError);
     expect(() => assertSupportedComponent('modal', supported)).toThrow('Unsupported component "modal". Supported components: button.');
-  });
-});
-
-describe('component parameters', () => {
-  const button = buttonComponent();
-
-  it('declares text, two palette colours and sizes with defaults', () => {
-    const { params, palettes, sizes } = button.declaration;
-    expect(Object.keys(params)).toEqual(['text', 'background', 'color', 'size']);
-    expect(palettes.colors.map((c) => c.id)).toEqual(['white', 'navy', 'red', 'yellow']);
-    expect(sizes.map((z) => z.id)).toEqual(['small', 'normal', 'xl']);
-    expect(effectiveParams(undefined, button)).toEqual({ text: 'Зберегти', background: 'navy', color: 'white', size: 'normal' });
-  });
-
-  it('accepts valid, partial and missing params', () => {
-    expect(() => validateCardParams({ text: 'Pay', background: 'navy', color: 'white', size: 'xl' }, button)).not.toThrow();
-    expect(() => validateCardParams({ text: 'Pay' }, button)).not.toThrow();
-    expect(() => validateCardParams(undefined, button)).not.toThrow();
-    expect(effectiveParams({ size: 'xl' }, button)).toEqual({ text: 'Зберегти', background: 'navy', color: 'white', size: 'xl' });
-  });
-
-  it.each([
-    [{ background: 'hotpink' }, 'background: "hotpink" is not allowed; use one of: white, navy, red, yellow'],
-    [{ size: 'huge' }, 'size: "huge" is not allowed; use one of: small, normal, xl'],
-    [{ text: '' }, 'text: must be text of 1 to 40 characters'],
-    [{ text: 'x'.repeat(41) }, 'text: must be text of 1 to 40 characters'],
-    [{ icon: 'star' }, 'icon: unknown parameter'],
-  ])('rejects %j naming the parameter and the allowed values', (params, message) => {
-    expect(() => validateCardParams(params, button)).toThrow(ComponentError);
-    expect(() => validateCardParams(params, button)).toThrow(message);
-  });
-
-  it('describes the effective params by name and concrete value', () => {
-    expect(describeParams({ text: 'Pay', size: 'xl' }, button)).toEqual([
-      '- Text: "Pay"',
-      '- Background colour: navy (#1d3557)',
-      '- Text colour: white (#ffffff)',
-      '- Size: xl (font size 24px)',
-    ]);
-  });
-
-  it('a component without parameters takes no params', () => {
-    const plain = { id: 'plain', label: 'Plain', source: 'src/plain.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] };
-    expect(() => validateCardParams(undefined, plain)).not.toThrow();
-    expect(() => validateCardParams({ text: 'x' }, plain)).toThrow('has no parameters');
-    expect(describeParams(undefined, plain)).toEqual([]);
-  });
-
-  it('resolves palette ids to CSS colours, keeps the size id and takes defaults for omitted params', () => {
-    expect(resolveDemoParams({ text: 'Pay', background: 'red', color: 'yellow', size: 'small' }, button)).toEqual({ text: 'Pay', background: '#b00020', color: '#ffd60a', size: 'small' });
-    expect(resolveDemoParams({ background: 'red' }, button)).toEqual({ text: 'Зберегти', background: '#b00020', color: '#ffffff', size: 'normal' });
-    expect(resolveDemoParams(undefined, button)).toEqual({ text: 'Зберегти', background: '#1d3557', color: '#ffffff', size: 'normal' });
-  });
-
-  it('gives an empty object for a component without params', () => {
-    expect(resolveDemoParams({}, { id: 'plain', label: 'Plain', source: 'src/plain.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: [] })).toEqual({});
   });
 });

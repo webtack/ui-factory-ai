@@ -53,10 +53,11 @@ export function ChangedFiles({ diff }: { diff: string }) {
 }
 
 /**
- * Screen 3, result: the verdict, the checks table (`passed` / `failed` / `not run`), the verified
+ * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the verified
  * commit SHA, the built component (sandboxed preview) with its source file, the files the executor changed,
  * and the human accept or decline decision. The full diff and the links to the evidence are collapsed under
- * "Technical details".
+ * "Technical details". When the card has an instruction it is shown next to the decision, stated as not
+ * checked automatically; it is never a row of the checks table.
  *
  * A green run reads "Checks passed, awaiting human acceptance"; neither choice is preselected, and
  * the words "accepted" and "published" appear only after a human recorded the decision.
@@ -107,7 +108,7 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
 
   return (
     <section aria-labelledby="result-h">
-      <h2 id="result-h">3. Result</h2>
+      <h2 id="result-h">4. Result</h2>
       <p className={`notice ${run.status === 'passed-awaiting-human' ? 'good' : handoff?.tone ?? ''}`} data-testid="verdict">
         <strong>{STAGE_LABEL[run.status]}</strong>
         {handoff && <><br />{handoff.text}</>}
@@ -155,6 +156,14 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
             </ul>
           </details>
         </>
+      )}
+
+      {run.card.instruction && (
+        <section aria-labelledby="instruction-h">
+          <h3 id="instruction-h">Instruction, verified by you</h3>
+          <blockquote className="instruction" data-testid="instruction">{run.card.instruction}</blockquote>
+          <p className="notice">No automated check verified this instruction. Compare the component with it yourself before accepting.</p>
+        </section>
       )}
 
       {error && <p role="alert" className="error">{error}</p>}

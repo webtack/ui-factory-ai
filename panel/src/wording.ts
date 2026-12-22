@@ -28,10 +28,10 @@ export const CHECK_LABEL: Record<CheckStatus, string> = { passed: 'passed', fail
 /** Statuses of a run the controller is still working on (run screen). */
 export const ACTIVE_STATUSES: ReadonlySet<Status> = new Set<Status>(['executing', 'checking', 'rejected']);
 
-/** Statuses of a run before it starts (order screen). */
+/** Statuses of a run before it starts (order and card screens). */
 export const ORDER_STATUSES: ReadonlySet<Status> = new Set<Status>(['draft', 'awaiting-approval', 'approved']);
 
-/** Which of the three screens shows a run. */
+/** Which view shows a run (`order` covers the order and the requirement card). */
 export function screenFor(status: Status | null): 'order' | 'run' | 'result' {
   if (status === null || ORDER_STATUSES.has(status)) return 'order';
   return ACTIVE_STATUSES.has(status) ? 'run' : 'result';

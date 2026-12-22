@@ -8,11 +8,6 @@ export const LIMITS_STATEMENT =
   'full accessibility. Checks were run in Chromium only. A check marked not-run was not executed and is ' +
   'not a pass. Passing checks mean "awaiting human acceptance", never "published".';
 
-/** Added to the limits when a run checked params: what the contrast check does and does not cover. */
-export const PARAMS_LIMIT_STATEMENT =
-  'The parameter and contrast checks cover the rendered text, colour pair and font size of one button ' +
-  'on the demo page; they do not prove full accessibility.';
-
 /**
  * Reads the commit under verification.
  *
@@ -64,7 +59,6 @@ export function renderMarkdown(report) {
     `- Component: ${report.component}`,
     `- Commit: ${report.commit.sha ?? 'unknown'}${report.commit.dirty ? ' (working tree dirty)' : ''}`,
     `- Command: \`${report.command}\``,
-    ...(report.params ? [`- Params checked: ${Object.entries(report.params).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')}`] : []),
     `- Started: ${report.startedAt}`,
     `- Finished: ${report.finishedAt}`,
     '',

@@ -84,17 +84,17 @@ describe('local API', () => {
     expect((await call('POST', '/runs', { checkerDigest: 5 })).status).toBe(400);
   });
 
-  it('creates a run from a component and params only, with the defaults for the rest and no model', async () => {
-    const res = await call('POST', '/runs', { component: 'button', params: { text: 'Pay' } });
+  it('creates a run from a component and an instruction, with no model', async () => {
+    const res = await call('POST', '/runs', { component: 'button', instruction: 'Label it Pay' });
     expect(res.status).toBe(201);
-    expect(res.body.card).toEqual({ component: 'button', params: { text: 'Pay' } });
+    expect(res.body.card).toEqual({ component: 'button', instruction: 'Label it Pay' });
     expect(res.body.status).toBe('draft');
     const bare = await call('POST', '/runs', {});
     expect(bare.status).toBe(201);
     expect(bare.body.card).toEqual({ component: 'button' });
   });
 
-  it('reads a run stored with a title, requirements and notes as a component and params, keeping its hash and approval', async () => {
+  it('reads a run stored with a title, requirements and notes as a component, keeping its hash and approval', async () => {
     const created = await call('POST', '/runs', { checkerDigest: 'd' });
     const file = join(runsDir, created.body.id, 'run.json');
     const stored = JSON.parse(readFileSync(file, 'utf8'));
@@ -102,19 +102,22 @@ describe('local API', () => {
     writeFileSync(file, JSON.stringify(stored));
     const read = await call('GET', `/runs/${created.body.id}`);
     expect(read.status).toBe(200);
-    expect(read.body).toMatchObject({ card: { component: 'button', params: { text: 'Pay' } }, cardHash: 'old-hash', approval: { cardHash: 'old-hash' } });
+    expect(read.body).toMatchObject({ card: { component: 'button' }, cardHash: 'old-hash', approval: { cardHash: 'old-hash' } });
     expect(read.body.card.requirements).toBeUndefined();
+    expect(read.body.card.params).toBeUndefined();
     const card = await call('GET', `/runs/${created.body.id}/card`);
-    expect(card.body).toEqual({ card: { component: 'button', params: { text: 'Pay' } }, cardHash: 'old-hash', approval: { cardHash: 'old-hash', approvedAt: 'x' } });
+    expect(card.body).toEqual({ card: { component: 'button' }, cardHash: 'old-hash', approval: { cardHash: 'old-hash', approvedAt: 'x' } });
   });
 
-  it('rejects free text and invalid params when creating a run and creates no run', async () => {
+  it('rejects unknown fields and an over-long instruction when creating a run and creates no run', async () => {
     const free = await call('POST', '/runs', { component: 'button', requirements: ['x'] });
     expect(free.status).toBe(400);
     expect(free.body.error).toContain('"requirements"');
-    for (const body of [{ order: 'x' }, { card }, { component: 'button', params: { background: 'hotpink' } }, { params: { requirements: ['x'] } }]) {
+    for (const body of [{ order: 'x' }, { card }, { instruction: 'x'.repeat(2001) }, { instruction: 5 }]) {
       expect((await call('POST', '/runs', body)).status, JSON.stringify(body)).toBe(400);
     }
+    expect((await call('POST', '/runs', { params: { text: 'Pay' } })).body.error).toContain('"params"');
+    expect((await call('POST', '/runs', { instruction: 'x'.repeat(2001) })).body.error).toContain('instruction');
     const edit = await call('PUT', `/runs/${(await call('POST', '/runs', {})).body.id}/card`, { card: { ...card, requirements: ['x'] } });
     expect(edit.status).toBe(400);
     expect(edit.body.error).toContain('"requirements"');
@@ -127,9 +130,7 @@ describe('local API', () => {
     expect(listed.status).toBe(200);
     const [button] = listed.body.components;
     expect(button).toMatchObject({ id: 'button', label: 'Button', source: 'src/button/Button.tsx' });
-    expect(Object.keys(button.declaration.params)).toEqual(['text', 'background', 'color', 'size']);
-    expect(button.declaration.palettes.colors.map((c: { id: string }) => c.id)).toEqual(['white', 'navy', 'red', 'yellow']);
-    expect(button.declaration.sizes.map((z: { id: string }) => z.id)).toEqual(['small', 'normal', 'xl']);
+    expect(button.declaration).toBeUndefined();
     expect((await call('POST', '/components', {})).status).toBe(405);
   });
 
@@ -205,7 +206,7 @@ describe('local API', () => {
     const created = await call('POST', '/runs', { checkerDigest: 'd' });
     const id = created.body.id as string;
     await call('POST', `/runs/${id}/submit`);
-    await call('PUT', `/runs/${id}/card`, { card: { ...card, params: { text: 'Changed' } } });
+    await call('PUT', `/runs/${id}/card`, { card: { ...card, instruction: 'Changed' } });
     expect((await call('POST', `/runs/${id}/approve`, { cardHash: created.body.cardHash })).status).toBe(400);
     expect((await call('POST', `/runs/${id}/decision`, { decision: 'accept' })).status).toBe(409);
   });

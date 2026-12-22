@@ -31,26 +31,3 @@ export const runFixture = (name, extra = []) => runChecker(['--target', fixture(
 
 /** Map of check id to status. */
 export const statuses = (report) => Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
-
-/**
- * Runs `good-button` rendering the ordered params: the page is copied to a temporary
- * directory with a `params.json` of concrete values, and the same params are passed to
- * the checker with `--params`.
- *
- * @param {Record<string, string>} params Ordered params as palette and size ids, e.g. `{ size: 'xl' }`.
- * @param {string[]} [extra] More CLI arguments.
- * @example
- * runGoodWithParams({ text: 'Pay', background: 'red', size: 'xl' });
- */
-export function runGoodWithParams(params, extra = []) {
-  const meta = JSON.parse(fs.readFileSync(path.join(CHECKER_DIR, 'components', 'button', 'component.json'), 'utf8'));
-  const eff = Object.fromEntries(Object.entries(meta.params).map(([k, p]) => [k, params[k] ?? p.default]));
-  const color = (id) => meta.palettes.colors.find((c) => c.id === id).value;
-  const dir = tmpDir();
-  fs.cpSync(fixture('good-button'), dir, { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, 'params.json'),
-    JSON.stringify({ text: eff.text, background: color(eff.background), color: color(eff.color), fontSize: meta.sizes.find((z) => z.id === eff.size).fontSize }),
-  );
-  return runChecker(['--target', dir, '--dist', dir, '--params', JSON.stringify(params), ...extra]);
-}

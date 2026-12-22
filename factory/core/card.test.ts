@@ -4,52 +4,53 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hashCard, parseCard, readStoredCard, renderTask } from './card.ts';
+import { hashCard, MAX_INSTRUCTION, parseCard, readStoredCard, renderTask } from './card.ts';
 import { buttonComponent } from './testButton.ts';
 
 const base = { component: 'button' };
 
 describe('card shape', () => {
-  it('is a component and its params, the component defaulting to button', () => {
-    expect(parseCard({ component: 'button', params: { text: 'Pay' } })).toEqual({ component: 'button', params: { text: 'Pay' } });
+  it('is a component and an optional instruction, the component defaulting to button', () => {
+    expect(parseCard({ component: 'button', instruction: 'Label it Pay' })).toEqual({ component: 'button', instruction: 'Label it Pay' });
     expect(parseCard({})).toEqual({ component: 'button' });
   });
 
-  it.each(['title', 'requirements', 'notes'])('rejects the removed field %s by name', (field) => {
+  it('trims the instruction and treats a blank one as absent', () => {
+    expect(parseCard({ instruction: '  Label it Pay \n' })).toEqual({ component: 'button', instruction: 'Label it Pay' });
+    expect(parseCard({ instruction: '   ' })).toStrictEqual({ component: 'button' });
+    expect(hashCard(parseCard({ instruction: ' ' }))).toBe(hashCard(parseCard(base)));
+  });
+
+  it('accepts 2000 characters and rejects 2001, naming the field', () => {
+    expect(parseCard({ instruction: 'x'.repeat(MAX_INSTRUCTION) }).instruction).toHaveLength(2000);
+    expect(() => parseCard({ instruction: 'x'.repeat(2001) })).toThrow(/Invalid requirement card: instruction:/);
+  });
+
+  it.each(['title', 'requirements', 'notes', 'params'])('rejects the removed field %s by name', (field) => {
     expect(() => parseCard({ ...base, [field]: field === 'requirements' ? ['x'] : 'x' })).toThrow(new RegExp(`Invalid requirement card.*"${field}"`));
   });
 
-  it('reads a card stored before the change as a component and params, ignoring the removed fields', () => {
+  it('reads a card stored before the change, ignoring the removed fields', () => {
     const legacy = { title: 'Save', component: 'Save button', requirements: ['Is a native button'], notes: 'n', params: { text: 'Pay' } };
-    expect(readStoredCard(legacy)).toEqual({ component: 'button', params: { text: 'Pay' } });
+    expect(readStoredCard(legacy)).toStrictEqual({ component: 'button' });
   });
-});
 
-describe('card params', () => {
-  it('leaves the hash of a card without params unchanged and changes it when params change', () => {
-    const plain = parseCard(base);
-    expect(parseCard({ ...base, params: undefined })).toEqual(plain);
-    const navy = parseCard({ ...base, params: { background: 'navy' } });
-    const red = parseCard({ ...base, params: { background: 'red' } });
-    expect(hashCard(navy)).not.toBe(hashCard(red));
-    expect(hashCard(navy)).not.toBe(hashCard(plain));
+  it('changes the hash when the instruction changes', () => {
+    expect(hashCard(parseCard({ instruction: 'a' }))).not.toBe(hashCard(parseCard({ instruction: 'b' })));
+    expect(hashCard(parseCard({ instruction: 'a' }))).not.toBe(hashCard(parseCard(base)));
   });
 });
 
 describe('renderTask', () => {
-  it('states the text, both colours and the size by name and value', () => {
-    const task = renderTask(parseCard({ ...base, params: { text: 'Pay', background: 'navy', color: 'white', size: 'xl' } }), buttonComponent());
-    expect(task).toContain('- Text: "Pay"');
-    expect(task).toContain('- Background colour: navy (#1d3557)');
-    expect(task).toContain('- Text colour: white (#ffffff)');
-    expect(task).toContain('- Size: xl (font size 24px)');
+  it('states the instruction unchanged and that the checks still apply', () => {
+    const instruction = 'Label it Pay and make it red.\nKeep the "focus" outline.';
+    const task = renderTask(parseCard({ ...base, instruction }), buttonComponent());
+    expect(task).toContain(`Instruction:\n\n${instruction}\n`);
+    expect(task).toContain('The checks below apply whatever the instruction says.');
   });
 
-  it('states the defaults for a card without params', () => {
-    const task = renderTask(parseCard(base), buttonComponent());
-    expect(task).toContain('- Text: "Зберегти"');
-    expect(task).toContain('- Background colour: navy (#1d3557)');
-    expect(task).toContain('- Size: normal (font size 16px)');
+  it('has no instruction section for a card without one', () => {
+    expect(renderTask(parseCard(base), buttonComponent())).not.toContain('Instruction');
   });
 
   it('names the component and lists every check with its id and title, without prose requirements', () => {

@@ -22,11 +22,6 @@ test('button is loaded with its label and checks', async () => {
   const button = await loadComponent('button', COMPONENTS_DIR);
   assert.equal(button.label, 'Button');
   assert.equal(button.source, 'src/button/Button.tsx');
-  const { params, palettes, sizes } = button.declaration;
-  assert.deepEqual(Object.keys(params), ['text', 'background', 'color', 'size']);
-  assert.deepEqual(palettes.colors.map((c) => c.id), ['white', 'navy', 'red', 'yellow']);
-  assert.deepEqual(sizes.map((z) => z.id), ['small', 'normal', 'xl']);
-  assert.deepEqual(Object.values(params).map((p) => p.default), ['Зберегти', 'navy', 'white', 'normal']);
   assert.ok(button.checks.length > 0);
 });
 

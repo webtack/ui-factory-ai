@@ -28,7 +28,7 @@ describe('order screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve and run' }));
     await waitFor(() => expect(server.calls).toEqual(['submit', `approve ${'a'.repeat(64)}`, 'start']));
     // The controller moved the run to executing, so the run screen takes over.
-    expect(await screen.findByRole('heading', { name: '2. Run' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '3. Run' })).toBeTruthy();
   });
 
   it('shows the card by the component label with the read-only checks and no text editor', async () => {
@@ -54,23 +54,21 @@ describe('order screen', () => {
     await open(server);
     expect(screen.getByText('Approved')).toBeTruthy();
 
-    const text = await screen.findByLabelText('Text');
-    await userEvent.clear(text);
-    await userEvent.type(text, 'Pay');
+    await userEvent.type(await screen.findByLabelText('Instruction (optional)'), 'Label it Pay');
     // Unsaved edits cannot be approved or run.
     expect((screen.getByRole('button', { name: 'Approve and run' }) as HTMLButtonElement).disabled).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: 'Save card changes' }));
     expect(await screen.findByText('Not approved')).toBeTruthy();
-    const params = JSON.stringify({ text: 'Pay', background: 'navy', color: 'white', size: 'normal' });
-    expect(server.calls).toContain(`editCard ${params}`);
+    const card = JSON.stringify({ component: 'button', instruction: 'Label it Pay' });
+    expect(server.calls).toContain(`editCard ${card}`);
     expect(server.calls).not.toContain('start');
 
     await userEvent.click(screen.getByRole('button', { name: 'Approve and run' }));
-    await waitFor(() => expect(server.calls.slice(-2)).toEqual([`approve hash-of-${params}`, 'start']));
+    await waitFor(() => expect(server.calls.slice(-2)).toEqual([`approve hash-of-${card}`, 'start']));
   });
 
-  it('has no free text, stack or card text editor on the order screen', async () => {
+  it('has exactly one text field and no parameter, stack or card editor on the order screen', async () => {
     const client = fakeClient(fakeServer('draft'));
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await waitFor(() => expect((screen.getByLabelText('Component') as HTMLSelectElement).value).toBe('button'));
@@ -80,24 +78,40 @@ describe('order screen', () => {
     expect(screen.queryByLabelText('Card title')).toBeNull();
     expect(screen.queryByLabelText(/Behaviour, constraints/)).toBeNull();
     expect(screen.queryByLabelText(/checker digest/i)).toBeNull();
+    expect(screen.getAllByRole('textbox')).toEqual([screen.getByLabelText('Instruction (optional)')]);
+    expect(screen.getAllByRole('combobox')).toEqual([screen.getByLabelText('Component')]);
+    expect(screen.queryByRole('list', { name: 'Checks that will verify the result' })).toBeNull();
+    expect(screen.queryByTestId('instruction-note')).toBeNull();
   });
 
-  it('creates a run from the component and its params only', async () => {
+  it('creates a run from the component only when the instruction is blank', async () => {
     const server = fakeServer('draft');
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await waitFor(() => expect((screen.getByLabelText('Component') as HTMLSelectElement).value).toBe('button'));
+    await userEvent.type(screen.getByLabelText('Instruction (optional)'), '   ');
     await userEvent.click(screen.getByRole('button', { name: 'Create run' }));
     await waitFor(() => expect(server.calls[0]).toContain('createRun'));
-    expect(JSON.parse(server.calls[0].slice('createRun '.length))).toEqual({ component: 'button', params: { text: 'Зберегти', background: 'navy', color: 'white', size: 'normal' } });
-    expect(server.calls[0]).not.toContain('checkerDigest');
+    expect(JSON.parse(server.calls[0].slice('createRun '.length))).toEqual({ component: 'button' });
   });
 
-  it('shows the checks of the chosen component on the new order too', async () => {
-    const client = fakeClient(fakeServer('draft'));
+  it('creates a run with the instruction and says who verifies it', async () => {
+    const server = fakeServer('draft');
+    const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
-    const list = await screen.findByRole('list', { name: 'Checks that will verify the result' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(BUTTON_CHECKS.length);
+    await waitFor(() => expect((screen.getByLabelText('Component') as HTMLSelectElement).value).toBe('button'));
+    await userEvent.type(screen.getByLabelText('Instruction (optional)'), 'Make it red');
+    expect(screen.getByTestId('instruction-note').textContent).toMatch(/No automated check/);
+    await userEvent.click(screen.getByRole('button', { name: 'Create run' }));
+    await waitFor(() => expect(server.calls[0]).toContain('createRun'));
+    expect(JSON.parse(server.calls[0].slice('createRun '.length))).toEqual({ component: 'button', instruction: 'Make it red' });
+  });
+
+  it('shows the instruction of the card and that no check verifies it', async () => {
+    await open(fakeServer('awaiting-approval', { run: { card: { component: 'button', instruction: 'Make it red' } } }));
+    expect((await screen.findByLabelText('Instruction (optional)') as HTMLTextAreaElement).value).toBe('Make it red');
+    expect(screen.getByTestId('instruction-note').textContent).toMatch(/You verify it/);
+    expect((screen.getByRole('button', { name: 'Save card changes' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error and blocks approval when the checks of the component cannot be read', async () => {
@@ -125,7 +139,7 @@ describe('order screen', () => {
   });
 
   it('asks to choose when several components are supported and sends the choice', async () => {
-    const server = fakeServer('draft', { components: [BUTTON_COMPONENT, { id: 'toggle', label: 'Toggle switch', source: 'src/toggle/Toggle.tsx', declaration: { params: {}, palettes: {}, sizes: [] }, checks: BUTTON_CHECKS }] });
+    const server = fakeServer('draft', { components: [BUTTON_COMPONENT, { id: 'toggle', label: 'Toggle switch', source: 'src/toggle/Toggle.tsx', checks: BUTTON_CHECKS }] });
     const client = fakeClient(server);
     render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
     await screen.findByRole('option', { name: 'Toggle switch' });
@@ -134,62 +148,6 @@ describe('order screen', () => {
     await userEvent.selectOptions(screen.getByLabelText('Component'), 'toggle');
     await userEvent.click(create);
     await waitFor(() => expect(server.calls.at(-1)).toContain('"component":"toggle"'));
-  });
-
-  it('offers the declared parameters pre-filled with the defaults and puts them on the created card', async () => {
-    const server = fakeServer('draft');
-    const client = fakeClient(server);
-    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
-    const text = (await screen.findByLabelText('Text')) as HTMLInputElement;
-    expect(text.value).toBe('Зберегти');
-    const options = (name: string) => [...(screen.getByLabelText(name) as HTMLSelectElement).options].map((o) => o.value);
-    expect(options('Background colour')).toEqual(['white', 'navy', 'red', 'yellow']);
-    expect(options('Text colour')).toEqual(['white', 'navy', 'red', 'yellow']);
-    expect(options('Size')).toEqual(['small', 'normal', 'xl']);
-    expect((screen.getByLabelText('Background colour') as HTMLSelectElement).value).toBe('navy');
-    expect((screen.getByLabelText('Text colour') as HTMLSelectElement).value).toBe('white');
-    expect((screen.getByLabelText('Size') as HTMLSelectElement).value).toBe('normal');
-
-    await userEvent.clear(text);
-    await userEvent.type(text, 'Pay');
-    await userEvent.selectOptions(screen.getByLabelText('Size'), 'xl');
-    await userEvent.click(screen.getByRole('button', { name: 'Create run' }));
-    await waitFor(() => expect(server.calls[0]).toContain('createRun'));
-    expect(JSON.parse(server.calls[0].slice('createRun '.length)).params).toEqual({ text: 'Pay', background: 'navy', color: 'white', size: 'xl' });
-  });
-
-  it('warns about a low-contrast pair without blocking the order, and not about a readable one', async () => {
-    const server = fakeServer('draft');
-    const client = fakeClient(server);
-    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
-    await screen.findByLabelText('Text');
-    expect(screen.queryByTestId('contrast-warning')).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'yellow');
-    const warning = screen.getByTestId('contrast-warning');
-    expect(warning.textContent).toMatch(/Low contrast.*1\.\d:1.*the checker decides/);
-    expect((screen.getByRole('button', { name: 'Create run' }) as HTMLButtonElement).disabled).toBe(false);
-    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'red');
-    expect(screen.queryByTestId('contrast-warning')).toBeNull();
-  });
-
-  it('shows the params of the card and editing them voids the approval', async () => {
-    const params = { text: 'Pay', background: 'navy', color: 'white', size: 'xl' };
-    const server = fakeServer('approved', { run: { card: { component: 'button', params }, approval: { cardHash: 'a'.repeat(64), approvedAt: 'x' } } });
-    await open(server);
-    expect((await screen.findByLabelText('Text') as HTMLInputElement).value).toBe('Pay');
-    expect((screen.getByLabelText('Size') as HTMLSelectElement).value).toBe('xl');
-    expect(screen.getByText('Approved')).toBeTruthy();
-    await userEvent.selectOptions(screen.getByLabelText('Background colour'), 'red');
-    expect((screen.getByRole('button', { name: 'Approve and run' }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Save card changes' }));
-    expect(await screen.findByText('Not approved')).toBeTruthy();
-    expect(server.run.card.params).toEqual({ ...params, background: 'red' });
-  });
-
-  it('a card without params is not dirty: the controls show the defaults', async () => {
-    await open(fakeServer('awaiting-approval'));
-    expect(((await screen.findByLabelText('Text')) as HTMLInputElement).value).toBe('Зберегти');
-    expect((screen.getByRole('button', { name: 'Save card changes' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows an error and blocks creating a run when the components cannot be loaded', async () => {
@@ -259,9 +217,9 @@ const checkerNoiseDiff = [
   '+++ /dev/null',
   '@@ -1 +0,0 @@',
   '-x',
-  'diff --git a/demo/params.ts b/demo/params.ts',
-  '--- a/demo/params.ts',
-  '+++ b/demo/params.ts',
+  'diff --git a/demo/main.tsx b/demo/main.tsx',
+  '--- a/demo/main.tsx',
+  '+++ b/demo/main.tsx',
   '@@ -1 +1 @@',
   '-a',
   '+b',
@@ -269,9 +227,9 @@ const checkerNoiseDiff = [
 ].join('\n');
 
 const twoFileDiff = [
-  'diff --git a/demo/params.ts b/demo/params.ts',
-  '--- a/demo/params.ts',
-  '+++ b/demo/params.ts',
+  'diff --git a/demo/main.tsx b/demo/main.tsx',
+  '--- a/demo/main.tsx',
+  '+++ b/demo/main.tsx',
   '@@ -1 +1,2 @@',
   '-old',
   '+new',
@@ -341,7 +299,7 @@ describe('result screen', () => {
   it('lists the changed files with their line counts and keeps the full diff collapsed', async () => {
     await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: twoFileDiff, previewUrl: PREVIEW }));
     const list = await screen.findByRole('list', { name: 'Changed files' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/params.ts +2 −1', 'src/a.ts +1 −1']);
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/main.tsx +2 −1', 'src/a.ts +1 −1']);
     const details = screen.getByText('Technical details').closest('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(within(details).getByLabelText('Diff', { selector: 'pre' }).textContent).toBe(twoFileDiff);
@@ -350,7 +308,7 @@ describe('result screen', () => {
   it('does not list checker paths as executor changes but keeps them in the full diff', async () => {
     await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: checkerNoiseDiff, previewUrl: PREVIEW }));
     const list = await screen.findByRole('list', { name: 'Changed files' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/params.ts +1 −1']);
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/main.tsx +1 −1']);
     expect(screen.getByLabelText('Diff', { selector: 'pre' }).textContent).toContain('checker/run.mjs');
   });
 
@@ -369,6 +327,22 @@ describe('result screen', () => {
     expect(server.calls).toContain('decide accept');
     expect(screen.queryByRole('group', { name: 'Human decision' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/published/i);
+  });
+
+  it('shows the instruction next to the decision as not checked, with no row in the checks table', async () => {
+    const instruction = 'Label it Pay and make it red';
+    await open(fakeServer('passed-awaiting-human', { run: { card: { component: 'button', instruction }, attempts: [attempt(1, sha)] }, checks, previewUrl: PREVIEW }));
+    expect(screen.getByTestId('instruction').textContent).toBe(instruction);
+    expect(screen.getByText(/No automated check verified this instruction/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Human decision' })).toBeTruthy();
+    expect(screen.getByText(/3 passed, 0 failed, 0 not run/)).toBeTruthy();
+    expect(screen.queryByRole('row', { name: /instruction/i })).toBeNull();
+  });
+
+  it('says nothing about an instruction on the result when the card has none', async () => {
+    await open(green());
+    expect(screen.queryByTestId('instruction')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/instruction/i);
   });
 
   it('declined is shown as declined', async () => {

@@ -10,7 +10,7 @@ Draft text for the course pull request. Copy it into the pull request template o
 
 ## What was built
 
-**UI Component Factory**: a controlled pipeline that creates one UI component, an accessible **Button** (text, colours and size are verified order parameters), and independently proves it can be accepted. *A good-looking component is not yet a correct one.*
+**UI Component Factory**: a controlled pipeline that creates one UI component, an accessible **Button** (ordered with one optional free-text instruction that a human verifies), and independently proves it can be accepted. *A good-looking component is not yet a correct one.*
 
 - A requirement card that a human approves by its hash; editing the card voids the approval.
 - A controller (state machine) that runs an executor, commits each attempt itself and records the SHA. The attempt limit is the first attempt plus two fixes, and a run has a budget. The executor saying "done" changes nothing.
@@ -27,7 +27,7 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 | Version | SHA of the verified commit | Checker exit | Verdict |
 | --- | --- | --- | --- |
 | Defective (`div` button) | `851d2dedc8367fe929378d6c2f944aeb328fd559` | 1 | failed: `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` |
-| Corrected (native `<button>`) | `db5f14efd9ecdfceb5b3a46d5e45e14254b52635` | 0 | passed; `visual-reference` is `not-run` |
+| Corrected (native `<button>`) | `db5f14efd9ecdfceb5b3a46d5e45e14254b52635` | 0 | passed |
 
 Both attempts used the same checker snapshot: manifest hash `c03dba088ddcd35ce8ca697391de914a74bc0d21fdf1dbc17a358ae3d62a9cdd`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
@@ -59,6 +59,7 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 - The defect is seeded; the recorded runs use the `stub` executor, so no model was called.
 - There is no time limit on a run, only attempts and budget.
 - The checker does not compare screenshots (there is no reference-image mechanism).
+- No automated check verifies the order's free-text instruction; a human does.
 - No independent reviewer role; isolation is detection, not a container or sandbox; the executor CLI holds its own model credential.
 - Automated accessibility checks do not prove full accessibility.
 

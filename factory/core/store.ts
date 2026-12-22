@@ -123,7 +123,7 @@ export class RunStore {
 
   /**
    * Reads a run; throws when it does not exist. A card stored with fields that no longer exist is read as a
-   * component and params; `cardHash` and `approval` are returned as recorded and never recomputed here.
+   * component and an instruction; `cardHash` and `approval` are returned as recorded and never recomputed here.
    */
   read(id: string): RunRecord {
     const run = JSON.parse(readFileSync(join(this.dir(id), 'run.json'), 'utf8')) as RunRecord;

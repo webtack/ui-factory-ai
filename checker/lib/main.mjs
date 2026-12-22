@@ -5,8 +5,7 @@ import config from '../playwright.config.mjs';
 import { serveDirectory, runBuild } from './server.mjs';
 import { SHARED_BROWSER_CHECKS, checkIds, CheckFailure } from './checks.mjs';
 import { loadComponent } from './components.mjs';
-import { readParams } from './params.mjs';
-import { LIMITS_STATEMENT, PARAMS_LIMIT_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
+import { LIMITS_STATEMENT, readGitState, decide, writeReports } from './report.mjs';
 
 /**
  * Runs one browser check on a fresh page so failures cannot cascade.
@@ -14,13 +13,13 @@ import { LIMITS_STATEMENT, PARAMS_LIMIT_STATEMENT, readGitState, decide, writeRe
  * @returns {Promise<{id: string, status: string, reason: string|null}>}
  * @throws {Error} Anything that is not a check failure (browser crash, ...); the caller maps it to exit code 2.
  */
-async function runBrowserCheck(browser, url, check, params) {
+async function runBrowserCheck(browser, url, check) {
   const context = await browser.newContext({ viewport: config.use.viewport });
   context.setDefaultTimeout(config.actionTimeout);
   try {
     const page = await context.newPage();
     await page.goto(url);
-    const result = await check.run({ page, params });
+    const result = await check.run({ page });
     return { id: check.id, ...result };
   } catch (error) {
     if (error instanceof CheckFailure || error?.name === 'TimeoutError') {
@@ -35,7 +34,7 @@ async function runBrowserCheck(browser, url, check, params) {
 /**
  * Runs the whole acceptance procedure and writes the reports.
  *
- * @param {{component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null, params?: string|null}} options
+ * @param {{component: string, target: string|null, dist: string|null, out: string|null, browserPath: string|null}} options
  * @param {string[]} argv Raw arguments, recorded as the command in the report.
  * @returns {Promise<0|1|2>} The process exit code.
  */
@@ -50,16 +49,11 @@ export async function main(options, argv) {
   let browser = null;
   /** Checks of the selected component; stays empty when it cannot be loaded. */
   let componentChecks = [];
-  /** Effective params of the run (`null` when the component declares none or the run failed early). */
-  let effective = null;
 
   try {
     // First step: an unknown or unsupported component is an environment error before anything runs.
     const component = await loadComponent(options.component ?? 'button');
     componentChecks = component.checks;
-    // Invalid --params is an environment error too: nothing runs.
-    const resolved = readParams(component.declaration, options.params ?? null);
-    if (Object.keys(resolved.values).length > 0) effective = resolved;
     const browserChecks = [...componentChecks, ...SHARED_BROWSER_CHECKS];
 
     if (!fs.existsSync(target)) throw new Error(`Target directory does not exist: ${target}`);
@@ -88,7 +82,7 @@ export async function main(options, argv) {
       server = await serveDirectory(distDir);
       browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
       for (const check of browserChecks) {
-        results.set(check.id, await runBrowserCheck(browser, server.url, check, effective));
+        results.set(check.id, await runBrowserCheck(browser, server.url, check));
       }
     }
   } catch (error) {
@@ -114,8 +108,7 @@ export async function main(options, argv) {
     startedAt,
     finishedAt: new Date().toISOString(),
     checks,
-    ...(effective ? { params: effective.values } : {}),
-    limits: effective ? `${LIMITS_STATEMENT} ${PARAMS_LIMIT_STATEMENT}` : LIMITS_STATEMENT,
+    limits: LIMITS_STATEMENT,
   };
   try {
     await writeReports(outDir, report);

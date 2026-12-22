@@ -1,6 +1,6 @@
 # Factory self-assessment
 
-**Project:** UI Component Factory. **Class of changes:** one UI component, an accessible Button (its text, colours and size are structured order parameters that the checker verifies, including colour contrast).
+**Project:** UI Component Factory. **Class of changes:** one UI component, an accessible Button (ordered with one optional free-text instruction that a human verifies; its behaviour and accessibility are verified by the checker).
 **Scale:** `0` no mechanism, `1` works partially, `2` a failure was observed on a control defect, `н/з` not applicable. Scores are not averaged; a missing critical boundary is not offset by the rest.
 
 ## Summary
@@ -23,7 +23,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | # | Score | Evidence and note |
 | --- | --- | --- |
 | 1.1 Human approves the requirement | 2 | Editing the card after approval returns the run to `awaiting-approval`, and a stale hash is refused: `factory/core/approval.test.ts` ("returns to awaiting-approval when the card is edited after approval", "refuses to approve a stale hash"). Recorded approval: `evidence/approval.json`. |
-| 1.2 Every requirement has a check | 1 | The five card requirements (`evidence/card.json`) map to checks in `openspec/specs/acceptance-checker/spec.md`. The mapping is by reading; removing a check is not detected automatically. |
+| 1.2 Every requirement has a check | 1 | The card is a component and an optional instruction. The component's requirements are the checks in `openspec/specs/acceptance-checker/spec.md`, mapped by reading; removing a check is not detected automatically. The instruction has no automated check: the panel and the CLI say so, and a human verifies it before accepting. |
 | 1.3 Plan depth depends on risk | 0 | One class of change, one plan shape. |
 
 ## 2. Context
@@ -103,6 +103,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 - **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded runs use the `stub` executor, so no model was called and no money was spent; the `claude` executor is implemented and unit-tested but its run is not part of the evidence.
 - **No time limit.** The task card ([docs/project-card.md](docs/project-card.md)) planned 30 minutes per run; the approved specs bound a run by attempts and budget only (`openspec/specs/factory-run-control/spec.md`), and the specs win.
 - **No visual comparison.** The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported.
+- **The instruction is not verified automatically.** A run can pass every check without doing what the order's free text asked; the default `stub` executor always ignores it. A human compares the result with the instruction before accepting.
 - **No independent reviewer role** and no second model.
 - **Isolation is detection, not a sandbox.** The executor and the checker share one operating-system user, host and `node_modules`. `chmod` can be undone by that user; the manifest makes tampering visible afterwards. It does not cover browser binaries, Node or the operating system. There is no container or separate OS user.
 - **The executor CLI holds its own model credential**, so "no secrets" is not absolute. The permission and sandbox settings are enforced by Claude Code and are not verified here.

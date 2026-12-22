@@ -38,9 +38,9 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 ## Run flow
 
-1. **Create.** The run is created from a component and its params (see [Cards and components](#cards-and-components)); the card is exactly those two things, built without any language model. An unsupported component or invalid params create no run.
+1. **Create.** The run is created from a component and an optional instruction (see [Cards and components](#cards-and-components)); the card is exactly those, built without any language model. An unsupported component or an instruction over 2000 characters creates no run.
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
-3. **Start.** The controller refuses to start unless the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
+3. **Start.** The controller refuses to start unless the card still matches its approved hash, the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
 4. **Attempts.** Each attempt runs the executor in the worktree, then the **controller** commits the result to the branch `factory/<run-id>` (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
@@ -50,7 +50,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 ## Executors
 
-- `stub` (default): deterministic, calls no model. It applies the card params: the controller resolves them (palette ids become CSS colours, the size id stays) and the stub rewrites the `DEFAULT_PARAMS` literal of `demo/params.ts` in the workspace, the file a real executor edits. For a card without `params`, or with params equal to the defaults, the file stays byte-identical, so the base commit is verified as it is. If `demo/params.ts` or the declaration is missing, the run ends as `environment-error`. The checker still builds and verifies the result independently. Used for tests and demos.
+- `stub` (default): deterministic, calls no model, so it **cannot follow an instruction**: it leaves the workspace unchanged and the checker verifies the base commit. Used for tests and demos. Use `--executor claude` to act on an instruction.
 - `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). The executor must not commit; the controller does.
 
 If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is only logged: the workspace is still committed and the checker decides.
@@ -102,46 +102,36 @@ Changing `checker/`, `package.json` or the lockfile changes the digest. A suppli
 
 ## Cards and components
 
-A requirement card is a **component** and its **params**; nothing else. It has no title, free-text requirements or notes: what is verified is the list of checks in the checker, and the card, the panel and the executor task all show that list (id and title of every check) instead of restating it in prose. A card sent with any other field (for example `requirements`) is rejected, and the message names the field. `component` is a registry key, not free text: the id of a component folder in `checker/components/` (today only `button`, labelled "Button"; see [checker.md](checker.md)). A card that omits it gets `button`, and the legacy value `Save button` of older cards is read as `button`.
+A requirement card is a **component** and an optional **instruction**; nothing else. It has no title, list of requirements or notes: what is verified automatically is the list of checks in the checker, which the panel's card screen and the executor task show (id and title of every check). A card sent with any other field (for example `requirements` or `params`) is rejected, and the message names the field. `component` is a registry key, not free text: the id of a component folder in `checker/components/` (today only `button`, labelled "Button"; see [checker.md](checker.md)). A card that omits it gets `button`, and the legacy value `Save button` of older cards is read as `button`.
 
 The controller refuses a card for a component the checker does not support, whether the card was created from the API, from the CLI, from the panel or edited: the message names the value and the supported ids (`Unsupported component "modal". Supported components: button.`) and no run is created. At creation and in `GET /components` the list is read from the checker committed at `HEAD` (no clean tree needed); when a run starts, the card is checked again against the pinned checker snapshot and the start is refused, with the reason recorded, if it is not supported there. The approved card's component is passed to the checker as `--component`, so the checker never reads card text. Adding a component is a change of the checker (a new folder), not of the card.
 
-Runs stored before this change may have a card with `title`, `requirements` and `notes`. They are read without error as a component and params; the removed fields are ignored, and the card hash and approval recorded at the time are kept as they are (nothing is recomputed or migrated).
+Runs stored earlier may have a card with `title`, `requirements`, `notes` or `params`. They are read without error; the removed fields are ignored, and the card hash and approval recorded at the time are kept as they are (nothing is recomputed or migrated). Such an approved run that has not started is refused at start, because its card no longer matches the approved hash: create and approve a new run.
 
-### Parameters
+### Instruction
 
-`params` holds the values chosen for the parameters the component declares in the checker (`component.json`; see [checker.md](checker.md#parameters)). For `button`: `text` (1 to 40 characters), `background` and `color` (ids from the palette `white`, `navy`, `red`, `yellow`) and `size` (`small`, `normal`, `xl`). Every parameter has a default (text `Зберегти`, `navy` on `white`, `normal`); a card without `params`, or without some parameter, gets the defaults, and the defaults are not stored in the card, so existing cards and their hashes do not change. The params are part of the card version hash: changing a colour after approval voids the approval like any other edit.
+`instruction` is free text that says what you want, for example `Label the button "Pay" and make it red`. It is trimmed, a blank value means none, and it holds at most 2000 characters. It is part of the card version hash, so changing it after approval voids the approval.
 
 ```json
 {
   "component": "button",
-  "params": { "text": "Pay", "background": "red", "color": "white", "size": "xl" }
+  "instruction": "Label the button \"Pay\" and make it red"
 }
 ```
 
-The controller validates `params` against the declaration wherever it validates the component (creation, edit, and again at start against the pinned snapshot). A bad value is refused with a message that names the parameter and the allowed values, for example `Invalid params: background: "hotpink" is not allowed; use one of: white, navy, red, yellow`, and no run is created. The task text given to the executor names the component, states the effective params (given values plus defaults) by name and concrete value, for example `Background colour: red (#b00020)` and `Size: xl (font size 24px)`, and lists the id and title of every check of the pinned checker under "Checks that will verify the result". The checker's code stays hidden; only what is verified is named. The approved params are passed to the checker as `--params '<json>'` next to `--component`; a card without params passes none and the checker applies the defaults itself. The run's `run-started` event records the params. A readable colour pair is not enforced by the controller: an unreadable pair is accepted into the run and fails `param-contrast` in the checker.
+The instruction reaches only the executor: the task text (`attempts/<n>/task.md`) names the component, contains the instruction unchanged in its own section, says that the checks apply whatever the instruction says, and lists the id and title of every check of the pinned checker under "Checks that will verify the result". The checker's code stays hidden; only what is verified is named.
+
+**No automated check verifies the instruction.** The checker never receives it, so a run can pass every check without doing what you asked (always the case with the `stub` executor). Read the result and compare it with your instruction before accepting. An instruction that asks for something a check forbids (for example removing the focus indicator) does not change the checks: the run is rejected.
 
 ## Running a stub run (no model call)
 
-The stub executor applies the card params to `demo/params.ts` (a run with default params leaves the workspace unchanged), then the real checker verifies the result. Create a run for the default button:
+The stub executor changes nothing, so the real checker verifies the base commit:
 
 ```
 npm run factory -- run --budget 5 --yes
 ```
 
-A run with non-default params passes the `param-*` checks on the first attempt, because the stub writes them into the demo page:
-
-```
-npm run factory -- run \
-  --component button \
-  --params '{"text":"Pay","background":"red","color":"yellow","size":"small"}' \
-  --budget 5 \
-  --yes
-```
-
-The attempt commit then changes `demo/params.ts` (visible in the run's `diff.patch`).
-
-The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component and `--params <json>` the values of its parameters (a JSON object; omitted parameters take the defaults). The CLI has no free-text option: `--order` and `--card` do not exist.
+The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component and `--instruction <text>` the instruction for the executor. After a passed run with an instruction the CLI prints that no automated check verified it.
 
 `--yes` approves the shown card version (without it the CLI asks). It never accepts the result: a passing run ends as `passed-awaiting-human`, and you decide separately:
 
@@ -155,7 +145,8 @@ Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any o
 ## Running a real run
 
 ```
-npm run factory -- run --executor claude --component button --budget 5
+npm run factory -- run --executor claude --component button \
+  --instruction 'Label the button "Pay" and make it red' --budget 5
 ```
 
 The `claude` executor needs a logged-in Claude Code CLI; pass extra environment variable names it needs through the `executorEnvAllow` configuration. All the limits above apply: at most the initial attempt plus two fixes, the budget split over the attempts, and no time limit.
@@ -166,8 +157,8 @@ The `claude` executor needs a logged-in Claude Code CLI; pass extra environment 
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /components` | The supported components, `{components: [{id, label, source, declaration, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel shows it on the result screen. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. `declaration` holds `params` (each with its `default`), `palettes.colors` (`id`, `label`, `value`) and `sizes` (`id`, `label`, `fontSize`); it is empty (`params: {}`) for a component without parameters. |
-| `POST /runs` `{component?, params?, checkerDigest?}` | Create a run whose card is that component with those params; no language model is involved. `component` defaults to `button`; `params` must match the declaration; an unsupported component, invalid params or any other field (such as `order`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
+| `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel shows it on the result screen. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
+| `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List (`{id, status, component, attempts, cardHash}` per run), read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. |
 | `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}` | Submit for approval; approve one card version. |
@@ -182,11 +173,11 @@ The `claude` executor needs a logged-in Claude Code CLI; pass extra environment 
 
 ```
 curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
-  -d '{"component":"button","params":{"text":"Pay","size":"xl"}}'
-# 201 {"id":"run-…","status":"draft","card":{"component":"button","params":{"text":"Pay","size":"xl"}},"cardHash":"…",…}
+  -d '{"component":"button","instruction":"Label the button Pay"}'
+# 201 {"id":"run-…","status":"draft","card":{"component":"button","instruction":"Label the button Pay"},"cardHash":"…",…}
 
 curl -s localhost:4177/components
-# {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx","declaration":{"params":{...},"palettes":{...},"sizes":[...]},
+# {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx",
 #   "checks":[{"id":"build","title":"The project builds with npm run build"},
 #             {"id":"focus-reachable","title":"Button can be reached with Tab"}, ...,
 #             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations"}]}]}

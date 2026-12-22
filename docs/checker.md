@@ -28,7 +28,6 @@ Options of `node checker/run.mjs`:
 | Option | Meaning |
 | --- | --- |
 | `--component <id>` | Component whose checks run (default `button`). An unknown component, or a folder without checks, ends the run with exit code 2. |
-| `--params <json>` | Parameters of the component as a JSON object (see [Parameters](#parameters)). An omitted parameter takes its declared default. Invalid params end the run with exit code 2. |
 | `--target <dir>` | Project to verify (default: current directory). |
 | `--dist <dir>` | Serve a prebuilt directory and skip the build (the `build` check is then `not-run`). |
 | `--out <dir>` | Report directory (default `./acceptance-report`). |
@@ -38,12 +37,6 @@ Example against the bundled fixture, without a build:
 
 ```
 node checker/run.mjs --component button --target checker/components/button/fixtures/good-button --dist checker/components/button/fixtures/good-button --out /tmp/report
-```
-
-Example with params: the fixture `low-contrast` renders a white text on a yellow background exactly as ordered, so `param-background` and `param-color` pass and `param-contrast` fails (exit code 1):
-
-```
-node checker/run.mjs --component button --params '{"background":"yellow","color":"white"}' --target checker/components/button/fixtures/low-contrast --dist checker/components/button/fixtures/low-contrast --out /tmp/report
 ```
 
 ## Exit codes
@@ -60,7 +53,7 @@ The checker is organised by component. Each supported component has a folder:
 
 ```
 checker/components/<id>/
-  component.json   id, label, source (the component's source file) and, optionally, the declared parameters (see Parameters)
+  component.json   id, label and source (the component's source file)
   checks.mjs       exports CHECKS, the component's browser checks
   fixtures/        purpose-built pages used by the self-tests
   test/            self-tests of the component's checks
@@ -72,18 +65,7 @@ A run executes `build`, the checks of the selected component, the shared check `
 
 To add a component, add a folder `checker/components/<id>/` with the files above; no card, schema or panel change is needed. This is a change of the checker, so the checker digest changes and a run needs a new approval.
 
-## Parameters
-
-A component may declare parameters in `component.json`: `params` (each with a `default`), `palettes` and `sizes`. The checker owns this declaration; the controller, the panel and the checks all read it from here, so there is one list of colours and sizes. `button` declares:
-
-| Parameter | Values | Default |
-| --- | --- | --- |
-| `text` | free text, 1 to 40 characters | `Зберегти` |
-| `background` | palette colour id: `white` (#ffffff), `navy` (#1d3557), `red` (#b00020), `yellow` (#ffd60a) | `navy` |
-| `color` (text colour) | the same palette | `white` |
-| `size` | `small` (14px), `normal` (16px), `xl` (24px) | `normal` |
-
-The params come from the caller with `--params`, as the component does with `--component`; the checker never reads a requirement card. Only declared parameters are accepted, so an unknown parameter, an empty or over-long text, a colour id outside the palette or an unknown size ends the run with exit code 2 and no check is reported as passed or failed. Omitted parameters take their defaults, so the five parameter checks run on **every** `button` run (a run without `--params` verifies the default button). The report lists the effective params, defaults included.
+The checker takes no ordered values: it has no option for a label, colours or size, and it does not verify a particular one. The order's free-text instruction never reaches the checker; the person who accepts a run verifies it.
 
 ## Checks
 
@@ -98,14 +80,9 @@ The `button` checks use the `data-testid` values of the demo page contract (see 
 | `activate-space` (button) | One `Space` press does not change the counter by exactly one. |
 | `disabled-inert` (button) | A mouse click on the disabled button changes its counter, or it receives focus through `Tab`. |
 | `no-form-submit` (button) | The button, moved into a form, submits it when activated. |
-| `param-text` (button) | The enabled button's accessible name is not the ordered text. |
-| `param-background` (button) | The computed background colour is not the ordered colour. |
-| `param-color` (button) | The computed text colour is not the ordered colour. |
-| `param-size` (button) | The computed font size is not the ordered size's (14px, 16px or 24px). |
-| `param-contrast` (button) | The WCAG contrast ratio of the colours the browser **renders** (not the ordered ids) is below 4.5:1. |
 | `a11y-scan` (shared) | axe-core reports a serious or critical violation on the demo page. |
 
-The `param-*` checks compare computed styles with the palette values, each on its own page, and report the expected and the actual value on failure. `param-contrast` uses the WCAG relative-luminance formula, `(L1 + 0.05) / (L2 + 0.05)` with L1 the lighter colour, on the rendered text colour and the rendered background (a translucent colour is composited first). The threshold is 4.5:1 for every size, one simple rule; `xl` would qualify as large text with 3:1, but the stricter rule keeps the check and its report simple. A pair that fails it fails the run even when the ordered colours were rendered exactly: for example white text on a yellow background. axe-core's own colour-contrast rule flags such a pair independently, so `a11y-scan` fails as well. Only the enabled button is checked; the disabled one looks different on purpose.
+The checker has no contrast check of its own. axe-core's colour-contrast rule is part of `a11y-scan`, so an unreadable pair that axe-core detects still fails the run.
 
 ## Report
 
@@ -118,7 +95,6 @@ The `param-*` checks compare computed styles with the palette values, each on it
   "component": "button",
   "commit": { "sha": "4b835ae…", "dirty": false },
   "command": "node checker/run.mjs --target .",
-  "params": { "text": "Зберегти", "background": "navy", "color": "white", "size": "normal" },
   "startedAt": "2026-12-21T18:00:00.000Z",
   "finishedAt": "2026-12-21T18:00:04.000Z",
   "checks": [
@@ -136,11 +112,11 @@ The `param-*` checks compare computed styles with the palette values, each on it
 
 The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported. A check that could not execute (for example the browser checks after a failed build) is reported as `not-run`, and `not-run` is never a pass.
 
-Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility (screen-reader behaviour, zoom, high-contrast modes and many other cases are not covered). Only Chromium is used. The parameter and contrast checks cover the rendered text, colour pair and font size of one button on the demo page; they do not prove full accessibility, and a report that checked params says so. Every report repeats this statement, and a human still decides on acceptance.
+Automated checks, including axe-core, cover only a subset of accessibility problems and do not prove full accessibility (screen-reader behaviour, zoom, high-contrast modes and many other cases are not covered). Only Chromium is used. Every report repeats this statement, and a human still decides on acceptance.
 
 ## Self-tests
 
-The checker is tested against fixtures in `checker/components/button/fixtures/`: `good-button` (correct; it renders the params of a `params.json` the test places next to it, the defaults otherwise), `div-button` (a `div` that imitates a button and cannot be reached with `Tab`), four purpose-built broken pages for the behaviour checks, and `wrong-background`, `wrong-color`, `wrong-size`, `wrong-text` (each renders the defaults with one wrong value) and `low-contrast` (yellow background, white text, rendered exactly as ordered) for the parameter checks.
+The checker is tested against fixtures in `checker/components/button/fixtures/`: `good-button` (correct), `div-button` (a `div` that imitates a button and cannot be reached with `Tab`), and four purpose-built broken pages for the behaviour checks.
 
 ```
 npm run test:checker

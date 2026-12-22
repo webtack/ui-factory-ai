@@ -32,7 +32,7 @@ describe('approval gate', () => {
     const run = make();
     submitForApproval(store, run.id);
     approveCard(store, run.id, run.cardHash);
-    const edited = editCard(store, run.id, { ...card, params: { text: 'Pay' } });
+    const edited = editCard(store, run.id, { ...card, instruction: 'Label it Pay' });
     expect(edited.status).toBe('awaiting-approval');
     expect(edited.approval).toBeNull();
     expect(edited.cardHash).toBe(hashCard(edited.card));
@@ -42,7 +42,7 @@ describe('approval gate', () => {
   it('refuses to approve a stale hash', () => {
     const run = make();
     submitForApproval(store, run.id);
-    editCard(store, run.id, { ...card, params: { text: 'Pay' } });
+    editCard(store, run.id, { ...card, instruction: 'Label it Pay' });
     expect(() => approveCard(store, run.id, run.cardHash)).toThrow(/card changed/);
   });
 
@@ -56,8 +56,8 @@ describe('approval gate', () => {
     submitForApproval(store, run.id);
     approveCard(store, run.id, run.cardHash);
     store.apply(run.id, 'start');
-    expect(() => editCard(store, run.id, { ...card, params: { text: 'x' } })).toThrow(IllegalTransitionError);
-    expect(store.read(run.id).card.params).toBeUndefined();
+    expect(() => editCard(store, run.id, { ...card, instruction: 'x' })).toThrow(IllegalTransitionError);
+    expect(store.read(run.id).card.instruction).toBeUndefined();
   });
 
   it('reads a run stored with title, requirements and notes with its recorded hash and approval unchanged', () => {

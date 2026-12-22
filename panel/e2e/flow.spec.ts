@@ -10,46 +10,35 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The order is submitted without a digest: the controller computes it from the snapshot of HEAD.
   await page.goto('/');
 
-  // Screen 1: the order is a component and its params; there is no free text. The component comes from the controller's list.
+  // Screen 1: the order is a component and one free-text instruction. The component comes from the controller's list.
   await expect(page.getByLabel('Component')).toHaveValue('button');
   await expect(page.getByLabel('Component').locator('option')).toHaveText(['Button']);
   await expect(page.getByLabel('What should be built?')).toHaveCount(0);
   await expect(page.getByLabel('Stack')).toHaveCount(0);
-  // The checks the checker will run for the component are shown read-only before the run is created.
+  // No check list and no parameter controls on the order.
   const checkList = page.getByRole('list', { name: 'Checks that will verify the result' });
+  await expect(checkList).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await page.getByLabel('Instruction (optional)').fill('Label it Pay');
+  await page.getByRole('button', { name: 'Create run' }).click();
+  await expect(page.getByText('Not approved')).toBeVisible();
+  // Screen 2: the card shown for approval carries the instruction.
+  await expect(page.getByRole('heading', { name: '2. Requirement card' })).toBeVisible();
+  await expect(page.getByLabel('Instruction (optional)')).toHaveValue('Label it Pay');
+  const runId = new URL(page.url()).hash.slice('#run='.length);
+  const created = (await (await page.request.get(`/runs/${runId}`)).json()) as { card: { instruction: string } };
+  expect(created.card.instruction).toBe('Label it Pay');
+  await expect(page.getByTestId('card-component')).toContainText('Button');
+  // The card lists the checks, and they are not editable.
   await expect(checkList).toContainText('build');
   await expect(checkList).toContainText('focus-reachable');
   await expect(checkList).toContainText('a11y-scan');
-
-  // The parameters are pre-filled with the defaults; this order sets a text and colours, and a low-contrast pair warns.
-  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Зберегти');
-  await expect(page.getByLabel('Background colour').locator('option')).toHaveText(['White', 'Navy', 'Red', 'Yellow']);
-  await expect(page.getByLabel('Size').locator('option')).toHaveText(['Small', 'Normal', 'Extra large']);
-  await page.getByLabel('Text', { exact: true }).fill('Pay');
-  await page.getByLabel('Background colour').selectOption('yellow');
-  await expect(page.getByTestId('contrast-warning')).toContainText('the checker decides');
-  await expect(page.getByRole('button', { name: 'Create run' })).toBeEnabled();
-  await page.getByLabel('Background colour').selectOption('red');
-  await expect(page.getByTestId('contrast-warning')).toHaveCount(0);
-  await page.getByLabel('Size').selectOption('xl');
-  await page.getByRole('button', { name: 'Create run' }).click();
-  await expect(page.getByText('Not approved')).toBeVisible();
-  // The card shown for approval carries the ordered params.
-  await expect(page.getByLabel('Text', { exact: true })).toHaveValue('Pay');
-  await expect(page.getByLabel('Background colour')).toHaveValue('red');
-  await expect(page.getByLabel('Size')).toHaveValue('xl');
-  const runId = new URL(page.url()).hash.slice('#run='.length);
-  const created = (await (await page.request.get(`/runs/${runId}`)).json()) as { card: { params: Record<string, string> } };
-  expect(created.card.params).toEqual({ text: 'Pay', background: 'red', color: 'white', size: 'xl' });
-  await expect(page.getByTestId('card-component')).toContainText('Button');
-  // The card carries the same checks, and they are not editable.
-  await expect(page.getByRole('list', { name: 'Checks that will verify the result' })).toContainText('focus-reachable');
   await expect(page.getByTestId('checker-digest')).toContainText(digest.slice(0, 12));
   await expect(page.getByTestId('checker-digest')).toContainText('automatic');
   await page.getByRole('button', { name: 'Approve and run' }).click();
 
-  // Screen 2 (may be short-lived with the stub), then screen 3 once attempt 2 passed.
-  await expect(page.getByRole('heading', { name: '3. Result' })).toBeVisible({ timeout: 45_000 });
+  // Screen 3 (may be short-lived with the stub), then screen 4 once attempt 2 passed.
+  await expect(page.getByRole('heading', { name: '4. Result' })).toBeVisible({ timeout: 45_000 });
   const verdict = page.getByTestId('verdict');
   await expect(verdict).toContainText('Checks passed, awaiting human acceptance');
   await expect(page.getByTestId('verdict')).not.toContainText(/published|accepted/i);
@@ -65,6 +54,10 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   const changed = page.getByRole('list', { name: 'Changed files' });
   await expect(changed).toContainText('dist/index.html');
   await expect(changed).not.toContainText('checker/');
+
+  // The instruction is shown next to the decision, as something no check verified.
+  await expect(page.getByTestId('instruction')).toHaveText('Label it Pay');
+  await expect(page.getByText(/No automated check verified this instruction/)).toBeVisible();
 
   // The full diff and the evidence links are collapsed under "Technical details" until the user opens it.
   await expect(page.getByText('Technical details')).toBeVisible();

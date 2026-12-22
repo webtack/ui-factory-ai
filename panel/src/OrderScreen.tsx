@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type Card, type CheckInfo, type Client, type Component, type ParamDeclaration, type Run } from './api.ts';
-import { contrastRatio, MIN_CONTRAST } from './contrast.ts';
+import { type Card, type CheckInfo, type Client, type Component, type Run } from './api.ts';
 import { STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link OrderScreen}. */
@@ -14,42 +13,20 @@ export interface OrderScreenProps {
   onChanged(): Promise<void> | void;
 }
 
-/** The params a declaration offers, as `name -> default` (empty for a component without parameters). */
-const defaultsOf = (decl: ParamDeclaration | undefined): Record<string, string> =>
-  Object.fromEntries(Object.entries(decl?.params ?? {}).map(([name, spec]) => [name, spec.default]));
+/** Longest instruction the controller accepts. */
+const MAX_INSTRUCTION = 2000;
 
-/** Given params plus the declared default for each omitted one: what the card means. */
-const effective = (decl: ParamDeclaration | undefined, params: Record<string, string> | undefined): Record<string, string> => ({ ...defaultsOf(decl), ...params });
-
-/** The card with the chosen params attached (only when the component declares parameters). */
-const withParams = (card: Card, decl: ParamDeclaration | undefined, params: Record<string, string>): Card =>
-  Object.keys(decl?.params ?? {}).length ? { ...card, params: effective(decl, params) } : card;
+/** The card of a component with an instruction; a blank instruction is left out, as the controller does. */
+const cardOf = (component: string, instruction: string): Card => (instruction.trim() ? { component, instruction: instruction.trim() } : { component });
 
 /**
- * Warning text when the chosen text and background colours have a contrast ratio below the WCAG minimum, or `null`.
- * Only for a declaration with `background` and `color` palette parameters. It never blocks the order.
- */
-function contrastWarning(decl: ParamDeclaration | undefined, params: Record<string, string>): string | null {
-  const value = (name: string): string | undefined => {
-    const spec = decl?.params[name];
-    return spec?.palette ? decl?.palettes[spec.palette]?.find((o) => o.id === effective(decl, params)[name])?.value : undefined;
-  };
-  const [fg, bg] = [value('color'), value('background')];
-  if (!fg || !bg) return null;
-  const ratio = contrastRatio(fg, bg);
-  return ratio < MIN_CONTRAST
-    ? `Low contrast: this text and background pair has a ratio of ${ratio.toFixed(1)}:1, below the ${MIN_CONTRAST}:1 that makes text readable. You can still order it; the checker decides whether the pair is acceptable.`
-    : null;
-}
-
-/**
- * Screen 1, order: the user chooses a component and sets its parameters; there is no free text. The component is
- * chosen from a dropdown of the components the controller reports as supported (preselected when there is only
- * one); when the list cannot be loaded, an error is shown and no run can be created. Creating the run opens the
- * card review (the controller computes the checker digest; it is shown read-only once the run exists): the card
- * is the component and its params, shown with the read-only list of checks the checker will run for it. The card
- * is approved as one specific version. Editing the params voids the approval, and running always goes through an
- * explicit approval.
+ * Screens 1 and 2, order and requirement card. On the order the user chooses a component and may write one
+ * free-text instruction. The component is chosen from a dropdown of the components the controller reports as
+ * supported (preselected when there is only one); when the list cannot be loaded, an error is shown and no run
+ * can be created. Creating the run opens the card review (the controller computes the checker digest; it is
+ * shown read-only once the run exists): the card is the component and the instruction, shown with the read-only
+ * list of checks the checker will run. The card is approved as one specific version. Editing the instruction
+ * voids the approval, and running always goes through an explicit approval.
  *
  * @example
  * <OrderScreen client={client} run={state.run} onCreated={attach} onChanged={() => store.refresh()} />
@@ -102,11 +79,8 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
   const [componentId, setComponentId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Values of the chosen component's parameters; pre-filled with its defaults. */
-  const [params, setParams] = useState<Record<string, string>>({});
+  const [instruction, setInstruction] = useState('');
   const component = components?.find((c) => c.id === componentId);
-  const declaration = component?.declaration;
-  useEffect(() => setParams(defaultsOf(declaration)), [componentId, components]); // eslint-disable-line react-hooks/exhaustive-deps
   // With exactly one supported component there is nothing to choose: it is preselected.
   useEffect(() => { if (components?.length === 1) setComponentId(components[0].id); }, [components]);
 
@@ -114,8 +88,7 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
     setBusy(true);
     setError(null);
     try {
-      const hasParams = Object.keys(declaration?.params ?? {}).length > 0;
-      const run = await client.createRun({ component: componentId, ...(hasParams ? { params: effective(declaration, params) } : {}) });
+      const run = await client.createRun(cardOf(componentId, instruction));
       onCreated(run.id);
     } catch (e) {
       setError((e as Error).message);
@@ -124,7 +97,6 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
     }
   }
 
-  const ready = Boolean(component) && (component?.checks?.length ?? 0) > 0;
   return (
     <section aria-labelledby="order-h">
       <h2 id="order-h">1. Order</h2>
@@ -136,54 +108,32 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
       {componentsError !== null && (
         <p role="alert" className="error">The supported components could not be loaded ({componentsError}). A run cannot be created until the controller answers; reload the page to try again.</p>
       )}
-      <ParamFields declaration={declaration} params={params} onChange={setParams} />
-      {component && <ChecksList checks={component.checks} />}
+      <InstructionField value={instruction} onChange={setInstruction} />
       {error && <p role="alert" className="error">{error}</p>}
-      <button onClick={() => void create()} disabled={busy || !ready}>Create run</button>
+      <button onClick={() => void create()} disabled={busy || !component}>Create run</button>
     </section>
   );
 }
 
 /**
- * The controls of the component's declared parameters: a text field, and a choice for each palette colour or
- * option list, offering exactly what the declaration lists. Shows the low-contrast warning for a bad colour pair.
- * Renders nothing for a component without parameters.
+ * The one free-text field of an order and its card. While it holds text it says who verifies it.
  *
  * @example
- * <ParamFields declaration={component.declaration} params={params} onChange={setParams} />
+ * <InstructionField value={instruction} onChange={setInstruction} />
  */
-function ParamFields({ declaration, params, onChange }: { declaration: ParamDeclaration | undefined; params: Record<string, string>; onChange(p: Record<string, string>): void }) {
-  const entries = Object.entries(declaration?.params ?? {});
-  if (!declaration || entries.length === 0) return null;
-  const values = effective(declaration, params);
-  const warning = contrastWarning(declaration, params);
+function InstructionField({ value, onChange }: { value: string; onChange(v: string): void }) {
   return (
-    <fieldset>
-      <legend>Parameters</legend>
-      {entries.map(([name, spec]) => {
-        const options = spec.palette ? declaration.palettes[spec.palette] : spec.options ? (declaration as unknown as Record<string, ParamDeclaration['sizes']>)[spec.options] : null;
-        const id = `param-${name}`;
-        return (
-          <div key={name}>
-            <label htmlFor={id}>{spec.label ?? name}</label>
-            {options ? (
-              <select id={id} value={values[name]} onChange={(e) => onChange({ ...values, [name]: e.target.value })}>
-                {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-            ) : (
-              <input id={id} value={values[name]} maxLength={spec.maxLength} onChange={(e) => onChange({ ...values, [name]: e.target.value })} />
-            )}
-          </div>
-        );
-      })}
-      {warning && <p role="status" className="notice bad" data-testid="contrast-warning">{warning}</p>}
-    </fieldset>
+    <>
+      <label htmlFor="instruction">Instruction (optional)</label>
+      <textarea id="instruction" rows={4} maxLength={MAX_INSTRUCTION} value={value} onChange={(e) => onChange(e.target.value)} />
+      {value.trim() && <p className="notice" data-testid="instruction-note">No automated check verifies the instruction. You verify it yourself before accepting the result.</p>}
+    </>
   );
 }
 
 /**
- * The card of a run: the component by its label, its params (editable) and the read-only list of checks.
- * Saving changed params gives a new card version and voids an approval; "Approve and run" approves exactly the
+ * The card of a run: the component by its label, its instruction (editable) and the read-only list of checks.
+ * Saving a changed instruction gives a new card version and voids an approval; "Approve and run" approves exactly the
  * version on screen. Approval is not possible while the checks cannot be read.
  */
 function CardReview({ client, run, onChanged }: { client: Client; run: Run; onChanged(): Promise<void> | void }) {
@@ -191,10 +141,9 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
   const [error, setError] = useState<string | null>(null);
   const { components, error: componentsError } = useComponents(client);
   const component = components?.find((c) => c.id === run.card.component);
-  const declaration = component?.declaration;
-  const [params, setParams] = useState<Record<string, string>>(run.card.params ?? {});
-  // Edits are compared on the meaning of the card: the params with their defaults filled in.
-  const dirty = JSON.stringify(effective(declaration, params)) !== JSON.stringify(effective(declaration, run.card.params));
+  const [instruction, setInstruction] = useState(run.card.instruction ?? '');
+  // Edits are compared on the meaning of the card: surrounding blanks do not make a new version.
+  const dirty = instruction.trim() !== (run.card.instruction ?? '');
   // An approval counts only for exactly the version it names.
   const approved = run.approval !== null && run.approval.cardHash === run.cardHash;
   const checksReadable = (component?.checks?.length ?? 0) > 0;
@@ -213,7 +162,7 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
     }
   }
 
-  const save = (): Promise<void> => act(async () => { await client.editCard(run.id, withParams({ component: run.card.component }, declaration, params)); });
+  const save = (): Promise<void> => act(async () => { await client.editCard(run.id, cardOf(run.card.component, instruction)); });
   const approveAndRun = (): Promise<void> => act(async () => {
     if (run.status === 'draft') await client.submit(run.id);
     // The hash of the version on screen is the version that is approved.
@@ -223,7 +172,7 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
 
   return (
     <section aria-labelledby="card-h">
-      <h2 id="card-h">1. Requirement card</h2>
+      <h2 id="card-h">2. Requirement card</h2>
       <p>
         Run <code>{run.id}</code>, version <code title={run.cardHash}>{run.cardHash.slice(0, 12)}</code>{' '}
         {approved ? <span className="badge ok">Approved</span> : <span className="badge warn">Not approved</span>}{' '}
@@ -234,7 +183,7 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
         {run.checkerDigestSource === 'supplied' ? 'supplied by the caller' : 'automatic (computed from HEAD; it records which checker was used and is not a human review)'}
       </p>
       <p data-testid="card-component">Component: <strong>{component?.label ?? run.card.component}</strong></p>
-      <ParamFields declaration={declaration} params={params} onChange={setParams} />
+      <InstructionField value={instruction} onChange={setInstruction} />
       {(components !== null || componentsError !== null) && <ChecksList checks={component?.checks} />}
       {dirty && <p className="notice">You have unsaved edits. Save them to get a new card version; any earlier approval is void.</p>}
       {error && <p role="alert" className="error">{error}</p>}

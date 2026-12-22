@@ -4,10 +4,10 @@ import { executorChanges, summarizeDiff } from './diff.ts';
 describe('summarizeDiff', () => {
   it('counts added and removed lines per file and ignores the --- and +++ headers', () => {
     const diff = [
-      'diff --git a/demo/params.ts b/demo/params.ts',
+      'diff --git a/demo/main.tsx b/demo/main.tsx',
       'index 1..2 100644',
-      '--- a/demo/params.ts',
-      '+++ b/demo/params.ts',
+      '--- a/demo/main.tsx',
+      '+++ b/demo/main.tsx',
       '@@ -1,3 +1,4 @@',
       ' keep',
       '-old',
@@ -24,7 +24,7 @@ describe('summarizeDiff', () => {
       '',
     ].join('\n');
     expect(summarizeDiff(diff)).toEqual([
-      { path: 'demo/params.ts', binary: false, added: 2, removed: 1 },
+      { path: 'demo/main.tsx', binary: false, added: 2, removed: 1 },
       { path: 'src/a.ts', binary: false, added: 2, removed: 0 },
     ]);
   });
@@ -50,12 +50,12 @@ describe('summarizeDiff', () => {
 
 describe('executorChanges', () => {
   const removed = (path: string) => `diff --git a/${path} b/${path}\ndeleted file mode 100644\n--- a/${path}\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n`;
-  const changed = 'diff --git a/demo/params.ts b/demo/params.ts\n--- a/demo/params.ts\n+++ b/demo/params.ts\n@@ -1 +1 @@\n-a\n+b\n';
+  const changed = 'diff --git a/demo/main.tsx b/demo/main.tsx\n--- a/demo/main.tsx\n+++ b/demo/main.tsx\n@@ -1 +1 @@\n-a\n+b\n';
 
-  it('drops removed checker files and lists only demo/params.ts', () => {
+  it('drops removed checker files and lists only demo/main.tsx', () => {
     const diff = removed('checker/run.mjs') + removed('checker/lib/main.mjs') + changed;
     expect(summarizeDiff(diff)).toHaveLength(3); // the full diff keeps every path
-    expect(executorChanges(summarizeDiff(diff)).map((f) => f.path)).toEqual(['demo/params.ts']);
+    expect(executorChanges(summarizeDiff(diff)).map((f) => f.path)).toEqual(['demo/main.tsx']);
   });
 
   it('gives an empty list when only checker files differ, and does not match a similar folder name', () => {

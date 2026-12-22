@@ -16,7 +16,7 @@ export interface AppProps {
 }
 
 /**
- * The panel: three views (order, run, result) over one run. The visible screen is derived from the
+ * The panel: the order, requirement card, run and result screens over one run. The visible screen is derived from the
  * controller's status for the run, never from local guesses.
  *
  * @example

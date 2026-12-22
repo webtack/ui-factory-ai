@@ -22,23 +22,6 @@
       </section>
     </main>
     <script>
-      // The fixture renders the ordered params: the test harness may place a params.json next to this
-      // page ({ text, background, color, fontSize } with concrete values). Without it the defaults stay.
-      (function () {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', 'params.json', false);
-        try { xhr.send(); } catch (e) { return; }
-        if (xhr.status !== 200) return;
-        var p = JSON.parse(xhr.responseText);
-        document.querySelectorAll('button.ui').forEach(function (b) {
-          if (b.disabled) return;
-          b.textContent = p.text;
-          b.style.background = p.background;
-          b.style.borderColor = p.background;
-          b.style.color = p.color;
-          b.style.fontSize = p.fontSize;
-        });
-      })();
       // Each activation of an element increments its counter, as in the demo page contract.
       const bump = (id) => { const el = document.querySelector('[data-testid=' + id + ']'); el.textContent = Number(el.textContent) + 1; };
       document.querySelector('[data-testid=save-button]').addEventListener('click', () => bump('save-counter'));
