@@ -24,7 +24,7 @@ For panel development, `npm run dev -w panel` serves the page with live reload a
 
 ## The four screens
 
-The panel has a dark theme. Its header carries the product name and two links: **Run panel** (the four screens below) and **[Demo record](#demo-record)**. The component preview keeps a white background, so the component looks as it does on its own page. On a narrow screen a wide table scrolls inside its frame, not the whole page.
+The panel has a dark theme. Its header carries the product name and three links: **Run panel** (the four screens below), **[Runs](#runs)** and **[Demo record](#demo-record)**. The component preview keeps a white background, so the component looks as it does on its own page. On a narrow screen a wide table scrolls inside its frame, not the whole page.
 
 The screen follows the run status reported by the controller; reloading the page keeps following the same run (the run id is in the URL, `#run=<id>`).
 
@@ -161,6 +161,21 @@ Total: about $0.30 of the $5.00 budget.
 
 The amounts are **estimates** reported by Claude Code at list prices, not a bill; with a subscription token nothing is charged per run. A cost that is not known (the attempt was stopped, the executor reported nothing, or the run was recorded before costs were) is shown as `unknown`, never as zero, and the total then reads `at least $0.10`. With the default `stub` executor the screen says `No model was called`. Tokens are recorded in `run.json` (see [factory.md](factory.md#activity-and-usage)) and are not shown.
 
+## Runs
+
+**Runs** in the header (<http://127.0.0.1:4177/#runs>) lists every run stored in `runs/`, newest first, for example:
+
+| Started (UTC) | Run | Component | Instruction | Attempts | Status |
+|---|---|---|---|---|---|
+| 2026-12-22 15:51 | run-20261222-155127-6ea460 | button | Make it blue | 1 | Checks passed, awaiting human acceptance |
+| 2026-12-22 15:46 | run-20261222-154615-c94d9c | button | - | 1 | Declined by a human |
+
+Select a run id to open the run on the screen that matches its status, with the same actions as when you followed it: **Approve and run** for a run that has not started, **Stop run** for one in progress, **Accept** or **Decline** for one awaiting your decision. A decided run shows the decision and offers no new one. The list is loaded when the page opens; reload to refresh it.
+
+- **`not running in this server`** under a status marks a run that is stored as in progress but that this server is not executing: the server was restarted during the run, or the run was started by the CLI in another process. It does not mean the run has ended. Its run screen still shows it as working; if nothing else is executing it, **Stop run** closes it.
+- A run whose record cannot be read is listed with its id and `The record of this run cannot be read.` It cannot be opened; the other runs are listed as usual.
+- The page has no filters, search or deletion. To remove a run, delete its folder in `runs/`.
+
 ## Demo record
 
 **Demo record** in the header (<http://127.0.0.1:4177/#demo>) shows the run recorded in [`evidence/`](demo.md) without starting one: the seeded-defect statement, the run id, its final status, the attempt tables with code, diffs and evidence, and the summary (`demo.md`). The defect was seeded on purpose and is not an agent mistake. The page is read-only: there is nothing to accept, decline, stop or start, and no preview, because the record keeps no builds.
@@ -198,6 +213,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | --- | --- |
 | `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
 | `GET /executor` | The active executor and whether it can follow an instruction. |
+| `GET /runs` | The list on the Runs page (see [factory.md](factory.md#local-api)). |
 | `GET /` and other paths outside `/runs`, `/components`, `/executor` and `/demo` | The built panel (`panel/dist`), `index.html` as the fallback. |
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `full.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs, the raw executor stream and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |

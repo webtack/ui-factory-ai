@@ -79,6 +79,25 @@ export interface Run {
   note: string | null;
 }
 
+/**
+ * One entry of the run list (`GET /runs`). A record the controller cannot read carries only its id.
+ */
+export type RunSummary =
+  | { id: string; unreadable: true }
+  | {
+    id: string;
+    unreadable?: false;
+    status: Status;
+    component: string;
+    instruction?: string;
+    createdAt: string;
+    /** Number of attempts. */
+    attempts: number;
+    cardHash: string;
+    /** True only while this server executes the run. */
+    active: boolean;
+  };
+
 /** Status of one check in a checker report. */
 export type CheckStatus = 'passed' | 'failed' | 'not-run';
 
@@ -162,6 +181,8 @@ export interface Client {
   getExecutor(): Promise<Executor>;
   /** Creates a run whose card is `component` with the optional `instruction`. */
   createRun(input: { component?: string; instruction?: string }): Promise<Run>;
+  /** Every stored run, oldest first. */
+  listRuns(): Promise<RunSummary[]>;
   getRun(id: string): Promise<Run>;
   getResults(id: string): Promise<Results>;
   getEvents(id: string, after?: number): Promise<RunEvent[]>;
@@ -237,6 +258,7 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
     getComponents: async () => (await request<{ components: Component[] }>('GET', '/components')).components,
     getExecutor: () => request('GET', '/executor'),
     createRun: (input) => request('POST', '/runs', input),
+    listRuns: async () => (await request<{ runs: RunSummary[] }>('GET', '/runs')).runs,
     getRun: (id) => request('GET', run(id)),
     getResults: (id) => request('GET', `${run(id)}/results`),
     getEvents: async (id, after = 0) => (await request<{ events: RunEvent[] }>('GET', `${run(id)}/events?after=${after}`)).events,

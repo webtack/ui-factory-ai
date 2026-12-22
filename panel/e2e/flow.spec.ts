@@ -134,6 +134,15 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(accepted).not.toContainText('before accepting');
   await page.reload();
   await expect(accepted).toContainText('You accepted the component with this instruction.');
+
+  // The run is found again on the history page and opens with its recorded decision.
+  await page.getByRole('link', { name: 'Runs' }).click();
+  const listed = page.getByRole('table', { name: 'Runs' }).getByRole('row', { name: new RegExp(runId) });
+  await expect(listed).toContainText('Accepted by a human');
+  await expect(listed).toContainText('Label it Pay');
+  await listed.getByRole('link', { name: runId }).click();
+  await expect(verdict).toContainText('Accepted by a human');
+  await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
 });
 
 /** When the supported components cannot be read, the panel shows an error and creates no run. */

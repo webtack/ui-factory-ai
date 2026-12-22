@@ -23,7 +23,11 @@ let runsDir: string;
 let server: Server;
 let base: string;
 
+/** While set, the checker waits for it, so a test can read the list during a run. */
+let checkerGate: Promise<void> | null = null;
+
 const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
+  await checkerGate;
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workspaceDir, encoding: 'utf8' }).trim();
   const report = { verdict: 'passed' as const, exitCode: 0 as const, commit: { sha, dirty: false }, command: 'fake', checks: [{ id: 'build', status: 'passed', reason: null }, { id: 'visual-reference', status: 'not-run', reason: 'No visual reference image was provided' }] };
   mkdirSync(reportDir, { recursive: true });
@@ -452,5 +456,53 @@ describe('demo record', () => {
     expect((await call('POST', '/demo/start')).status).toBe(405);
     expect((await call('POST', '/runs/run-demo/decision', { decision: 'accept' })).status).toBe(404);
     expect(readFileSync(file, 'utf8')).toBe(before);
+  });
+});
+
+describe('run list', () => {
+  it('lists every run with the data of the history page', async () => {
+    const first = await call('POST', '/runs', { checkerDigest: 'd' });
+    const second = await call('POST', '/runs', { instruction: 'Label it Pay', checkerDigest: 'd' });
+    const { runs } = (await call('GET', '/runs')).body as { runs: Record<string, unknown>[] };
+    expect(runs.map((r) => r.id).sort()).toEqual([first.body.id, second.body.id].sort());
+    const listed = runs.find((r) => r.id === second.body.id)!;
+    expect(listed).toEqual({
+      id: second.body.id, status: 'draft', component: 'button', instruction: 'Label it Pay',
+      createdAt: second.body.history[0].at, attempts: 0, cardHash: second.body.cardHash, active: false,
+    });
+    expect('instruction' in runs.find((r) => r.id === first.body.id)!).toBe(false);
+  });
+
+  it('reports only the run this server is executing as active', async () => {
+    let release!: () => void;
+    checkerGate = new Promise((r) => { release = r; });
+    try {
+      const other = await call('POST', '/runs', { checkerDigest: 'd' });
+      const id = await approvedRun();
+      expect((await call('POST', `/runs/${id}/start`)).status).toBe(202);
+      const { runs } = (await call('GET', '/runs')).body as { runs: { id: string; active: boolean }[] };
+      expect(runs.filter((r) => r.active).map((r) => r.id)).toEqual([id]);
+      expect(runs.find((r) => r.id === other.body.id)?.active).toBe(false);
+      release();
+      await waitFor(id, 'passed-awaiting-human');
+    } finally {
+      release();
+      checkerGate = null;
+    }
+  });
+
+  it('lists a record that cannot be read as unreadable and keeps the others', async () => {
+    const good = await call('POST', '/runs', { checkerDigest: 'd' });
+    mkdirSync(join(runsDir, 'run-broken'), { recursive: true });
+    writeFileSync(join(runsDir, 'run-broken', 'run.json'), '{ not json');
+    const res = await call('GET', '/runs');
+    expect(res.status).toBe(200);
+    expect(res.body.runs).toContainEqual({ id: 'run-broken', unreadable: true });
+    expect(res.body.runs).toContainEqual(expect.objectContaining({ id: good.body.id, status: 'draft' }));
+  });
+
+  it('is empty when there is no run', async () => {
+    rmSync(runsDir, { recursive: true, force: true });
+    expect((await call('GET', '/runs')).body).toEqual({ runs: [] });
   });
 });

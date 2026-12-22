@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Check, RequestedEdit, RunEvent, Status } from './api.ts';
+import type { Check, RequestedEdit, RunEvent, RunSummary, Status } from './api.ts';
 import { App } from './App.tsx';
 import { attempt, BUTTON_CHECKS, BUTTON_COMPONENT, checkEvents, fakeClient, fakeServer, makeRun, type FakeServer } from './fake.ts';
 import { RunStore, type EventSourceLike } from './store.ts';
@@ -826,5 +826,80 @@ describe('demo record page', () => {
   it('says that there is no record and how to create one', async () => {
     show(fakeServer('draft'));
     expect((await screen.findByText(/There is no demo record/)).textContent).toContain('npm run demo');
+  });
+});
+
+describe('runs page', () => {
+  const listed = (id: string, patch: Partial<Extract<RunSummary, { status: Status }>> = {}): RunSummary =>
+    ({ id, status: 'accepted', component: 'button', createdAt: '2026-12-22T10:00:00.000Z', attempts: 1, cardHash: 'a'.repeat(64), active: false, ...patch });
+
+  function openRuns(server: FakeServer) {
+    window.location.hash = 'runs';
+    const client = fakeClient(server);
+    const store = new RunStore({ client, openStream: noStream });
+    render(<App client={client} store={store} />);
+  }
+  const rows = async () => within(await screen.findByRole('table', { name: 'Runs' })).getAllByRole('row').slice(1);
+
+  it('lists the runs newest first with status wording that claims no more than the run', async () => {
+    openRuns(fakeServer('draft', { runs: [
+      listed('run-1', { createdAt: '2026-12-21T08:05:09.000Z' }),
+      listed('run-2', { status: 'passed-awaiting-human', instruction: 'Label it Pay', attempts: 2 }),
+    ] }));
+    const [first, second] = await rows();
+    expect(within(first).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2026-12-22 10:00', 'run-2', 'button', 'Label it Pay', '2', 'Checks passed, awaiting human acceptance']);
+    expect(second.textContent).toContain('2026-12-21 08:05');
+    expect(within(second).getByRole('link', { name: 'run-1' }).getAttribute('href')).toBe('#run=run-1');
+    expect(screen.getByRole('link', { name: 'Runs' }).getAttribute('aria-current')).toBe('page');
+    // The page offers no action on a run.
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('says when there are no runs', async () => {
+    openRuns(fakeServer('draft'));
+    expect(await screen.findByText('There are no runs yet.')).toBeTruthy();
+  });
+
+  it('shows a load error instead of an empty history', async () => {
+    openRuns(fakeServer('draft', { runsError: 'controller down' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('controller down');
+    expect(screen.queryByText('There are no runs yet.')).toBeNull();
+  });
+
+  it('lists an unreadable run without a link', async () => {
+    openRuns(fakeServer('draft', { runs: [{ id: 'run-broken', unreadable: true }] }));
+    const [row] = await rows();
+    expect(row.textContent).toContain('run-broken');
+    expect(row.textContent).toContain('cannot be read');
+    expect(within(row).queryByRole('link')).toBeNull();
+  });
+
+  it('marks only an in-progress run this server is not executing', async () => {
+    openRuns(fakeServer('draft', { runs: [
+      listed('run-done'),
+      listed('run-live', { status: 'checking', active: true }),
+      listed('run-left', { status: 'executing' }),
+    ] }));
+    const marked = (await rows()).map((r) => r.textContent?.includes('not running in this server'));
+    expect(marked).toEqual([true, false, false]);
+  });
+
+  it.each([
+    ['passed-awaiting-human' as const, ['Accept', 'Decline']],
+    ['declined' as const, []],
+  ])('opens a %s run from the list with the actions of its screen', async (status, actions) => {
+    openRuns(fakeServer(status, { runs: [listed('run-1', { status })] }));
+    await userEvent.click(await screen.findByRole('link', { name: 'run-1' }));
+    expect(await screen.findByRole('heading', { name: '4. Result' })).toBeTruthy();
+    const group = screen.queryByRole('group', { name: 'Human decision' });
+    expect(group ? within(group).getAllByRole('button').map((b) => b.textContent) : []).toEqual(actions);
+  });
+
+  it('shows a loading message, not the order form, while the chosen run loads', async () => {
+    window.location.hash = 'run=run-1';
+    const client = { ...fakeClient(fakeServer('accepted')), getRun: () => new Promise<never>(() => {}) };
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    expect(await screen.findByText('Loading the run…')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '1. Order' })).toBeNull();
   });
 });

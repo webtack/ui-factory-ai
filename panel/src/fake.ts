@@ -1,4 +1,4 @@
-import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Executor, RequestedEdit, Results, Run, Source, RunEvent, Status, Usage } from './api.ts';
+import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Executor, RequestedEdit, Results, Run, Source, RunEvent, RunSummary, Status, Usage } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
@@ -34,6 +34,10 @@ export interface FakeServer {
   code: Record<string, Source>;
   /** Requested edits keyed `<attempt>/<edit>`; a missing key cannot be read. */
   edits: Record<string, RequestedEdit>;
+  /** The run list, oldest first as the controller returns it. */
+  runs: RunSummary[];
+  /** When set, `listRuns` rejects with this message. */
+  runsError: string | null;
   /** The record in `evidence/`, or `null` when there is none. */
   demo: { run: Run; events: RunEvent[]; summary: string } | null;
 }
@@ -87,6 +91,10 @@ export function fakeClient(server: FakeServer): Client {
       return { ...server.executor };
     },
     createRun: async (input) => { log(`createRun ${JSON.stringify(input)}`); return server.run; },
+    listRuns: async () => {
+      if (server.runsError) throw new Error(server.runsError);
+      return structuredClone(server.runs);
+    },
     getRun: async () => structuredClone(server.run),
     getResults: async () => ({
       id: server.run.id, status: server.run.status, awaitingHumanDecision: server.run.status === 'passed-awaiting-human',
@@ -132,5 +140,5 @@ export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run"
   const { run, ...rest } = patch;
   return { run: makeRun({ status, ...run }), events: [], checks: [], previewUrl: null, result: null, calls: [],
     components: [BUTTON_COMPONENT], componentsError: null,
-    executor: { name: 'claude', followsInstructions: true }, executorError: null, evidence: {}, code: {}, edits: {}, demo: null, ...rest };
+    executor: { name: 'claude', followsInstructions: true }, executorError: null, evidence: {}, code: {}, edits: {}, runs: [], runsError: null, demo: null, ...rest };
 }

@@ -173,7 +173,9 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `POST /runs` `{component?, instruction?, checkerDigest?}`: create a run whose card is the component with that
  *   instruction (no language model; other fields such as `params`, `card` or `requirements` are rejected with 400);
  *   `component` defaults to `button`; an unsupported component or an instruction over 2000 characters is rejected with 400
- * - `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card`
+ * - `GET /runs`: every stored run, oldest first, `{runs: [{id, status, component, instruction?, createdAt, attempts,
+ *   cardHash, active}]}`; a record that cannot be read is `{id, unreadable: true}`
+ * - `GET /runs/:id`, `GET /runs/:id/card`
  * - `PUT /runs/:id/card` `{card}`: edit (voids an approval)
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
  * - `POST /runs/:id/start` (202; the run continues in the background), `POST /runs/:id/stop`
@@ -298,10 +300,28 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
   });
 }
 
-/** Run summary for the list endpoint. */
+/**
+ * Run summary for the list endpoint. `createdAt` is the time of the first history entry, `instruction` is
+ * present only when the card has one, and `active` says whether this server is executing the run now (a run
+ * started by another process, such as the CLI, is not). A record that cannot be read is `{id, unreadable: true}`,
+ * so one damaged run does not fail the list.
+ */
 function summary(controller: FactoryController, id: string): Record<string, unknown> {
-  const run = controller.store.read(id);
-  return { id, status: run.status, component: run.card.component, attempts: run.attempts.length, cardHash: run.cardHash };
+  try {
+    const run = controller.store.read(id);
+    return {
+      id,
+      status: run.status,
+      component: run.card.component,
+      instruction: run.card.instruction,
+      createdAt: run.history[0].at,
+      attempts: run.attempts.length,
+      cardHash: run.cardHash,
+      active: controller.activeRunId === id,
+    };
+  } catch {
+    return { id, unreadable: true };
+  }
 }
 
 /**

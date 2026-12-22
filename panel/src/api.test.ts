@@ -14,3 +14,15 @@ describe('evidence as text', () => {
     expect((error as ApiError).message).toBe('No diff.patch for attempt 2');
   });
 });
+
+describe('run list', () => {
+  it('reads GET /runs and returns the runs', async () => {
+    const paths: string[] = [];
+    const client = createClient(async (path) => {
+      paths.push(path);
+      return { ok: true, status: 200, text: async () => '{"runs":[{"id":"run-1","unreadable":true}]}' };
+    });
+    await expect(client.listRuns()).resolves.toEqual([{ id: 'run-1', unreadable: true }]);
+    expect(paths).toEqual(['/runs']);
+  });
+});
