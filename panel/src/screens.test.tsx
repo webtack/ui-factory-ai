@@ -648,7 +648,7 @@ describe('code drawer', () => {
     const panel = await drawer('Executor of attempt 1');
     expect((await within(panel).findByLabelText('factory/executors/stub.ts')).textContent).toContain('StubExecutor');
     await userEvent.click(within(panel).getByRole('button', { name: 'Show the task of attempt 1' }));
-    expect((await within(panel).findByLabelText('Task of attempt 1')).textContent).toContain('# Build a button');
+    expect((await within(panel).findByLabelText('task.md of attempt 1')).textContent).toContain('# Build a button');
   });
 
   /** A whole-file patch of one file, from its marked lines. */
@@ -684,6 +684,18 @@ describe('code drawer', () => {
       expect(panel.textContent).toContain('Compared with the version the run started from');
       expect(panel.textContent).not.toContain('Executor said');
       expect(scrolled.map((l) => l.textContent)).toEqual(['- <div>\n']);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it('closes a diff when the browser returns a promise from scrolling it into view', async () => {
+    Element.prototype.scrollIntoView = () => Promise.resolve();
+    try {
+      const panel = await openChange(patchOf('a.tsx', '+x'));
+      await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: /a\.tsx, code of the changes in attempt 1/ })).toBeTruthy();
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
@@ -739,31 +751,39 @@ describe('code diff and evidence', () => {
   const patch = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-<div>\n+<button>\n';
   const openFile = async (file: string, number: number) => userEvent.click(screen.getByRole('button', { name: `${file === 'diff.patch' ? 'Show diff' : file} of attempt ${number}` }));
 
-  it('opens a diff only on request, with added and removed lines marked, as text', async () => {
+  const drawer = (name: string) => screen.findByRole('dialog', { name });
+
+  it('opens a diff in the drawer only on request, with added and removed lines marked, as text', async () => {
     const server = fixedRun({ evidence: { '2/diff.patch': patch, '1/diff.patch': '' } });
     await open(server);
     expect(server.calls.some((c) => c.startsWith('evidence'))).toBe(false);
     await openFile('diff.patch', 2);
-    const viewer = screen.getByRole('region', { name: 'Code diff of attempt 2, compared with attempt 1' });
-    await waitFor(() => expect(viewer.querySelector('.add')?.textContent).toBe('+<button>\n'));
-    expect([...viewer.querySelectorAll('.del')].map((e) => e.textContent)).toEqual(['-<div>\n']);
-    expect(viewer.querySelector('button.add, pre button')).toBeNull();
+    const panel = await drawer('Attempt 2: code diff');
+    const diff = await within(panel).findByLabelText('Code diff of attempt 2');
+    expect(panel.textContent).toContain('Compared with attempt 1');
+    expect(diff.querySelector('.add')?.textContent).toBe('+<button>\n');
+    expect([...diff.querySelectorAll('.del')].map((e) => e.textContent)).toEqual(['-<div>\n']);
+    expect(diff.querySelector('button')).toBeNull();
 
     await openFile('diff.patch', 1);
-    const first = screen.getByRole('region', { name: 'Code diff of attempt 1, compared with the version the run started from' });
+    const first = await drawer('Attempt 1: code diff');
     expect(await within(first).findByText('Attempt 1 changed nothing.')).toBeTruthy();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
     await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('region', { name: /Code diff/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens a report naming its attempt, and shows an error for a file that cannot be read', async () => {
+  it('opens a report in the drawer with numbered lines, and shows an error for a file that cannot be read', async () => {
     await open(fixedRun({ evidence: { '1/report.md': '# Report of one' } }));
     await openFile('report.md', 1);
-    expect(await within(screen.getByRole('region', { name: 'report.md of attempt 1' })).findByText('# Report of one')).toBeTruthy();
+    const report = await within(await drawer('Attempt 1: report.md')).findByLabelText('report.md of attempt 1');
+    expect(report.textContent).toBe('# Report of one\n');
+    expect(report.querySelector('.line')?.getAttribute('data-line')).toBe('1');
+    expect(screen.getByRole('button', { name: 'report.md of attempt 1' }).getAttribute('aria-expanded')).toBe('true');
     await openFile('diff.patch', 2);
-    const viewer = screen.getByRole('region', { name: /Code diff of attempt 2/ });
-    expect((await within(viewer).findByRole('alert')).textContent).toMatch(/could not be loaded/);
-    expect(viewer.querySelector('pre')).toBeNull();
+    const panel = await drawer('Attempt 2: code diff');
+    expect((await within(panel).findByRole('alert')).textContent).toMatch(/could not be loaded/);
+    expect(panel.querySelector('pre')).toBeNull();
   });
 
   it('offers feedback only for a fix attempt, no report before the checker ended and never an executor log', async () => {

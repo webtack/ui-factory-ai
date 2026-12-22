@@ -55,8 +55,19 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The file of a check opens its code, under the panel's content security policy, and Escape closes it.
   const violations: string[] = [];
   page.on('console', (message) => { if (/content security policy/i.test(message.text())) violations.push(message.text()); });
-  await page.getByRole('button', { name: /code of focus-reachable in attempt 2/ }).click();
+  // The drawer lies over the page: on a wide screen the content behind it does not move or resize.
+  const main = page.getByRole('main');
+  const fileButton = page.getByRole('button', { name: /code of focus-reachable in attempt 2/ });
+  await fileButton.scrollIntoViewIfNeeded();
+  const before = await main.boundingBox();
+  await fileButton.click();
   const drawer = page.getByRole('dialog', { name: 'Check focus-reachable' });
+  await expect(drawer).toBeVisible();
+  const after = await main.boundingBox();
+  expect([after?.x, after?.width]).toEqual([before?.x, before?.width]);
+  // Wide enough that a drawer beside the page would have shifted it, and the drawer overlaps the content.
+  expect(page.viewportSize()!.width).toBeGreaterThanOrEqual(1200);
+  expect((await drawer.boundingBox())!.x).toBeLessThan(after!.x + after!.width);
   await expect(drawer.getByText('checker/components/button/checks/focus-reachable.mjs')).toBeVisible();
   await expect(drawer.locator('.line', { hasText: /^\s*id: / })).toHaveCount(1);
   await expect(drawer.locator('.line', { hasText: /^\s*id: / })).toContainText("id: 'focus-reachable'");
@@ -72,7 +83,7 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByTestId('component-source')).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Changed files' })).toHaveCount(0);
   // A diff is shown only when the person opens one.
-  await expect(page.getByRole('region', { name: /Code diff/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/Changed by the executor|Technical details/)).toHaveCount(0);
   // The scripted executor is the stub class, so nothing was spent.
   await expect(page.getByTestId('cost-total')).toContainText('No model was called');
@@ -81,11 +92,11 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByTestId('instruction')).toHaveText('Label it Pay');
   await expect(page.getByText(/No automated check verified this instruction/)).toBeVisible();
 
-  // The evidence and the diff of each attempt open inside the panel.
+  // The evidence and the diff of each attempt open in the drawer.
   await page.getByRole('button', { name: 'report.md of attempt 1' }).click();
-  await expect(page.getByRole('region', { name: 'report.md of attempt 1' })).toContainText('verdict: failed');
+  await expect(page.getByRole('dialog', { name: 'Attempt 1: report.md' })).toContainText('verdict: failed');
   await page.getByRole('button', { name: 'Show diff of attempt 2' }).click();
-  await expect(page.getByRole('region', { name: 'Code diff of attempt 2, compared with attempt 1' })).toContainText('+attempt 2');
+  await expect(page.getByRole('dialog', { name: 'Attempt 2: code diff' })).toContainText('+attempt 2');
   await expect(page.getByRole('button', { name: 'checker.log of attempt 2' })).toBeVisible();
   await expect(page.getByTestId('sha')).toHaveText(/^[0-9a-f]{40}$/);
 

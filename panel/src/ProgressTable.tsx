@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import type { Client, Run, RunEvent } from './api.ts';
-import type { CodeTarget, LoadCode } from './CodeDrawer.tsx';
-import { EvidenceViewer, type LoadEvidence } from './EvidenceViewer.tsx';
+import type { CodeTarget, LoadCode, LoadEvidence } from './CodeDrawer.tsx';
 import { useComponents } from './OrderScreen.tsx';
 import { buildProgress, type AttemptTable, type Cell, type Change, type Progress, type StepRow } from './progress.ts';
 import { CHECK_LABEL } from './wording.ts';
@@ -71,24 +70,15 @@ export interface ProgressTableProps {
   code: LoadCode;
 }
 
-/** The evidence file that is open. */
-interface OpenFile {
-  attempt: number;
-  file: string;
-}
-
 /** Props of one attempt's section. */
 interface AttemptProps {
   table: AttemptTable;
-  load: LoadEvidence;
-  open: OpenFile | null;
-  onOpen(file: OpenFile | null): void;
   target: CodeTarget | null;
   onCode(target: CodeTarget): void;
 }
 
-/** One attempt: its verdict and duration, the numbered steps, its diff and evidence, and the opened file. */
-function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
+/** One attempt: its verdict and duration, the numbered steps, and the links to its diff and evidence. */
+function Attempt({ table, target, onCode }: AttemptProps) {
   const { number, rows, verdict, duration, hasDiff, files, pending } = table;
   const opener = (file: string, label: string) => (
     <button
@@ -96,8 +86,8 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
       type="button"
       className="link"
       aria-label={`${label} of attempt ${number}`}
-      aria-expanded={open?.attempt === number && open.file === file}
-      onClick={() => onOpen({ attempt: number, file })}
+      aria-expanded={target?.kind === 'evidence' && target.attempt === number && target.file === file}
+      onClick={() => onCode({ kind: 'evidence', attempt: number, file })}
     >
       {label}
     </button>
@@ -163,7 +153,6 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
         {hasDiff && opener('diff.patch', 'Show diff')}
         {files.map((f) => opener(f, f))}
       </p>
-      {open?.attempt === number && <EvidenceViewer key={open.file} attempt={number} file={open.file} load={load} onClose={() => onOpen(null)} />}
     </section>
   );
 }
@@ -179,7 +168,6 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
  * <ProgressTable progress={progress} {...loaders(client, run.id)} />
  */
 export function ProgressTable({ progress, load, code }: ProgressTableProps) {
-  const [open, setOpen] = useState<OpenFile | null>(null);
   const [target, setTarget] = useState<CodeTarget | null>(null);
   const { attempts, comparison, reasons } = progress;
   if (attempts.length === 0) return <p>No attempt has started yet.</p>;
@@ -187,7 +175,7 @@ export function ProgressTable({ progress, load, code }: ProgressTableProps) {
   return (
     <>
       {attempts.map((table) => (
-        <Attempt key={table.number} table={table} load={load} open={open} onOpen={setOpen} target={target} onCode={setTarget} />
+        <Attempt key={table.number} table={table} target={target} onCode={setTarget} />
       ))}
       {comparison && (
         <>

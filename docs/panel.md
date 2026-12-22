@@ -102,7 +102,7 @@ The Run and Result screens show the same view: **one table per started attempt**
 
 #### Code drawer
 
-The file name in a row is a button that opens its code in a drawer on the right, with highlighting; a source file or a task also has line numbers. The tables keep updating while it is open. **Close** or `Escape` closes it.
+The file name in a row is a button that opens its code in a drawer on the right, with highlighting and line numbers. The drawer lies over the page: the page keeps its place and width, and what is under the drawer is hidden and cannot be clicked until you close it. The [diff](#code-diff) and [evidence](#evidence) links under a table open in the same drawer. It shows one file at a time: opening another replaces it. The tables keep updating while it is open. **Close** or `Escape` closes it.
 
 | Row | The drawer shows |
 |---|---|
@@ -133,10 +133,11 @@ Check and executor code is shown as committed when the run started, so a later c
 
 #### Code diff
 
-**Show diff** under an attempt's table opens the recorded diff of that attempt there, compared with the version before it: attempt 1 with the version the run started from, attempt 2 with attempt 1. Added and removed lines are marked, for example:
+**Show diff** under an attempt's table opens the recorded diff of that attempt in the drawer, compared with the version before it: attempt 1 with the version the run started from, attempt 2 with attempt 1. Added and removed lines are marked, for example:
 
 ```
-Code diff of attempt 2, compared with attempt 1
+Attempt 2: code diff
+Compared with attempt 1
 -    <div className="btn" onClick={onClick}>
 +    <button type="button" className="btn" onClick={onClick}>
 ```
@@ -145,7 +146,7 @@ A diff belongs to an attempt, not to a single check. An attempt without a commit
 
 #### Evidence
 
-The file links under an attempt's table open its evidence in the same viewer, for example **report.md** under attempt 1: `task.md`, `feedback.md` (fix attempts only), `report.md`, `report.json`, `checker.log` and `sha.txt`. A file is offered only once it has been written; a file that cannot be read shows an error. Executor logs are not offered. **Close** closes the viewer.
+The file links under an attempt's table open its evidence in the drawer, for example **report.md** under attempt 1 opens it under the heading `Attempt 1: report.md`. The files are `task.md`, `feedback.md` (fix attempts only), `report.md`, `report.json`, `checker.log` and `sha.txt`. A file is offered only once it has been written; a file that cannot be read shows an error. Executor logs are not offered. They are shown as text with line numbers; `.md` and `.json` files are highlighted, and Markdown is not rendered.
 
 ### Cost
 

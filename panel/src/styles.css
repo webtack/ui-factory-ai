@@ -71,9 +71,7 @@ tbody tr:last-child > * { border-bottom: 0; }
 .files { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; font-family: var(--mono); font-size: .85rem; }
 .reasons li { margin-bottom: .25rem; }
 
-.viewer { margin-top: .75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 0 .75rem; }
-.viewer-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.viewer pre { max-height: 28rem; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 pre { font-family: var(--mono); font-size: .82rem; line-height: 1.45; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .6rem; overflow: auto; max-height: 20rem; }
 pre span { display: block; min-width: max-content; }
 pre .add { color: var(--accent); background: #10261f; }
@@ -104,13 +102,9 @@ code { font-family: var(--mono); font-size: .88em; background: var(--raised); pa
 td.path { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere; }
 button.link.file { font: inherit; text-decoration: underline; }
 
-/* The code drawer stands beside the page on a wide screen and covers it on a narrow one. */
+/* The code drawer lies over the page, which keeps its place and width; on a narrow screen it covers all of it. */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 10; width: min(44rem, 100%); box-sizing: border-box; overflow: auto; padding: 0 1rem 1rem; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(0 0 0 / .4); }
-@media (min-width: 75rem) {
-  body:has(.drawer) { padding-right: min(44rem, 45vw); }
-  .drawer { width: min(44rem, 45vw); }
-}
-pre.code { max-height: 70vh; }
+pre.code, pre.patch { max-height: 70vh; }
 pre.code span { display: inline; min-width: 0; }
 pre.code .line { display: block; min-width: max-content; }
 /* A diff line says what happened with its mark; the background only helps the eye. */

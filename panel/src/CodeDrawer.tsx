@@ -1,15 +1,19 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ApiError, type RequestedEdit, type Source } from './api.ts';
-import { comparedWith, type LoadEvidence } from './EvidenceViewer.tsx';
 import { highlight, type Token } from './highlight.ts';
 import { fileInPatch, type PatchLine } from './patch.ts';
 
-/** What the drawer shows: a check's file, the executor adapter of an attempt, or a file the attempt edited. */
+/** Loads one evidence file of an attempt as text. */
+export type LoadEvidence = (attempt: number, file: string) => Promise<string>;
+
+/** What the drawer shows: a check's file, an attempt's executor adapter, edited file or evidence file. */
 export type CodeTarget =
   | { kind: 'check'; check: string }
   | { kind: 'executor'; attempt: number }
   /** `edits` are the numbers of the file's requested-edit records, read for their remarks. */
-  | { kind: 'edit'; attempt: number; path: string; edits: number[] };
+  | { kind: 'edit'; attempt: number; path: string; edits: number[] }
+  /** `file` is an evidence file name; `diff.patch` is shown with added and removed lines marked. */
+  | { kind: 'evidence'; attempt: number; file: string };
 
 /** Loads the code behind a step. */
 export interface LoadCode {
@@ -73,8 +77,11 @@ function FileDiff({ lines, path, label }: { lines: PatchLine[]; path: string; la
   const oldTokens = useTokens(lines.filter((l) => l.mark !== '+').map((l) => l.text).join('\n'), path);
   const newTokens = useTokens(lines.filter((l) => l.mark !== '-').map((l) => l.text).join('\n'), path);
   const view = useRef<HTMLPreElement>(null);
-  // `scrollIntoView` is missing where nothing is laid out, as in jsdom.
-  useEffect(() => view.current?.querySelector('.removed, .added')?.scrollIntoView?.({ block: 'center' }), []);
+  // `scrollIntoView` is missing where nothing is laid out, as in jsdom. The body is a block because newer
+  // browsers return a promise from it, which React would call as the effect's cleanup.
+  useEffect(() => {
+    view.current?.querySelector('.removed, .added')?.scrollIntoView?.({ block: 'center' });
+  }, []);
 
   let o = 0;
   let n = 0;
@@ -96,6 +103,52 @@ function FileDiff({ lines, path, label }: { lines: PatchLine[]; path: string; la
   );
 }
 
+/** The class of each diff line. File headers come before the first hunk, so their `+++` / `---` are not changes. */
+function diffClasses(lines: string[]): string[] {
+  let header = true;
+  return lines.map((line) => {
+    if (line.startsWith('diff --git')) header = true;
+    if (line.startsWith('@@')) {
+      header = false;
+      return 'hunk';
+    }
+    if (header) return 'meta';
+    return line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : '';
+  });
+}
+
+/** The version the diff of `attempt` is against, in words. */
+function comparedWith(attempt: number): string {
+  return attempt === 1 ? 'the version the run started from' : `attempt ${attempt - 1}`;
+}
+
+/** The recorded diff of an attempt, as plain text with added and removed lines marked. */
+function Patch({ content, label }: { content: string; label: string }) {
+  const lines = content.replace(/\n$/, '').split('\n');
+  const classes = diffClasses(lines);
+  return (
+    <pre tabIndex={0} className="patch" aria-label={label}>
+      {lines.map((line, i) => <span key={i} className={classes[i] || undefined}>{line + '\n'}</span>)}
+    </pre>
+  );
+}
+
+/** One evidence file of an attempt, never as HTML. A file that cannot be read shows an error, not empty content. */
+function EvidenceView({ load, attempt, file }: { load: LoadEvidence; attempt: number; file: string }) {
+  const { value, error } = useLoaded(() => load(attempt, file));
+  const diff = file === 'diff.patch';
+  if (error) return <p role="alert" className="error">{file} could not be loaded ({error}).</p>;
+  if (value === null) return <p>Loading…</p>;
+  if (value.trim() === '') return <p>{diff ? `Attempt ${attempt} changed nothing.` : 'The file is empty.'}</p>;
+  if (!diff) return <Code content={value} path={file} label={`${file} of attempt ${attempt}`} />;
+  return (
+    <>
+      <p>Compared with {comparedWith(attempt)}</p>
+      <Patch content={value} label={`Code diff of attempt ${attempt}`} />
+    </>
+  );
+}
+
 /** A load error; nothing else is shown in its place. */
 const Failed = ({ error }: { error: string }) => <p role="alert" className="error">The code could not be loaded ({error}).</p>;
 
@@ -109,13 +162,6 @@ function SourceView({ code, reference }: { code: LoadCode; reference: string }) 
       <Code content={value.content} path={value.path} label={value.path} />
     </>
   );
-}
-
-function TaskView({ attempt, load }: { attempt: number; load: LoadEvidence }) {
-  const { value, error } = useLoaded(() => load(attempt, 'task.md'));
-  if (error) return <p role="alert" className="error">task.md could not be loaded ({error}).</p>;
-  if (value === null) return <p>Loading…</p>;
-  return <Code content={value} path="task.md" label={`Task of attempt ${attempt}`} />;
 }
 
 /**
@@ -173,6 +219,7 @@ function ChangeView({ load, attempt, path }: { load: LoadEvidence; attempt: numb
 function title(target: CodeTarget): string {
   if (target.kind === 'check') return `Check ${target.check}`;
   if (target.kind === 'executor') return `Executor of attempt ${target.attempt}`;
+  if (target.kind === 'evidence') return `Attempt ${target.attempt}: ${target.file === 'diff.patch' ? 'code diff' : target.file}`;
   return `Attempt ${target.attempt}: ${target.path}`;
 }
 
@@ -180,13 +227,13 @@ function title(target: CodeTarget): string {
 export interface CodeDrawerProps {
   target: CodeTarget;
   code: LoadCode;
-  /** Reads an attempt's evidence; used for its task and its whole changed files. */
+  /** Reads an attempt's evidence: its files, its diff and its whole changed files. */
   load: LoadEvidence;
   onClose(): void;
 }
 
 /**
- * A drawer beside the page with the code behind a step. It is not modal, so the tables keep updating and stay
+ * A drawer over the page with the code behind a step, or an attempt's diff or evidence file. It is not modal, so the tables keep updating and stay
  * usable. `Escape` or `Close` closes it and focus returns to what opened it. Give it a `key` per target.
  *
  * @example
@@ -196,7 +243,9 @@ export default function CodeDrawer({ target, code, load, onClose }: CodeDrawerPr
   const close = useRef<HTMLButtonElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const [task, setTask] = useState(false);
-  useEffect(() => close.current?.focus(), []);
+  useEffect(() => {
+    close.current?.focus();
+  }, []);
   const dismiss = (): void => {
     onClose();
     opener?.focus();
@@ -209,7 +258,7 @@ export default function CodeDrawer({ target, code, load, onClose }: CodeDrawerPr
 
   return (
     <aside className="drawer" role="dialog" aria-labelledby="drawer-h">
-      <div className="viewer-head">
+      <div className="drawer-head">
         <h3 id="drawer-h">{title(target)}</h3>
         <button ref={close} type="button" className="secondary small" onClick={dismiss}>Close</button>
       </div>
@@ -219,10 +268,11 @@ export default function CodeDrawer({ target, code, load, onClose }: CodeDrawerPr
           <button type="button" className="link" aria-expanded={task} onClick={() => setTask(!task)}>
             {task ? 'Hide' : 'Show'} the task of attempt {target.attempt}
           </button>
-          {task && <TaskView attempt={target.attempt} load={load} />}
+          {task && <EvidenceView load={load} attempt={target.attempt} file="task.md" />}
           <SourceView code={code} reference="executor" />
         </>
       )}
+      {target.kind === 'evidence' && <EvidenceView load={load} attempt={target.attempt} file={target.file} />}
       {target.kind === 'edit' && (
         <>
           <Remarks code={code} attempt={target.attempt} edits={target.edits} />
