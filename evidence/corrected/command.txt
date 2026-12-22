@@ -1,1 +1,0 @@
-node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-085115-866c29/attempts/2/report

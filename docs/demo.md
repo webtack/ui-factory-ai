@@ -77,6 +77,8 @@ runs/<run-id>/
   component/                 the component folder of the passed version
 ```
 
+One run is committed as a record: [`runs/run-20261222-120758-b510af/`](../runs/run-20261222-120758-b510af/demo.md). Its local paths were replaced by `<repo>` and `<tmp>` after the run (SHAs, verdicts and hashes are untouched), and it has no preview builds. A run of your own gets another run id and other commit SHAs; compare the verdicts, the failed checks and the manifest hash, and the `demo/defect` source SHA.
+
 The same manifest hash on both attempts shows that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
 
 ## Real-executor variant

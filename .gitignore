@@ -19,9 +19,6 @@ test-results/
 # Logs
 *.log
 npm-debug.log*
-# The logs of recorded runs are part of the evidence
-!evidence/**/*.log
-!evidence-claude/**/*.log
 
 # OS and editor files
 .DS_Store
@@ -38,4 +35,8 @@ acceptance-report/
 .factory/
 
 # Factory run evidence (see docs/factory.md)
-runs/
+runs/*
+# One recorded demo run is committed (see docs/demo.md), with its logs and without the preview builds
+!runs/run-20261222-120758-b510af/
+runs/*/attempts/*/preview/
+!runs/run-20261222-120758-b510af/**/*.log

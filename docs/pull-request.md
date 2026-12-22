@@ -24,19 +24,25 @@ Main files: `src/button/` (the component), `checker/`, `factory/`, `factory/isol
 
 The defect is **seeded**: a `div` with a click handler on the branch `demo/defect`, injected by a scripted stub executor. It is not a mistake of a real agent.
 
-| Version | SHA of the verified commit | Checker exit | Verdict |
-| --- | --- | --- | --- |
-| Defective (`div` button) | `367bfb6c0f428339687a956ab817f4562d9d63f4` | 1 | failed: `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` |
-| Corrected (native `<button>`) | `c6fc024f263beb2d2846020b0e87c620ac5c902d` | 0 | passed |
+| | Defective (`div` button) | Corrected (native `<button>`) |
+| --- | --- | --- |
+| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `12d367f6bf847caedbc5bfab8540509aee0538cb` (`HEAD`) |
+| Verified SHA | `4a296238e5448e06dd9011b1d957dbe0b2ab42ea` | `8f160e4a133605e58edc78436c40c1793077ba2d` |
+| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-120758-b510af/attempts/2/report` |
+| Checker exit code | 1 | 0 |
+| Verdict | failed | passed |
+| Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
+| Checker manifest hash | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` |
+| Path | `runs/run-20261222-120758-b510af/attempts/1/` | `runs/run-20261222-120758-b510af/attempts/2/` |
 
 Both attempts used the same checker snapshot: manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
 ## Evidence
 
-- Index (SHA to verdict): `evidence/INDEX.md`
-- Defective run: `evidence/defective/` (`sha.txt`, `command.txt`, `report/report.md`, `report/report.json`, `checker.log`, `isolation-record.json`)
-- Corrected run: `evidence/corrected/` (the same files)
-- Run record: `evidence/run.json`, `evidence/events.jsonl`, `evidence/card.json`, `evidence/approval.json`
+- Summary (SHA to verdict): `runs/run-20261222-120758-b510af/demo.md`
+- Defective attempt: `runs/run-20261222-120758-b510af/attempts/1/` (`sha.txt`, `report/report.md`, `report/report.json`, `checker.log`, `isolation-record.json`)
+- Corrected attempt: `runs/run-20261222-120758-b510af/attempts/2/` (the same files)
+- Run record: `runs/run-20261222-120758-b510af/run.json`, `events.jsonl`, `card.json`, `approval.json` in the same directory
 - Self-assessment: `factory-assessment.md` (all 35 principles scored, with evidence and limits)
 
 ## How to reproduce
@@ -56,7 +62,7 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 
 ## Limits (see `factory-assessment.md`)
 
-- The defect is seeded; the recorded demo runs use the `stub` executor, so no model was called. One run with the `claude` executor is recorded separately in `evidence-claude/`.
+- The defect is seeded; the recorded demo run uses the `stub` executor, so no model was called. A run with the `claude` executor is not committed; it is shown in the video demo.
 - There is no time limit on a run, only attempts and, with `claude`, a budget.
 - The checker does not compare screenshots (there is no reference-image mechanism).
 - No automated check verifies the order's free-text instruction; a human does.

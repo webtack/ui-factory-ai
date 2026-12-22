@@ -7,14 +7,14 @@
 
 ## 2. Record the run and remove the old directories
 
-- [ ] 2.1 After the owner has committed group 1, run `npm run demo` on the clean tree; verify exit code 0 and `runs/<id>/demo.md` lists both versions
-- [ ] 2.2 Add the `.gitignore` exception for that run and replace local paths with `<repo>` and `<tmp>`; verify `git status` lists only that run without `preview/`, includes its `.log` files, and a search for `/Users/` and `/var/folders/` in it finds nothing
-- [ ] 2.3 Delete `evidence/` and `evidence-claude/` and their `.gitignore` lines; verify `git ls-files 'evidence*'` is empty after staging
+- [x] 2.1 After the owner has committed group 1, run `npm run demo` on the clean tree; verify exit code 0 and `runs/<id>/demo.md` lists both versions
+- [x] 2.2 Add the `.gitignore` exception for that run and replace local paths with `<repo>` and `<tmp>`; verify `git status` lists only that run without `preview/`, includes its `.log` files, and a search for `/Users/` and `/var/folders/` in it finds nothing
+- [x] 2.3 Delete `evidence/` and `evidence-claude/` and their `.gitignore` lines; verify `git ls-files 'evidence*'` is empty after staging
 
 ## 3. Documentation and submission files
 
-- [ ] 3.1 Point `factory-assessment.md` at the committed run and put into it a table of both outcomes (source SHA, verified SHA, command, exit code, failed checks, manifest hash, path); rewrite the `claude` run mention to refer to the video demo; verify every cited path exists
-- [ ] 3.2 Update `docs/pull-request.md` (same table and paths), `docs/submission-checklist.md`, `docs/video-script.md`, `docs/project-card.md`, `docs/isolation.md`, `docs/README.md` and `CLAUDE.md`; verify a search for `evidence/` and `evidence-claude` outside `openspec/changes/` finds only the panel API route `evidence/:file` (code, tests, docs) and the main spec that is synced on archive
+- [x] 3.1 Point `factory-assessment.md` at the committed run and put into it a table of both outcomes (source SHA, verified SHA, command, exit code, failed checks, manifest hash, path); rewrite the `claude` run mention to refer to the video demo; verify every cited path exists
+- [x] 3.2 Update `docs/pull-request.md` (same table and paths), `docs/submission-checklist.md`, `docs/video-script.md`, `docs/project-card.md`, `docs/isolation.md`, `docs/README.md` and `CLAUDE.md`; verify a search for `evidence/` and `evidence-claude` outside `openspec/changes/` finds only the panel API route `evidence/:file` (code, tests, docs) and the main spec that is synced on archive
 
 ## Workflow follow-up
 

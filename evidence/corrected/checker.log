@@ -1,9 +1,0 @@
-PASSED (exit 0); report: <repo>/runs/run-20261222-085115-866c29/attempts/2/report/report.md
-  passed  build
-  passed  focus-reachable
-  passed  focus-visible
-  passed  activate-enter
-  passed  activate-space
-  passed  disabled-inert
-  passed  no-form-submit
-  passed  a11y-scan

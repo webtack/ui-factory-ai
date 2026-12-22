@@ -18,7 +18,7 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [video-script.md](video-script.md): the script and shot list of the demo video.
 - [pull-request.md](pull-request.md): the draft pull request description.
 - [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
-- [../evidence-claude/README.md](../evidence-claude/README.md): one recorded run with the real `claude` executor.
+- [../runs/run-20261222-120758-b510af/demo.md](../runs/run-20261222-120758-b510af/demo.md): the recorded demo run, from SHA to verdict.
 
 ## Quick start
 
@@ -76,5 +76,5 @@ Details and an import example: [factory.md](factory.md#result).
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `factory/`: the controller (state machine, executors, API, CLI); `runs/` holds its git-ignored evidence.
 - `panel/`: the web panel (npm workspace) with its tests and end-to-end flow.
-- `scripts/demo/`: the seeded defect demo runner and its run summary.
+- `scripts/demo/`: the seeded defect demo runner and its run summary; `runs/run-20261222-120758-b510af/` is the committed record.
 - `docs/`: this documentation.
