@@ -233,8 +233,9 @@ export interface CodeDrawerProps {
 }
 
 /**
- * A drawer over the page with the code behind a step, or an attempt's diff or evidence file. It is not modal, so the tables keep updating and stay
- * usable. `Escape` or `Close` closes it and focus returns to what opened it. Give it a `key` per target.
+ * A drawer over the dimmed page with the code behind a step, or an attempt's diff or evidence file. The tables keep
+ * updating behind it. A click on the overlay, `Escape` or `Close` closes it and focus returns to what opened it. It
+ * traps no focus. Give it a `key` per target.
  *
  * @example
  * <CodeDrawer target={{ kind: 'check', check: 'build' }} code={code} load={load} onClose={close} />
@@ -257,28 +258,32 @@ export default function CodeDrawer({ target, code, load, onClose }: CodeDrawerPr
   });
 
   return (
-    <aside className="drawer" role="dialog" aria-labelledby="drawer-h">
-      <div className="drawer-head">
-        <h3 id="drawer-h">{title(target)}</h3>
-        <button ref={close} type="button" className="secondary small" onClick={dismiss}>Close</button>
-      </div>
-      {target.kind === 'check' && <SourceView code={code} reference={`check/${target.check}`} />}
-      {target.kind === 'executor' && (
-        <>
-          <button type="button" className="link" aria-expanded={task} onClick={() => setTask(!task)}>
-            {task ? 'Hide' : 'Show'} the task of attempt {target.attempt}
-          </button>
-          {task && <EvidenceView load={load} attempt={target.attempt} file="task.md" />}
-          <SourceView code={code} reference="executor" />
-        </>
-      )}
-      {target.kind === 'evidence' && <EvidenceView load={load} attempt={target.attempt} file={target.file} />}
-      {target.kind === 'edit' && (
-        <>
-          <Remarks code={code} attempt={target.attempt} edits={target.edits} />
-          <ChangeView load={load} attempt={target.attempt} path={target.path} />
-        </>
-      )}
-    </aside>
+    <>
+      {/* Dims the page and closes on click. Hidden from assistive technology, which has Close and Escape. */}
+      <div className="backdrop" data-testid="backdrop" aria-hidden="true" onClick={dismiss} />
+      <aside className="drawer" role="dialog" aria-labelledby="drawer-h">
+        <div className="drawer-head">
+          <h3 id="drawer-h">{title(target)}</h3>
+          <button ref={close} type="button" className="secondary small" onClick={dismiss}>Close</button>
+        </div>
+        {target.kind === 'check' && <SourceView code={code} reference={`check/${target.check}`} />}
+        {target.kind === 'executor' && (
+          <>
+            <button type="button" className="link" aria-expanded={task} onClick={() => setTask(!task)}>
+              {task ? 'Hide' : 'Show'} the task of attempt {target.attempt}
+            </button>
+            {task && <EvidenceView load={load} attempt={target.attempt} file="task.md" />}
+            <SourceView code={code} reference="executor" />
+          </>
+        )}
+        {target.kind === 'evidence' && <EvidenceView load={load} attempt={target.attempt} file={target.file} />}
+        {target.kind === 'edit' && (
+          <>
+            <Remarks code={code} attempt={target.attempt} edits={target.edits} />
+            <ChangeView load={load} attempt={target.attempt} path={target.path} />
+          </>
+        )}
+      </aside>
+    </>
   );
 }

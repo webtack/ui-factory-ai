@@ -617,7 +617,7 @@ describe('code drawer', () => {
   const openCode = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }));
   const drawer = (name: string | RegExp) => screen.findByRole('dialog', { name });
 
-  it('shows the file of a check with numbered lines, none marked, and closes with Escape', async () => {
+  it('shows the file of a check with numbered lines, none marked, and closes with Escape or the overlay', async () => {
     const server = fixedRun({ code: { 'check/focus-reachable': source } });
     await open(server);
     expect(server.calls.some((c) => c.startsWith('code'))).toBe(false);
@@ -634,6 +634,14 @@ describe('code drawer', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/code of focus-reachable in attempt 1/);
+
+    // A click on the overlay beside the drawer closes it too.
+    const opener = screen.getByRole('button', { name: /code of focus-reachable in attempt 1/ });
+    await userEvent.click(opener);
+    await userEvent.click(await screen.findByTestId('backdrop'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('backdrop')).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 
   it('shows the executor adapter and offers the task of the attempt', async () => {

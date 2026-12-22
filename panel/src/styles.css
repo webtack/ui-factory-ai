@@ -102,6 +102,8 @@ code { font-family: var(--mono); font-size: .88em; background: var(--raised); pa
 td.path { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere; }
 button.link.file { font: inherit; text-decoration: underline; }
 
+/* The overlay dims the page behind the drawer and takes its clicks. */
+.backdrop { position: fixed; inset: 0; z-index: 9; background: rgb(0 0 0 / .55); }
 /* The code drawer lies over the page, which keeps its place and width; on a narrow screen it covers all of it. */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 10; width: min(44rem, 100%); box-sizing: border-box; overflow: auto; padding: 0 1rem 1rem; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(0 0 0 / .4); }
 pre.code, pre.patch { max-height: 70vh; }

@@ -74,6 +74,11 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(drawer.locator('.line span[style]').first()).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
+  // A click on the dimmed page beside the drawer closes it as well.
+  await fileButton.click();
+  await expect(page.getByTestId('backdrop')).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(drawer).toHaveCount(0);
   expect(violations).toEqual([]);
 
   // The built component is shown with its folder; no source path, list of changes or diff.
@@ -95,6 +100,8 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The evidence and the diff of each attempt open in the drawer.
   await page.getByRole('button', { name: 'report.md of attempt 1' }).click();
   await expect(page.getByRole('dialog', { name: 'Attempt 1: report.md' })).toContainText('verdict: failed');
+  // The overlay takes the clicks, so the drawer is closed before the next file is opened.
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Show diff of attempt 2' }).click();
   await expect(page.getByRole('dialog', { name: 'Attempt 2: code diff' })).toContainText('+attempt 2');
   await expect(page.getByRole('button', { name: 'checker.log of attempt 2' })).toBeVisible();

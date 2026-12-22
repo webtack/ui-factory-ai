@@ -102,7 +102,7 @@ The Run and Result screens show the same view: **one table per started attempt**
 
 #### Code drawer
 
-The file name in a row is a button that opens its code in a drawer on the right, with highlighting and line numbers. The drawer lies over the page: the page keeps its place and width, and what is under the drawer is hidden and cannot be clicked until you close it. The [diff](#code-diff) and [evidence](#evidence) links under a table open in the same drawer. It shows one file at a time: opening another replaces it. The tables keep updating while it is open. **Close** or `Escape` closes it.
+The file name in a row is a button that opens its code in a drawer on the right, with highlighting and line numbers. The drawer lies over the page, which keeps its place and width and is dimmed by an overlay. Nothing behind the overlay can be clicked until the drawer is closed. The [diff](#code-diff) and [evidence](#evidence) links under a table open in the same drawer. It shows one file at a time. The tables keep updating while it is open. **Close**, `Escape` or a click on the overlay closes it. The overlay blocks the mouse only: the keyboard can still move to the page behind it.
 
 | Row | The drawer shows |
 |---|---|
