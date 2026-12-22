@@ -9,9 +9,9 @@ import type { RunRecord } from '../../factory/core/store.ts';
 import { StubExecutor, type StubScript } from '../../factory/executors/stub.ts';
 import { createSnapshot, readStoredManifest, snapshotRoot } from '../../factory/isolation/snapshot.ts';
 import { assertSameCheckerHash, verifyDemoOutcome, type DemoReport } from './checks.ts';
-import { exportEvidence } from './evidence.ts';
+import { writeDemoSummary } from './summary.ts';
 
-/** What the evidence says about the seeded defect, as the task card allows and the spec requires. */
+/** What the summary says about the seeded defect, as the task card allows and the spec requires. */
 export const SEEDED_DEFECT_NOTE =
   'The defective button (a `div` with a click handler, no keyboard support) was written by hand on the branch `demo/defect` ' +
   'and injected by a scripted stub executor. It is not an agent mistake. The checker and its snapshot are the real ones in both attempts.';
@@ -22,15 +22,13 @@ export interface DemoOptions {
   repoRoot: string;
   /** Where the controller writes the run (git-ignored `runs/`). */
   runsDir: string;
-  /** Where the evidence bundle is written (committed on purpose). */
-  evidenceDir: string;
   /** Ref of the defective version. */
   defectRef: string;
   /** Accepted for compatibility and ignored: the demo uses the stub, whose runs record a budget of `0`. */
   budgetUsd: number;
   /** Replaces the controller's dependencies; tests use it to fake the browser checker. */
   deps?: ControllerDeps;
-  /** Command line shown in the evidence. */
+  /** Command line shown in the summary. */
   demoCommand?: string;
 }
 
@@ -39,6 +37,8 @@ export interface DemoResult {
   run: RunRecord;
   baseSha: string;
   defectSha: string;
+  /** Directory of the run; it holds `demo.md` when both attempts were verified. */
+  runDir: string;
   /** Problems against the spec; empty when the demo behaved as specified. */
   problems: string[];
 }
@@ -83,7 +83,7 @@ function checkerDigest(repoRoot: string, sha: string): string {
 }
 
 /**
- * Runs the seeded-defect demo and exports its evidence.
+ * Runs the seeded-defect demo and writes its summary into the run directory.
  *
  * One factory run, two attempts, one checker snapshot: attempt 1 applies the defective version and must be
  * rejected for `focus-reachable`; attempt 2 applies the corrected version and must pass. The run ends as
@@ -92,7 +92,7 @@ function checkerDigest(repoRoot: string, sha: string): string {
  *
  * @throws {Error} when the tree is dirty, the defect ref is unknown, or the controller refuses to start.
  * @example
- * const { problems } = await runDemo({ repoRoot: '.', runsDir: 'runs', evidenceDir: 'evidence', defectRef: 'demo/defect', budgetUsd: 5 });
+ * const { problems } = await runDemo({ repoRoot: '.', runsDir: 'runs', defectRef: 'demo/defect', budgetUsd: 5 });
  */
 export async function runDemo(options: DemoOptions): Promise<DemoResult> {
   const repoRoot = resolve(options.repoRoot);
@@ -122,17 +122,17 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
 
   const [first, second] = run.attempts;
   if (first?.sha && second?.sha) {
-    exportEvidence({
-      run, runDir, evidenceDir: resolve(repoRoot, options.evidenceDir),
+    writeDemoSummary({
+      run, runDir, reports,
       demoCommand: options.demoCommand ?? 'npm run demo',
       seededDefectNote: SEEDED_DEFECT_NOTE,
       attempts: [
-        { label: 'defective', title: 'Defective version (div button)', number: 1, attemptSha: first.sha, sourceSha: defectSha, sourceName: options.defectRef },
-        { label: 'corrected', title: 'Corrected version (native button)', number: 2, attemptSha: second.sha, sourceSha: baseSha, sourceName: 'HEAD' },
+        { title: 'Defective version (div button)', number: 1, sourceSha: defectSha, sourceName: options.defectRef },
+        { title: 'Corrected version (native button)', number: 2, sourceSha: baseSha, sourceName: 'HEAD' },
       ],
     });
   }
-  return { run, baseSha, defectSha, problems };
+  return { run, baseSha, defectSha, runDir, problems };
 }
 
 /**
@@ -144,11 +144,11 @@ export async function runDemo(options: DemoOptions): Promise<DemoResult> {
 async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
-    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, evidence: { type: 'string', default: 'evidence' }, 'defect-ref': { type: 'string', default: 'demo/defect' }, budget: { type: 'string', default: '5' } },
+    options: { repo: { type: 'string', default: '.' }, runs: { type: 'string', default: 'runs' }, 'defect-ref': { type: 'string', default: 'demo/defect' }, budget: { type: 'string', default: '5' } },
   });
   try {
     const result = await runDemo({
-      repoRoot: values.repo as string, runsDir: values.runs as string, evidenceDir: values.evidence as string,
+      repoRoot: values.repo as string, runsDir: values.runs as string,
       defectRef: values['defect-ref'] as string, budgetUsd: Number(values.budget),
     });
     for (const a of result.run.attempts) console.log(`attempt ${a.number}: ${a.verdict} (checker exit ${a.checkerExitCode}) sha=${a.sha?.slice(0, 12)}`);
@@ -158,7 +158,7 @@ async function main(argv: string[]): Promise<number> {
     } catch {
       // reported below as a problem
     }
-    console.log(`evidence: ${resolve(values.repo as string, values.evidence as string)}/INDEX.md`);
+    console.log(`run directory: ${result.runDir}`);
     if (result.problems.length) {
       console.error(`The demo did NOT behave as specified:\n- ${result.problems.join('\n- ')}`);
       return 1;

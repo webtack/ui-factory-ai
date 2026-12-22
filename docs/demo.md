@@ -41,44 +41,43 @@ attempt 1: failed (checker exit 1) sha=65b6835661f3
 attempt 2: passed (checker exit 0) sha=5d769130872f
 run status: passed-awaiting-human
 checker manifest hash (same for both attempts): c03dba08…
-evidence: /…/ui-factory/evidence/INDEX.md
+run directory: /…/ui-factory/runs/run-…
 Demo OK: the defect was rejected for focus-reachable and the corrected version passed the same checker. Not accepted: a human decides.
 ```
 
 Exit code: `0` the demo behaved as specified, `1` it did not (the problems are printed), `2` it could not run (dirty tree, missing branch, no browser).
 
-Options: `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--evidence <dir>` (default `evidence`), `--runs <dir>` (default `runs`), `--budget <usd>` (accepted and ignored: the demo uses the stub, which calls no model, so the recorded budget is `0`).
+Options: `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--runs <dir>` (default `runs`), `--budget <usd>` (accepted and ignored: the demo uses the stub, which calls no model, so the recorded budget is `0`).
 
-Each run overwrites the `evidence/` directory with the new run, which leaves the working tree changed. To run the demo again, first discard or commit that change (`git restore evidence && git clean -fd evidence`). The full run record also stays in the git-ignored `runs/`.
+Each run adds a new directory under the git-ignored `runs/`, so the working tree stays clean and the demo can be run again without any cleanup.
 
-## How to read the evidence
+## How to read the run directory
 
-`evidence/INDEX.md` is the entry point. It maps each SHA to its verdict and repeats the seeded-defect statement. For both attempts it lists:
+The demo writes everything into `runs/<run-id>/` and prints that path. `demo.md` is the entry point: it repeats the seeded-defect statement and, for both attempts, lists:
 
 | Item | Meaning |
 | --- | --- |
 | Source | Where the files come from: `demo/defect` or `HEAD`, with the SHA. |
 | Verified commit | The commit the controller made and the checker verified; the report's SHA must equal it. |
-| Checker exit, verdict, failed checks | The outcome of the independent checker. |
+| Checker command, exit code, verdict | The exact command and the outcome of the independent checker. |
+| Failed checks, checks not run | Check ids from the report. |
+| Checker manifest hash | The hash of the checker snapshot that judged the attempt. |
 
 ```
-evidence/
-  INDEX.md, index.json       the SHA-to-verdict index
+runs/<run-id>/
+  demo.md                    the demo summary, from SHA to verdict
   run.json, events.jsonl     the controller record of the whole run
   card.json, approval.json   the approved requirement card
-  defective/                 attempt 1
-  corrected/                 attempt 2
+  attempts/1/                the defective version
+  attempts/2/                the corrected version
     sha.txt                  verified commit SHA
-    command.txt              the exact checker command
-    manifest-hash.txt        checker snapshot manifest hash
     isolation-record.json    checker hash before/after the attempt, policy, result
     report/report.md|json    the checker report for exactly that SHA
     checker.log, diff.patch  the checker output and the diff against the previous version
+  component/                 the component folder of the passed version
 ```
 
-The committed `evidence/` has local paths replaced by `<repo>` and `<tmp>`; a fresh `npm run demo` writes the real paths of your machine.
-
-Identical `manifest-hash.txt` files in `defective/` and `corrected/` show that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
+The same manifest hash on both attempts shows that the same unchanged checker judged both versions. The automated checks do not prove full accessibility; they check the listed behaviours only (see [checker.md](checker.md)).
 
 ## Real-executor variant
 

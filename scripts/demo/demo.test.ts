@@ -70,6 +70,7 @@ describe('runDemo (fixture repository, fake browser checker)', () => {
     writeFileSync(join(repo.dir, 'src/button/Button.tsx'), 'export const Button = "DEFECT div";\n');
     git('commit', '-q', '-am', 'defect');
     git('checkout', '-q', '-');
+    writeFileSync(join(repo.dir, '.git/info/exclude'), 'runs/\n'); // the project ignores run records
   });
   afterEach(() => {
     removeSnapshot(repo.dir, execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo.dir, encoding: 'utf8' }).trim());
@@ -94,26 +95,35 @@ describe('runDemo (fixture repository, fake browser checker)', () => {
     return { exitCode: report.exitCode, command: 'fake checker', reportDir, report, stopped: false };
   };
 
-  it('rejects the defect, passes the fix with one checker hash, and exports the evidence', async () => {
-    const result = await runDemo({ repoRoot: repo.dir, runsDir: join(work, 'runs'), evidenceDir: join(work, 'evidence'), defectRef: 'demo/defect', budgetUsd: 3, deps: { checker } });
+  it('rejects the defect, passes the fix with one checker hash, and summarises it in the run directory', async () => {
+    const result = await runDemo({ repoRoot: repo.dir, runsDir: 'runs', defectRef: 'demo/defect', budgetUsd: 3, deps: { checker } });
     expect(result.problems).toEqual([]);
     expect(result.run.status).toBe('passed-awaiting-human');
     expect(result.run.attempts.map((a) => a.verdict)).toEqual(['failed', 'passed']);
+    expect(result.runDir).toBe(join(repo.dir, 'runs', result.run.id));
 
-    const evidence = join(work, 'evidence');
-    for (const label of ['defective', 'corrected']) {
-      for (const file of ['sha.txt', 'command.txt', 'manifest-hash.txt', 'isolation-record.json', 'report/report.json', 'report/report.md']) {
-        expect(existsSync(join(evidence, label, file)), `${label}/${file}`).toBe(true);
+    const summary = readFileSync(join(result.runDir, 'demo.md'), 'utf8');
+    expect(summary).toContain('Seeded defect');
+    expect(summary).toContain('## Attempt 1: Defective version');
+    expect(summary).toContain('## Attempt 2: Corrected version');
+    expect(summary).toContain(`\`demo/defect\` @ \`${result.defectSha}\``);
+    expect(summary).toContain(`\`HEAD\` @ \`${result.baseSha}\``);
+    expect(summary).toContain('- Failed checks: `focus-reachable`');
+    expect(summary).toContain('- Failed checks: none');
+    for (const attempt of result.run.attempts) {
+      expect(summary).toContain(`- Verified commit: \`${attempt.sha}\``);
+      expect(summary).toContain('- Checker command: `fake checker`');
+      expect(summary.match(new RegExp(attempt.checkerManifestHash as string, 'g'))).toHaveLength(2);
+      for (const file of ['report/report.json', 'report/report.md', 'isolation-record.json']) {
+        expect(existsSync(join(result.runDir, 'attempts', String(attempt.number), file)), file).toBe(true);
       }
     }
-    const index = readFileSync(join(evidence, 'INDEX.md'), 'utf8');
-    expect(index).toContain('Seeded defect');
-    expect(index).toContain(result.defectSha.slice(0, 12));
-    expect(index).toContain('`focus-reachable`');
-    expect(readFileSync(join(evidence, 'defective/manifest-hash.txt'), 'utf8')).toBe(readFileSync(join(evidence, 'corrected/manifest-hash.txt'), 'utf8'));
+    // Apart from the ignored run records and the checker snapshot, the checkout is unchanged.
+    const status = execFileSync('git', ['status', '--porcelain', '--ignored'], { cwd: repo.dir, encoding: 'utf8' });
+    expect(status.trim().split('\n').sort()).toEqual(['!! .factory/', '!! node_modules', '!! runs/']);
   });
 
   it('fails clearly when the defective ref does not exist', async () => {
-    await expect(runDemo({ repoRoot: repo.dir, runsDir: join(work, 'runs'), evidenceDir: join(work, 'evidence'), defectRef: 'nope', budgetUsd: 3, deps: { checker } })).rejects.toThrow(/does not exist/);
+    await expect(runDemo({ repoRoot: repo.dir, runsDir: join(work, 'runs'), defectRef: 'nope', budgetUsd: 3, deps: { checker } })).rejects.toThrow(/does not exist/);
   });
 });

@@ -18,7 +18,6 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [video-script.md](video-script.md): the script and shot list of the demo video.
 - [pull-request.md](pull-request.md): the draft pull request description.
 - [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
-- [../evidence/INDEX.md](../evidence/INDEX.md): the recorded runs, from SHA to verdict.
 - [../evidence-claude/README.md](../evidence-claude/README.md): one recorded run with the real `claude` executor.
 
 ## Quick start
@@ -32,7 +31,7 @@ git fetch origin demo/defect:demo/defect   # the defective version (needs a clon
 npm run demo
 ```
 
-The last line says `Demo OK` and the evidence is written to `evidence/INDEX.md`. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
+The last line says `Demo OK` and the summary is written to `runs/<run-id>/demo.md`, whose directory is printed. Details, options and exit codes: [demo.md](demo.md). The result is never "accepted" by the demo: a human decides.
 
 ## Setup
 
@@ -65,7 +64,7 @@ Details and an import example: [factory.md](factory.md#result).
 | `npm run test:checker` | Runs the checker's own self-tests against its fixtures. |
 | `npm run isolation:verify -- <snapshot\|verify> --sha <sha>` | Creates or verifies the read-only checker snapshot (see [isolation.md](isolation.md)). |
 | `npm run factory -- <run\|decide\|status\|serve>` | Runs the factory pipeline, records the human decision, or starts the local API and the panel (see [factory.md](factory.md)). |
-| `npm run demo` | Runs the seeded defect demo and writes `evidence/` (see [demo.md](demo.md)). |
+| `npm run demo` | Runs the seeded defect demo; the record goes to `runs/<run-id>/` (see [demo.md](demo.md)). |
 | `npm run build -w panel` | Builds the panel into `panel/dist`; `factory serve` runs it by itself before starting (see [panel.md](panel.md)). |
 | `npm test -w panel` / `npm run test:e2e -w panel` | Panel component tests / one browser flow with a scripted executor (no model call). |
 
@@ -77,5 +76,5 @@ Details and an import example: [factory.md](factory.md#result).
 - `factory/isolation/`: checker snapshot, integrity manifest, executor policy and isolation record.
 - `factory/`: the controller (state machine, executors, API, CLI); `runs/` holds its git-ignored evidence.
 - `panel/`: the web panel (npm workspace) with its tests and end-to-end flow.
-- `scripts/demo/`: the seeded defect demo runner and its evidence export; `evidence/` holds the committed recorded runs.
+- `scripts/demo/`: the seeded defect demo runner and its run summary.
 - `docs/`: this documentation.
