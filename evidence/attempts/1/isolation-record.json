@@ -1,25 +1,25 @@
 {
-  "snapshotPath": "<repo>/.factory/snapshots/884d62ebf0ec6150661504b6301d6479782dc43d/checker",
-  "sha": "884d62ebf0ec6150661504b6301d6479782dc43d",
-  "approvedDigest": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "snapshotPath": "<repo>/.factory/snapshots/8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2/checker",
+  "sha": "8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2",
+  "approvedDigest": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
   "approvedDigestSource": "supplied",
-  "rootHashBefore": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
-  "rootHashAfter": "c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728",
+  "rootHashBefore": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
+  "rootHashAfter": "f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52",
   "policy": {
     "settings": {
       "permissions": {
         "defaultMode": "default",
         "allow": [
-          "Read(/<tmp>/factory-ws-xGbby8/workspace/**)",
-          "Edit(/<tmp>/factory-ws-xGbby8/workspace/**)"
+          "Read(/<tmp>/factory-ws-FXIvCp/workspace/**)",
+          "Edit(/<tmp>/factory-ws-FXIvCp/workspace/**)"
         ],
         "deny": [
           "Read(/<repo>/.factory/**)",
           "Edit(/<repo>/.factory/**)",
           "Read(/<repo>/runs/**)",
           "Edit(/<repo>/runs/**)",
-          "Read(/<repo>/.factory/snapshots/884d62ebf0ec6150661504b6301d6479782dc43d/checker/**)",
-          "Edit(/<repo>/.factory/snapshots/884d62ebf0ec6150661504b6301d6479782dc43d/checker/**)",
+          "Read(/<repo>/.factory/snapshots/8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2/checker/**)",
+          "Edit(/<repo>/.factory/snapshots/8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2/checker/**)",
           "Bash(git push *)",
           "Bash(git remote *)",
           "Bash(gh pr merge *)",
@@ -35,16 +35,16 @@
         "failIfUnavailable": true,
         "filesystem": {
           "allowWrite": [
-            "<tmp>/factory-ws-xGbby8/workspace"
+            "<tmp>/factory-ws-FXIvCp/workspace"
           ],
           "denyWrite": [
             "<repo>",
-            "<repo>/.factory/snapshots/884d62ebf0ec6150661504b6301d6479782dc43d/checker"
+            "<repo>/.factory/snapshots/8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2/checker"
           ],
           "denyRead": [
             "<repo>/.factory",
             "<repo>/runs",
-            "<repo>/.factory/snapshots/884d62ebf0ec6150661504b6301d6479782dc43d/checker"
+            "<repo>/.factory/snapshots/8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2/checker"
           ]
         },
         "network": {

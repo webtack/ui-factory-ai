@@ -1,4 +1,20 @@
-FAILED (exit 1); report: <repo>/runs/run-20261222-124119-7b3ddf/attempts/1/report/report.md
+@@check {"id":"build","status":"running","reason":null}
+@@check {"id":"build","status":"passed","reason":null}
+@@check {"id":"focus-reachable","status":"running","reason":null}
+@@check {"id":"focus-reachable","status":"failed","reason":"Button was not reachable by Tab within 20 presses"}
+@@check {"id":"focus-visible","status":"running","reason":null}
+@@check {"id":"focus-visible","status":"failed","reason":"Button was not reachable by Tab, so its focus style cannot be compared"}
+@@check {"id":"activate-enter","status":"running","reason":null}
+@@check {"id":"activate-enter","status":"failed","reason":"Cannot press Enter: the button is not reachable by Tab"}
+@@check {"id":"activate-space","status":"running","reason":null}
+@@check {"id":"activate-space","status":"failed","reason":"Cannot press Space: the button is not reachable by Tab"}
+@@check {"id":"disabled-inert","status":"running","reason":null}
+@@check {"id":"disabled-inert","status":"passed","reason":null}
+@@check {"id":"no-form-submit","status":"running","reason":null}
+@@check {"id":"no-form-submit","status":"passed","reason":null}
+@@check {"id":"a11y-scan","status":"running","reason":null}
+@@check {"id":"a11y-scan","status":"passed","reason":null}
+FAILED (exit 1); report: <repo>/runs/run-20261222-150748-a5e665/attempts/1/report/report.md
   passed  build
   failed  focus-reachable - Button was not reachable by Tab within 20 presses
   failed  focus-visible - Button was not reachable by Tab, so its focus style cannot be compared

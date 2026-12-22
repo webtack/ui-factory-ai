@@ -26,16 +26,16 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
-| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `884d62ebf0ec6150661504b6301d6479782dc43d` (`HEAD`) |
-| Verified SHA | `8d844f9dac3fe4881721366437c56e18571a0785` | `72bdae9baa142c250c6f4f146189ebfd48651e00` |
-| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-124119-7b3ddf/attempts/2/report` |
+| Source SHA | `c018f872afa5699951589e29ca191709fe80aa19` (`demo/defect`) | `8e731a5e27b5197f4e639653a5c4c2fe8e04d9f2` (`HEAD`) |
+| Verified SHA | `f56dbfe77f19ab1e6009aebfcb2745f16c138fd3` | `651535593dde24db28e0fa720a3c9b449d9516ea` |
+| Command | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-150748-a5e665/attempts/1/report` | `node checker/run.mjs --component button --target . --out <repo>/runs/run-20261222-150748-a5e665/attempts/2/report` |
 | Checker exit code | 1 | 0 |
 | Verdict | failed | passed |
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
-| Checker manifest hash | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` | `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728` |
+| Checker manifest hash | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` | `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52` |
 | Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
-Both attempts used the same checker snapshot: manifest hash `c08d52432b915da7b785dd2bcee14dfca7b7ce7d5ebba93033c4a346a1df6728`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
+Both attempts used the same checker snapshot: manifest hash `f3658ab5c91d0d06211942c02e963a56b68970ec6dc741cf497fb20080d3ca52`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
 
 ## Evidence
 

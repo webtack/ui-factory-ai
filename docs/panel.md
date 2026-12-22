@@ -110,7 +110,7 @@ The file name in a row is a button that opens its code in a drawer on the right,
 | edits | What the executor **asked** to replace and to write. An edit can be refused or discarded; the attempt's diff shows what was kept. |
 | reads, searches | Nothing: the row only names the file. |
 
-Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. Edits of runs recorded before requested edits were kept cannot be opened. Neither can the check code of runs recorded before each check had its own file, including the committed demo record until it is recorded again.
+Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. Edits of runs recorded before requested edits were kept cannot be opened. Neither can the check code of runs recorded before each check had its own file.
 
 #### Code diff
 

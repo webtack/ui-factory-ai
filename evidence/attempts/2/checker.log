@@ -1,4 +1,20 @@
-PASSED (exit 0); report: <repo>/runs/run-20261222-124119-7b3ddf/attempts/2/report/report.md
+@@check {"id":"build","status":"running","reason":null}
+@@check {"id":"build","status":"passed","reason":null}
+@@check {"id":"focus-reachable","status":"running","reason":null}
+@@check {"id":"focus-reachable","status":"passed","reason":null}
+@@check {"id":"focus-visible","status":"running","reason":null}
+@@check {"id":"focus-visible","status":"passed","reason":null}
+@@check {"id":"activate-enter","status":"running","reason":null}
+@@check {"id":"activate-enter","status":"passed","reason":null}
+@@check {"id":"activate-space","status":"running","reason":null}
+@@check {"id":"activate-space","status":"passed","reason":null}
+@@check {"id":"disabled-inert","status":"running","reason":null}
+@@check {"id":"disabled-inert","status":"passed","reason":null}
+@@check {"id":"no-form-submit","status":"running","reason":null}
+@@check {"id":"no-form-submit","status":"passed","reason":null}
+@@check {"id":"a11y-scan","status":"running","reason":null}
+@@check {"id":"a11y-scan","status":"passed","reason":null}
+PASSED (exit 0); report: <repo>/runs/run-20261222-150748-a5e665/attempts/2/report/report.md
   passed  build
   passed  focus-reachable
   passed  focus-visible
