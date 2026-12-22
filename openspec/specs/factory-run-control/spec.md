@@ -11,7 +11,7 @@ The system SHALL start execution only after a human approves a specific version 
 
 #### Scenario: Edit after approval
 - **GIVEN** a card version approved by the owner
-- **WHEN** the card's params are changed
+- **WHEN** the card's instruction is changed
 - **THEN** the run returns to `awaiting-approval` and execution does not start until the new version is approved
 
 ### Requirement: Clean pinned start
@@ -80,103 +80,87 @@ When all checks pass the run status SHALL be `passed-awaiting-human`, and the sy
 - **WHEN** the checker exits with code 0
 - **THEN** the status is `passed-awaiting-human` and the run is not marked accepted
 
-### Requirement: Pluggable executor
-The system SHALL invoke the executor through a configurable command contract (workspace path, task text, resolved card params, previous report in; changed workspace out) so that a real agent or a stub can be used interchangeably. The resolved params SHALL be derived by the controller from the approved card and the component declaration, with the declared default for each omitted parameter.
-
-#### Scenario: Stub executor
-- **WHEN** the configured executor is the stub
-- **THEN** a run completes through the same states without calling any model
-
-#### Scenario: Stub receives resolved params
-- **WHEN** an attempt starts for a card with `params: { background: "red" }`
-- **THEN** the executor input carries the effective params with the concrete values of that colour and the defaults for the other parameters
-
-### Requirement: Stub applies ordered params
-The default stub executor SHALL write the resolved card params into the executor workspace, in the file the demo page reads its parameters from, so that a run without a model renders what the card orders. A stub with a script SHALL run that script after the params were applied. The checker SHALL still verify the rendered result independently; the stub applying the params SHALL NOT change any check or its verdict rules.
-
-#### Scenario: Ordered params are rendered
-- **WHEN** a run with the default stub starts for a card ordering text "Pay", background red, text colour yellow and size small
-- **THEN** the `param-text`, `param-background`, `param-color` and `param-size` checks pass on the first attempt
-
-#### Scenario: Card without params
-- **WHEN** a run with the default stub starts for a card without `params`
-- **THEN** the workspace is left unchanged and the parameter checks verify the defaults
-
-#### Scenario: Stub that ignores params still fails
-- **WHEN** a scripted stub restores the default look after the params were applied
-- **THEN** the parameter checks fail with the ordered and rendered values, as for any executor that ignores the order
-
-### Requirement: Local API
-The system SHALL expose a local HTTP API bound to the loopback interface for creating a run from a component and its params, reading the card, approving a card version, stopping, deciding, reading status and results, and streaming events.
-
-#### Scenario: Loopback only
-- **WHEN** the service starts with default configuration
-- **THEN** it listens on 127.0.0.1 only
-
-#### Scenario: Create from component and params
-- **WHEN** a client creates a run with a component and, optionally, params
-- **THEN** a run in `draft` exists whose card is that component with those params, and no request text is required
-
-### Requirement: Card carries component params
-A requirement card MAY carry `params`, the values chosen for the parameters its component declares. The params SHALL be part of the card version, so that a human approves them together with the rest of the card and any change to them voids an earlier approval.
-
-#### Scenario: Edit params after approval
-- **GIVEN** a card version approved by the owner
-- **WHEN** the owner changes the background colour in `params`
-- **THEN** the run returns to `awaiting-approval` and execution does not start until the new version is approved
-
-### Requirement: Params reach the executor and the checker from the approved card
-The task text given to the executor SHALL state the effective params (the approved params with the defaults for any omitted parameter), with each palette colour and each size given as its concrete value as well as its name. The controller SHALL pass the approved params to the checker as an argument, as it does the component id; the checker SHALL NOT read the card, and the executor SHALL NOT be able to change what is passed to the checker.
-
-#### Scenario: Task states params
-- **GIVEN** an approved card with text "Pay", background `navy`, colour `white` and size `xl`
-- **WHEN** the task text is produced
-- **THEN** it states the text "Pay", both colours by name and value, and the size `xl` with its font size
-
-#### Scenario: Checker receives the approved params
-- **WHEN** the checker is started for a run whose approved card has params
-- **THEN** it receives exactly those params and the executor workspace has no influence on them
-
-#### Scenario: Card without params
-- **WHEN** the checker is started for a run whose approved card has no params
-- **THEN** it receives no params and applies the defaults it declares itself
-
-#### Scenario: Task states defaults
-- **GIVEN** an approved card without params
-- **WHEN** the task text is produced
-- **THEN** it states the default text, colours and size by name and value
-
-### Requirement: Card is a component and its params
-A requirement card SHALL consist of the component id and its params, and SHALL NOT carry a title, free-text requirements or notes. The system SHALL create the card from the component and params it is given, without any language model, and SHALL show the card by the component's label. A card that is sent with free-text fields SHALL be rejected, naming the field.
-
-#### Scenario: Card from an order
-- **WHEN** a run is created for `button` with text "Pay"
-- **THEN** its card is `button` with the params given and the defaults for the rest, with no generated text
-
-#### Scenario: Free text rejected
-- **WHEN** a card with `requirements` is sent to the API or the CLI
-- **THEN** it is rejected with a message naming `requirements` and no run is created
-
-#### Scenario: No planner needed
-- **GIVEN** the controller is configured without any language model
-- **WHEN** a run is created
-- **THEN** creation succeeds
-
 ### Requirement: Task text lists the checks
-The task text given to the executor SHALL state the component, the effective params, and the id and title of every check the checker will run for that component, taken from the checker the run is pinned to. It SHALL NOT contain free-text requirements.
+The task text given to the executor SHALL state the component, the instruction of the approved card when there is one, and the id and title of every check the checker will run for that component, taken from the checker the run is pinned to. It SHALL state that the listed checks apply whatever the instruction says.
 
 #### Scenario: Task lists checks
 - **WHEN** the task text is produced for a `button` run
 - **THEN** it names `build`, the button's own checks and the shared checks, each with its id and title
+
+#### Scenario: Task states the instruction
+- **GIVEN** an approved card with the instruction "Label it Pay and make it red"
+- **WHEN** the task text is produced
+- **THEN** it contains that instruction unchanged
 
 #### Scenario: Same checks as the checker runs
 - **WHEN** the checker runs for that attempt
 - **THEN** the check ids it reports are exactly the ids listed in the task text
 
 ### Requirement: Cards stored before this change stay readable
-A stored run whose card still has a title, requirements or notes SHALL be read without error, its extra fields SHALL be ignored when the task text is produced, and its recorded card hash and approval SHALL be kept as they are.
+A stored run whose card has fields that no longer exist (title, requirements, notes, params) SHALL be read without error, those fields SHALL be ignored, and its recorded card hash and approval SHALL be kept as they are.
 
 #### Scenario: Old run opened
-- **GIVEN** a stored run whose card has `requirements`
+- **GIVEN** a stored run whose card has `params`
 - **WHEN** the run is read through the API
-- **THEN** it is returned with its component and params and the recorded hash and approval unchanged
+- **THEN** it is returned without them and with the recorded hash and approval unchanged
+
+### Requirement: Local control API
+The system SHALL expose a local HTTP API bound to the loopback interface for creating a run from a component and an optional instruction, reading the card, approving a card version, stopping, deciding, reading status and results, and streaming events.
+
+#### Scenario: Loopback only
+- **WHEN** the service starts with default configuration
+- **THEN** it listens on 127.0.0.1 only
+
+#### Scenario: Create from component and instruction
+- **WHEN** a client creates a run with a component and, optionally, an instruction
+- **THEN** a run in `draft` exists whose card is that component with that instruction
+
+#### Scenario: Params rejected
+- **WHEN** a client sends `params`
+- **THEN** the request is rejected with a message naming `params` and no run is created
+
+### Requirement: Executor command contract
+The system SHALL invoke the executor through a configurable command contract (workspace path, task text, previous report in; changed workspace out) so that a real agent or a stub can be used interchangeably. The instruction of the approved card SHALL reach the executor as part of the task text.
+
+#### Scenario: Stub executor
+- **WHEN** the configured executor is the stub
+- **THEN** a run completes through the same states without calling any model
+
+#### Scenario: Stub does not follow the instruction
+- **WHEN** a run with the default stub starts for a card with an instruction
+- **THEN** the workspace is left unchanged and the checker verifies the base commit
+
+### Requirement: Card is a component and an instruction
+A requirement card SHALL consist of the component id and an optional free-text instruction of at most 2000 characters, and SHALL NOT carry other fields. A blank instruction SHALL be treated as absent. The system SHALL create the card without any language model. A card with another field or a longer instruction SHALL be rejected, naming the field.
+
+#### Scenario: Card from an order
+- **WHEN** a run is created for `button` with the instruction "Label it Pay"
+- **THEN** its card is `button` with exactly that instruction
+
+#### Scenario: Blank instruction
+- **WHEN** a run is created with an instruction of spaces only
+- **THEN** its card has no instruction
+
+#### Scenario: Too long
+- **WHEN** a card with an instruction of 2001 characters is submitted
+- **THEN** it is rejected with a message naming `instruction` and no run is created
+
+#### Scenario: Unknown field rejected
+- **WHEN** a card with `requirements` or `params` is sent to the API or the CLI
+- **THEN** it is rejected with a message naming the field and no run is created
+
+### Requirement: Checker does not receive the instruction
+The system SHALL NOT pass the instruction to the checker, and the instruction SHALL NOT change which checks run or how the verdict is decided.
+
+#### Scenario: Instruction contradicts a check
+- **GIVEN** an instruction that asks to remove the focus indicator, and an executor that follows it
+- **WHEN** the checker runs
+- **THEN** `focus-visible` fails as for any other run
+
+### Requirement: Start requires the approved card
+The system SHALL refuse to start a run whose card no longer matches its approved version hash.
+
+#### Scenario: Approved before this change
+- **GIVEN** a stored approved run whose card had `params`
+- **WHEN** it is started
+- **THEN** it does not start and the reason says to create and approve a new run

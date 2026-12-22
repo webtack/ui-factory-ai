@@ -42,73 +42,15 @@ The system SHALL check the approved card's component against the pinned checker 
 - **THEN** it does not start, no executor is launched and the reason is recorded
 
 ### Requirement: Components listing
-The local API SHALL provide the supported components with their ids, labels, parameter declarations and checks (the id and title of every check the checker runs for that component) without requiring a clean working tree.
+The local API SHALL provide the supported components with their ids, labels and checks (the id and title of every check the checker runs for that component) without requiring a clean working tree.
 
 #### Scenario: Listing
 - **WHEN** a client requests the components
-- **THEN** the response lists each supported component's id, label, the parameters it declares and its checks
+- **THEN** the response lists each supported component's id, label and checks, with no parameter declaration
 
 #### Scenario: Checks come from the checker
 - **WHEN** a check is added to the checker's `button` folder and committed
 - **THEN** the next listing includes it without any other file being edited
-
-### Requirement: Components declare parameters
-A component MAY declare parameters in the checker. The `button` component SHALL declare a `text` (free text of 1 to 40 characters), a `background` colour and a `color` (text colour), both chosen from one fixed palette of four named colours, and a `size` chosen from `small`, `normal` and `xl`. Each palette entry SHALL have an id, a label and a concrete colour value; each size SHALL have an id, a label and a concrete font size.
-
-#### Scenario: Button parameters are declared
-- **WHEN** the supported components are listed
-- **THEN** `button` declares `text`, `background`, `color` and `size`, the two colour parameters offer the same palette, and `size` offers `small`, `normal` and `xl`
-
-#### Scenario: Component without parameters
-- **GIVEN** a supported component that declares no parameters
-- **WHEN** the supported components are listed
-- **THEN** it is listed with an empty parameter declaration and a card for it needs no params
-
-### Requirement: Parameters have defaults
-Each parameter a component declares SHALL declare a default value. For `button` the defaults SHALL be text "Зберегти", background `navy`, color `white` and size `normal`, and they SHALL be palette and size values, so the default colour pair meets the contrast threshold.
-
-#### Scenario: Defaults are listed
-- **WHEN** the supported components are listed
-- **THEN** `button` lists the defaults "Зберегти", `navy`, `white` and `normal`
-
-### Requirement: Parameter options live in the checker
-The palette and the sizes SHALL be declared only in the checker, so that validation, the panel, the task text and the checks use the same values.
-
-#### Scenario: One source
-- **WHEN** the panel offers colours and sizes and the checker verifies them
-- **THEN** both use the palette and sizes declared in the checker, with no copy kept elsewhere
-
-### Requirement: Card params are validated
-The system SHALL reject a card whose `params` do not match the parameters its component declares (unknown parameter, bad text, colour outside the palette, size not offered), wherever a card is accepted. Rejection SHALL name the offending parameter and the allowed values. A card without `params`, or without some parameter, SHALL remain valid and SHALL get the declared default for each parameter it omits.
-
-#### Scenario: Colour outside the palette
-- **WHEN** a card for `button` with `background` set to `hotpink` is submitted and `hotpink` is not in the palette
-- **THEN** it is rejected with a message naming `background`, `hotpink` and the palette ids, and no run is created
-
-#### Scenario: Unknown size
-- **WHEN** a card for `button` with `size` set to `huge` is submitted
-- **THEN** it is rejected with a message naming `size`, `huge` and the sizes `small`, `normal`, `xl`
-
-#### Scenario: Omitted parameter takes its default
-- **WHEN** a card for `button` with `params` that give no `size` is submitted
-- **THEN** it passes validation and its effective size is `normal`
-
-#### Scenario: Card without params takes the defaults
-- **WHEN** a card for `button` without `params` is submitted
-- **THEN** it passes validation and its effective params are text "Зберегти", background `navy`, color `white` and size `normal`
-
-#### Scenario: Empty text
-- **WHEN** a card for `button` with an empty `text` is submitted
-- **THEN** it is rejected with a message naming `text`
-
-#### Scenario: Valid params
-- **WHEN** a card for `button` with a text, two palette colour ids and a size is submitted
-- **THEN** it passes validation
-
-#### Scenario: Params at start
-- **GIVEN** an approved run whose params are not valid for the pinned checker snapshot
-- **WHEN** the run is started
-- **THEN** it does not start, no executor is launched and the reason is recorded
 
 ### Requirement: Checks have titles
 Every check the checker runs, including `build` and the shared checks, SHALL have an id and a human-readable title that states what is verified, so that a person approving a card and the executor can read what will be checked.
