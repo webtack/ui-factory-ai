@@ -544,6 +544,7 @@ const sha = 'f'.repeat(40);
 const table = (name: string) => screen.getByRole('table', { name });
 /** Each body row of a table as its cell texts, without the row number. */
 const tableRows = (name: string) => within(table(name)).getAllByRole('row').slice(1)
+  .filter((row) => row.className !== 'loader')
   .map((row) => [...row.children].slice(name.startsWith('Attempt') ? 1 : 0).map((c) => c.textContent));
 /** A run whose first attempt was rejected and whose second passed. */
 const fixedRun = (patch: Parameters<typeof fakeServer>[1] = {}) => fakeServer('passed-awaiting-human', {
@@ -584,8 +585,10 @@ describe('attempt tables', () => {
       ['reads', 'a.ts', ''],
       ['edits', 'src/button/button.css', ''],
     ]);
+    // Nothing is committed yet, so the edited file offers no code.
     const names = within(table('Attempt 1')).getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(['factory/executors/claude.ts', 'src/button/button.css']);
+    expect(names).toEqual(['factory/executors/claude.ts']);
+    expect(screen.getByTestId('loader').parentElement!.textContent).toBe('Executor is writing the component');
   });
 
   it('reads "checking" for the running check, and gives a check not started no row', async () => {
@@ -648,59 +651,78 @@ describe('code drawer', () => {
     expect((await within(panel).findByLabelText('Task of attempt 1')).textContent).toContain('# Build a button');
   });
 
-  it('shows what an edit asked for as text, and says the diff shows what was kept', async () => {
-    const server = fakeServer('executing', {
-      run: { attempts: [attempt(1, null, null)] },
-      events: events(['executor-activity', { attempt: 1, action: 'edit', path: 'a.tsx', edit: 1 }]),
-      edits: { '1/1': { path: 'a.tsx', old: '<div>', new: '<img src=x onerror=alert(1)>', cut: false } },
-    });
-    await open(server);
-    await openCode(/code of edit 1 in attempt 1/);
-    const panel = await drawer(/Edit 1 of attempt 1/);
-    expect((await within(panel).findByLabelText('Requested change')).textContent).toBe('- <div>\n+ <img src=x onerror=alert(1)>\n');
-    expect(panel.querySelector('img')).toBeNull();
-    expect(panel.textContent).toContain('shows what was kept');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  /** A whole-file patch of one file, from its marked lines. */
+  const patchOf = (path: string, ...lines: string[]) => [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, '@@ -1 +1 @@', ...lines, ''].join('\n');
 
-  /** Opens the drawer of one recorded edit. */
-  async function openEdit(edit: Omit<RequestedEdit, 'path' | 'cut'> & { cut?: boolean }) {
-    await open(fakeServer('executing', {
-      run: { attempts: [attempt(1, null, null)] },
-      events: events(['executor-activity', { attempt: 1, action: 'edit', path: 'a.tsx', edit: 1 }]),
-      edits: { '1/1': { path: 'a.tsx', cut: false, ...edit } },
+  /** Opens the drawer of `a.tsx`, edited as many times as there are remarks, in a committed attempt. */
+  async function openChange(patch: string | null, remarks: (string | undefined)[] = [undefined], edits = remarks.map((_, i) => i + 1)) {
+    await open(fakeServer('passed-awaiting-human', {
+      run: { attempts: [attempt(1, sha)] },
+      events: events(
+        ['executor-activity', { attempt: 1, action: 'read', path: 'a.tsx' }],
+        ...edits.map((edit): [string, Record<string, unknown>] => ['executor-activity', { attempt: 1, action: 'edit', path: 'a.tsx', edit }]),
+      ),
+      edits: Object.fromEntries(remarks.map((remark, i) => [`1/${i + 1}`, { path: 'a.tsx', old: 'x', new: 'y', cut: false, ...(remark ? { remark } : {}) }])),
+      evidence: patch === null ? {} : { '1/full.patch': patch },
     }));
-    await openCode(/code of edit 1 in attempt 1/);
-    const panel = await drawer(/Edit 1 of attempt 1/);
-    return { panel, diff: (await within(panel).findByLabelText('Requested change')).textContent };
+    await openCode(/a\.tsx, code of the changes in attempt 1/);
+    const panel = await drawer('Attempt 1: a.tsx');
+    await waitFor(() => expect(panel.textContent).not.toContain('Loading'));
+    return panel;
   }
+  const changes = (panel: HTMLElement) => within(panel).queryByLabelText('Changes of a.tsx');
 
-  it('marks removed and added lines and leaves unchanged ones as context', async () => {
-    const { panel, diff } = await openEdit({ old: 'a\nb\nc', new: 'a\nB\nc\nd\n' });
-    expect(diff).toBe('  a\n- b\n+ B\n  c\n+ d\n');
-    expect(panel.textContent).not.toContain('Executor said');
+  it('shows the whole file as one diff with the new line numbers, as text, with the first change in view', async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+    try {
+      const panel = await openChange(patchOf('a.tsx', ' a', '-<div>', '+<img src=x onerror=alert(1)>', ' c', '+d'));
+      const diff = changes(panel)!;
+      expect(diff.textContent).toBe('  a\n- <div>\n+ <img src=x onerror=alert(1)>\n  c\n+ d\n');
+      expect([...diff.querySelectorAll('.diff-line')].map((l) => l.getAttribute('data-line'))).toEqual(['1', '', '2', '3', '4']);
+      expect(panel.querySelector('img')).toBeNull();
+      expect(panel.textContent).toContain('Compared with the version the run started from');
+      expect(panel.textContent).not.toContain('Executor said');
+      expect(scrolled.map((l) => l.textContent)).toEqual(['- <div>\n']);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
-  it('marks every line of a written file as added and says so', async () => {
-    const { panel, diff } = await openEdit({ old: null, new: 'x\ny\n' });
-    expect(diff).toBe('+ x\n+ y\n');
-    expect(panel.textContent).toContain('Asked to write the whole file');
+  it('marks every line of a new file as added', async () => {
+    expect(changes(await openChange(patchOf('a.tsx', '+x', '+y')))!.textContent).toBe('+ x\n+ y\n');
   });
 
-  it('shows the remark as the executor\'s words, as text, beside the notice', async () => {
-    const { panel } = await openEdit({ old: 'a', new: 'b', remark: 'Change <b>a</b>.', remarkCut: false });
+  it('says that the attempt left the file unchanged and shows no diff', async () => {
+    const panel = await openChange(patchOf('other.tsx', '+x'));
+    expect(panel.textContent).toContain('left this file unchanged');
+    expect(panel.querySelector('pre')).toBeNull();
+  });
+
+  it('says that the whole file was not recorded', async () => {
+    const panel = await openChange(null);
+    expect(panel.textContent).toContain('was not recorded');
+    expect(panel.textContent).toContain('diff of attempt 1 shows the change');
+    expect(panel.querySelector('pre')).toBeNull();
+  });
+
+  it('shows the remarks of the edits as the executor\'s words, as text, in order', async () => {
+    const panel = await openChange(patchOf('a.tsx', '+x'), ['Change <b>a</b>.', 'Then b.']);
     expect(panel.textContent).toContain('Executor said');
-    expect(panel.querySelector('blockquote')!.textContent).toBe('Change <b>a</b>.');
+    expect([...panel.querySelectorAll('blockquote')].map((q) => q.textContent)).toEqual(['Change <b>a</b>.', 'Then b.']);
     expect(panel.querySelector('blockquote b')).toBeNull();
-    expect(panel.textContent).toContain('shows what was kept');
-    expect(panel.textContent).not.toContain('shown only in part');
   });
 
-  it('notes a cut remark and cut content each', async () => {
-    const { panel } = await openEdit({ old: 'a', new: 'b', cut: true, remark: 'Long', remarkCut: true });
-    expect(panel.textContent).toContain('The content was too long');
-    expect(panel.textContent).toContain('The remark was too long');
+  it('shows a shared remark once', async () => {
+    const panel = await openChange(patchOf('a.tsx', '+x'), ['Both.', 'Both.']);
+    expect(panel.querySelectorAll('blockquote')).toHaveLength(1);
+  });
+
+  it('says that a remark cannot be read and still shows the diff', async () => {
+    const panel = await openChange(patchOf('a.tsx', '+x'), ['Known.'], [1, 2]);
+    expect(panel.textContent).toContain('remark of the executor could not be loaded');
+    expect(panel.querySelector('blockquote')!.textContent).toBe('Known.');
+    expect(changes(panel)).toBeTruthy();
   });
 
   it('shows an error and no empty content when the code cannot be read', async () => {

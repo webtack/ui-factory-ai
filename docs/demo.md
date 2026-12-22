@@ -89,8 +89,11 @@ evidence/  (or runs/<run-id>/)
     isolation-record.json    checker hash before/after the attempt, policy, result
     report/report.md|json    the checker report for exactly that SHA
     checker.log, diff.patch  the checker output and the diff against the previous version
+    full.patch             the changed files with every line, marked against the previous version
   component/                 the component folder of the passed version
 ```
+
+The committed `evidence/` was recorded before `full.patch` existed and has none.
 
 To see a record in the browser, start `npm run factory -- serve` and open <http://127.0.0.1:4177/#demo>: the [Demo record page](panel.md#demo-record) shows both attempts side by side, with their diffs and evidence, read-only. Its data comes from `GET /demo` and the routes under it, for example `curl http://127.0.0.1:4177/demo/results`.
 

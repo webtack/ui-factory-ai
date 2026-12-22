@@ -269,6 +269,7 @@ describe('local API', () => {
     expect(diff.status).toBe(200);
     expect(diff.headers.get('content-type')).toContain('text/plain');
     expect(await (await fetch(`${base}/runs/${id}/attempts/1/evidence/report.md`)).text()).toBe('# report');
+    expect(await (await fetch(`${base}/runs/${id}/attempts/1/evidence/full.patch`)).text()).toContain('+changed');
     expect((await fetch(`${base}/runs/${id}/attempts/1/evidence/executor.log`)).status).toBe(404);
     expect((await fetch(`${base}/runs/${id}/attempts/1/evidence/..%2Frun.json`)).status).toBe(404);
   });
@@ -413,6 +414,7 @@ describe('demo record', () => {
     writeFileSync(join(dir, 'demo.md'), '# demo');
     writeFileSync(join(dir, 'attempts', '1', 'report', 'report.json'), '{"verdict":"failed"}');
     writeFileSync(join(dir, 'attempts', '1', 'executor.log'), 'secret');
+    writeFileSync(join(dir, 'attempts', '1', 'full.patch'), 'diff --git a/x b/x\n');
     return dir;
   };
   const text = async (path: string) => {
@@ -427,6 +429,7 @@ describe('demo record', () => {
     expect((await call('GET', '/demo/events')).body.events).toHaveLength(1);
     expect(await text('/demo/summary')).toEqual({ status: 200, body: '# demo' });
     expect(await text('/demo/attempts/1/evidence/report.json')).toEqual({ status: 200, body: '{"verdict":"failed"}' });
+    expect(await text('/demo/attempts/1/evidence/full.patch')).toEqual({ status: 200, body: 'diff --git a/x b/x\n' });
   });
 
   it('refuses the executor log', async () => {

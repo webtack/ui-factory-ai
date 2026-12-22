@@ -73,7 +73,7 @@ Shows the verdict, the count of passed, failed and not run checks of the latest 
 
 ### Progress table
 
-The Run and Result screens show the same view: **one table per started attempt**, growing downward as the run goes on. A row appears when its step starts: the executor start, each file the executor reads, searches or edits, and each check. Every row is numbered and names the responsible file. For example, a first attempt with the `claude` executor:
+The Run and Result screens show the same view: **one table per started attempt**, growing downward as the run goes on. A row appears when its step starts: the executor start, each file the executor reads, searches or edits, and each check. **A file has one row per attempt**, however often the executor acted on it: it stands where the file first appeared and reads `edits` if any action was an edit, else `reads`, else `searches`. Every row is numbered and names the responsible file. While the run is active, the latest table ends with an unnumbered row with a spinner that says what is working (for example `Executor is writing the component`). For example, a first attempt with the `claude` executor:
 
 **Attempt 1** · Verdict: failed · Duration: 1 min 12 s
 
@@ -86,6 +86,7 @@ The Run and Result screens show the same view: **one table per started attempt**
 | 5 | focus-reachable | checker/components/button/checks/focus-reachable.mjs | failed |
 | 6 | a11y-scan | checker/lib/checks/a11y-scan.mjs | passed |
 
+- The event log still lists every single action, so a file read once and edited three times has four entries there and one row here.
 - A check row reads `checking` while the checker runs it, then `passed`, `failed` or `not run` as the checker reported it. Rows appear one by one; a check that has not started has no row. A row reads `-` when it got no result, for example because the run was stopped.
 - With the `stub` executor there are no file rows: the table has the executor start and the checks.
 - The **verdict** above each table reads `invalid` for an invalid attempt, even if its checks passed.
@@ -107,12 +108,28 @@ The file name in a row is a button that opens its code in a drawer on the right,
 |---|---|
 | A check | The file of that check only (`build` is its definition and the function that runs the build). |
 | Executor started | The executor's adapter code, and **Show the task of attempt N** for the task it was given. |
-| edits | What the executor **asked** to change, as one diff: removed lines marked `-`, added lines marked `+`, unchanged lines unmarked. For a whole-file write every line is marked `+`. Under **Executor said**, the last message the executor wrote before the edit, when there is one. An edit can be refused or discarded; the attempt's diff shows what was kept. |
+| edits | **The whole file** as one diff of what the attempt kept: every line, removed ones marked `-`, added ones `+`, unchanged ones unmarked, with the line numbers of the new version, scrolled to the first change. A new file has every line marked `+`. Above it, what it is compared with and, under **Executor said**, the remarks. |
 | reads, searches | Nothing: the row only names the file. |
 
-**Executor said** quotes the executor as written, so it may be in another language, be wrong, or be about an earlier step, for example when it read files after writing it. The `stub` executor and runs recorded before remarks were kept have none. A remark or content that was too long is shown in part, and the drawer says which.
+For example, after the executor changed one color in `src/button/button.css`:
 
-Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. Edits of runs recorded before requested edits were kept cannot be opened. Neither can the check code of runs recorded before each check had its own file.
+```
+Compared with attempt 1
+  1    .save-button {
+     -   background: #888888;
+  2  +   background: #1d4ed8;
+  3    }
+```
+
+**Limits of the file view:**
+
+- A file opens only once its attempt is committed, which happens when the executor has finished. Until then the row only names the file.
+- It shows what was kept, not what was asked for. A refused or discarded edit does not appear; if the attempt left the file unchanged, the drawer says so. The requested content stays in the run's `edits.jsonl`.
+- Runs recorded without `full.patch`, including the committed `evidence/`, say that the whole file was not recorded. **Show diff** still shows the change.
+
+**Executor said** quotes the last message the executor wrote before each edit of the file, in the order of the edits and each distinct one once. It quotes the executor as written, so it may be in another language, be wrong, or be about an earlier step, for example when it read files after writing it. The `stub` executor and runs recorded before remarks were kept have none. A remark that was too long is shown in part, and the drawer says so.
+
+Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. The check code of runs recorded before each check had its own file cannot be opened.
 
 #### Code diff
 
@@ -181,7 +198,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | `GET /components` | The supported components for the dropdown (see [factory.md](factory.md)). |
 | `GET /executor` | The active executor and whether it can follow an instruction. |
 | `GET /` and other paths outside `/runs`, `/components`, `/executor` and `/demo` | The built panel (`panel/dist`), `index.html` as the fallback. |
-| `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs, the raw executor stream and settings are not served. |
+| `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `full.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs, the raw executor stream and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |
 | `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary` | The record in `evidence/`: run record, results, events and `demo.md`. `404` when there is no record. |
 | `GET /runs/:id/code/...`, `/runs/:id/attempts/:n/edits/:k` and the same under `/demo` | The code behind a row (see [factory.md](factory.md#local-api)). |

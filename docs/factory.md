@@ -58,7 +58,7 @@ A run leaves your repository as it was: it creates no branch, commit, ref or wor
 - `demo/`, the test stand the checker clicks;
 - `package.json`, `tsconfig.json`, `vite.config.ts`.
 
-Factory code, the panel, specs, documentation and evidence are not there, and `node_modules` is a link to the project's one. Attempts are committed in a throwaway git repository that lies beside the workspace, not inside it, and both are deleted after the run. An attempt's SHA therefore identifies the code in the evidence but cannot be checked out later; each attempt keeps its `diff.patch`.
+Factory code, the panel, specs, documentation and evidence are not there, and `node_modules` is a link to the project's one. Attempts are committed in a throwaway git repository that lies beside the workspace, not inside it, and both are deleted after the run. An attempt's SHA therefore identifies the code in the evidence but cannot be checked out later; each attempt keeps its `diff.patch` and `full.patch`.
 
 Only the component folder is kept from the executor. A change to the stand or the build configuration is discarded before the check, so an instruction that needs another page (two buttons, a new layout around them) cannot be carried out. The task text says both things and asks for `README.md` in the component folder, describing the component, its usage with an example and its states. The README is not checked: a run without one can pass, and the README alone does not count as carrying out an instruction.
 
@@ -150,6 +150,7 @@ runs/<run-id>/
   attempts/<n>/
     sha.txt           commit SHA of the verified code
     diff.patch        diff against the previous version
+    full.patch        the same change with every line of each changed text file (a binary file is only named)
     task.md, feedback.md, checker.log, settings.json
     edits.jsonl       the change each edit or write step of `claude` asked for (holds file contents)
     executor.log      what the executor wrote to stderr and its final answer
@@ -270,7 +271,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | `GET /runs/:id/results` | Status, attempts, the checker reports and `component`: `{path, files}` of a passed run, otherwise `null`. |
 | `GET /runs/:id/events?after=N` | Replay of the event log. |
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
-| `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |
+| `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)), for example `.../attempts/1/evidence/full.patch`. |
 | `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`, with `remark` and `remarkCut` when recorded; `404` when there is none. |
 | `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content}`. The file holds only that check: `checker/components/<component>/checks/<checkId>.mjs`, or `checker/lib/checks/<checkId>.mjs` for `build` and the shared checks. `404` for a run recorded when checks did not have their own files. |
 | `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape. `404` before the executor started. |

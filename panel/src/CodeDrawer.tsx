@@ -1,14 +1,15 @@
-import { diffLines } from 'diff';
-import { useEffect, useRef, useState } from 'react';
-import type { RequestedEdit, Source } from './api.ts';
-import type { LoadEvidence } from './EvidenceViewer.tsx';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ApiError, type RequestedEdit, type Source } from './api.ts';
+import { comparedWith, type LoadEvidence } from './EvidenceViewer.tsx';
 import { highlight, type Token } from './highlight.ts';
+import { fileInPatch, type PatchLine } from './patch.ts';
 
-/** What the drawer shows: a check's file, the executor adapter of an attempt, or a requested edit. */
+/** What the drawer shows: a check's file, the executor adapter of an attempt, or a file the attempt edited. */
 export type CodeTarget =
   | { kind: 'check'; check: string }
   | { kind: 'executor'; attempt: number }
-  | { kind: 'edit'; attempt: number; edit: number; path: string };
+  /** `edits` are the numbers of the file's requested-edit records, read for their remarks. */
+  | { kind: 'edit'; attempt: number; path: string; edits: number[] };
 
 /** Loads the code behind a step. */
 export interface LoadCode {
@@ -63,44 +64,34 @@ function Code({ content, path, label }: { content: string; path: string; label: 
   );
 }
 
-/** `text` without its final newline, and its lines; empty text has none. */
-function side(text: string): { content: string; lines: string[] } {
-  const content = text.replace(/\n$/, '');
-  return { content, lines: text === '' ? [] : content.split('\n') };
-}
-
 /**
- * The change from `before` to `after` as one highlighted diff by line: `-` removed, `+` added, unchanged lines
- * unmarked. Each side is highlighted on its own, so the grammar never reads mixed code. There are no line
- * numbers, because the texts are fragments of a file.
+ * A whole file as one highlighted diff by line: `-` removed, `+` added, unchanged lines unmarked, numbered as in
+ * the new version. Each side is highlighted on its own, so the grammar never reads mixed code. The first change
+ * is brought into view.
  */
-function Diff({ before, after, path, label }: { before: string; after: string; path: string; label: string }) {
-  const old = side(before);
-  const next = side(after);
-  const oldTokens = useTokens(old.content, path);
-  const newTokens = useTokens(next.content, path);
-  // Every line ends with a newline here, so that a missing final one is not a change.
-  const parts = diffLines(old.lines.map((l) => `${l}\n`).join(''), next.lines.map((l) => `${l}\n`).join(''));
+function FileDiff({ lines, path, label }: { lines: PatchLine[]; path: string; label: string }) {
+  const oldTokens = useTokens(lines.filter((l) => l.mark !== '+').map((l) => l.text).join('\n'), path);
+  const newTokens = useTokens(lines.filter((l) => l.mark !== '-').map((l) => l.text).join('\n'), path);
+  const view = useRef<HTMLPreElement>(null);
+  // `scrollIntoView` is missing where nothing is laid out, as in jsdom.
+  useEffect(() => view.current?.querySelector('.removed, .added')?.scrollIntoView?.({ block: 'center' }), []);
 
   let o = 0;
   let n = 0;
-  const rows = parts.flatMap((part) =>
-    side(part.value).lines.map(() => {
-      if (part.removed) return { mark: '-', kind: 'removed', line: old.lines[o], tokens: oldTokens?.[o++] };
-      if (part.added) return { mark: '+', kind: 'added', line: next.lines[n], tokens: newTokens?.[n++] };
-      o++;
-      return { mark: ' ', kind: 'same', line: next.lines[n], tokens: newTokens?.[n++] };
-    }),
-  );
   return (
-    <pre tabIndex={0} className="code" aria-label={label}>
-      {rows.map((row, i) => (
-        <span key={i} className={`diff-line ${row.kind}`}>
-          <span className="mark">{row.mark} </span>
-          {colored(row.line, row.tokens)}
-          {'\n'}
-        </span>
-      ))}
+    <pre ref={view} tabIndex={0} className="code" aria-label={label}>
+      {lines.map(({ mark, text }, i) => {
+        const tokens = mark === '-' ? oldTokens?.[o] : newTokens?.[n];
+        if (mark !== '+') o++;
+        const number = mark === '-' ? '' : ++n;
+        return (
+          <span key={i} className={`diff-line ${mark === '-' ? 'removed' : mark === '+' ? 'added' : 'same'}`} data-line={number}>
+            <span className="mark">{mark} </span>
+            {colored(text, tokens)}
+            {'\n'}
+          </span>
+        );
+      })}
     </pre>
   );
 }
@@ -127,23 +118,53 @@ function TaskView({ attempt, load }: { attempt: number; load: LoadEvidence }) {
   return <Code content={value} path="task.md" label={`Task of attempt ${attempt}`} />;
 }
 
-function EditView({ code, attempt, edit }: { code: LoadCode; attempt: number; edit: number }) {
-  const { value, error } = useLoaded(() => code.edit(attempt, edit));
-  if (error) return <Failed error={error} />;
-  if (!value) return <p>Loading…</p>;
+/**
+ * The recorded remarks of a file's edits, as the executor's words: in the order of the edits, each distinct one
+ * once. A remark that cannot be read is reported and does not hide the others.
+ */
+function Remarks({ code, attempt, edits }: { code: LoadCode; attempt: number; edits: number[] }) {
+  const { value } = useLoaded(() => Promise.allSettled(edits.map((edit) => code.edit(attempt, edit))));
+  if (!value) return null;
+  const remarks = new Map<string, boolean>();
+  for (const result of value) {
+    if (result.status === 'fulfilled' && result.value.remark) remarks.set(result.value.remark, Boolean(result.value.remarkCut));
+  }
   return (
     <>
-      <p className="notice">This is what the executor asked to change. The diff of attempt {attempt} shows what was kept.</p>
-      {value.cut && <p className="notice warn">The content was too long and is shown only in part.</p>}
-      {value.remark && (
-        <>
-          <h4>Executor said</h4>
-          <blockquote className="remark">{value.remark}</blockquote>
-          {value.remarkCut && <p className="notice warn">The remark was too long and is shown only in part.</p>}
-        </>
-      )}
-      <h4>{value.old === null ? 'Asked to write the whole file' : 'Asked to change'}</h4>
-      <Diff before={value.old ?? ''} after={value.new} path={value.path} label="Requested change" />
+      {value.some((result) => result.status === 'rejected') && <p role="alert" className="error">A remark of the executor could not be loaded.</p>}
+      {remarks.size > 0 && <h4>Executor said</h4>}
+      {[...remarks].map(([remark, cut]) => (
+        <Fragment key={remark}>
+          <blockquote className="remark">{remark}</blockquote>
+          {cut && <p className="notice warn">The remark was too long and is shown only in part.</p>}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** The whole file as the attempt changed it, from the attempt's `full.patch`. */
+function ChangeView({ load, attempt, path }: { load: LoadEvidence; attempt: number; path: string }) {
+  // `null` stands for a run recorded without whole files.
+  const { value, error } = useLoaded(async () => {
+    try {
+      return { patch: await load(attempt, 'full.patch') };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return { patch: null };
+      throw e;
+    }
+  });
+  if (error) return <Failed error={error} />;
+  if (!value) return <p>Loading…</p>;
+  if (value.patch === null) return <p className="notice">The whole file was not recorded for this run. The diff of attempt {attempt} shows the change.</p>;
+  const file = fileInPatch(value.patch, path);
+  if (!file) return <p className="notice">Attempt {attempt} left this file unchanged.</p>;
+  if (file.binary) return <p className="notice">The file is not text, so only its name was recorded.</p>;
+  if (file.lines.length === 0) return <p className="notice">Attempt {attempt} changed no lines of this file.</p>;
+  return (
+    <>
+      <p>Compared with {comparedWith(attempt)}</p>
+      <FileDiff lines={file.lines} path={path} label={`Changes of ${path}`} />
     </>
   );
 }
@@ -152,14 +173,14 @@ function EditView({ code, attempt, edit }: { code: LoadCode; attempt: number; ed
 function title(target: CodeTarget): string {
   if (target.kind === 'check') return `Check ${target.check}`;
   if (target.kind === 'executor') return `Executor of attempt ${target.attempt}`;
-  return `Edit ${target.edit} of attempt ${target.attempt}: ${target.path}`;
+  return `Attempt ${target.attempt}: ${target.path}`;
 }
 
 /** Props of {@link CodeDrawer}. */
 export interface CodeDrawerProps {
   target: CodeTarget;
   code: LoadCode;
-  /** Reads an attempt's evidence; used for its task. */
+  /** Reads an attempt's evidence; used for its task and its whole changed files. */
   load: LoadEvidence;
   onClose(): void;
 }
@@ -202,7 +223,12 @@ export default function CodeDrawer({ target, code, load, onClose }: CodeDrawerPr
           <SourceView code={code} reference="executor" />
         </>
       )}
-      {target.kind === 'edit' && <EditView code={code} attempt={target.attempt} edit={target.edit} />}
+      {target.kind === 'edit' && (
+        <>
+          <Remarks code={code} attempt={target.attempt} edits={target.edits} />
+          <ChangeView load={load} attempt={target.attempt} path={target.path} />
+        </>
+      )}
     </aside>
   );
 }

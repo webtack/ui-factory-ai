@@ -134,6 +134,21 @@ export function diffBetween(ws: Workspace, from: string, to: string): string {
 }
 
 /**
+ * Diff between two commits that holds every line of each changed text file: the same change as
+ * {@link diffBetween}, with a context no component file reaches. A binary file is only named.
+ *
+ * @example
+ * fullDiffBetween(ws, previousSha, attemptSha); // all 100 lines of a file in which one line changed
+ */
+export function fullDiffBetween(ws: Workspace, from: string, to: string): string {
+  return execFileSync('git', [
+    '-c', 'core.quotePath=false', `--git-dir=${ws.gitDir}`, 'diff', '--unified=1000000',
+    // The panel finds a file by its header, so the user's git configuration must not change its form.
+    '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', from, to,
+  ], { cwd: ws.dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+}
+
+/**
  * Writes the files of the component folder, as committed in `sha`, into `target`: the result of a run.
  *
  * @example

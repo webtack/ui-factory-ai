@@ -89,6 +89,11 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByRole('button', { name: 'checker.log of attempt 2' })).toBeVisible();
   await expect(page.getByTestId('sha')).toHaveText(/^[0-9a-f]{40}$/);
 
+  // An edited file opens whole, as a diff against the previous attempt. The scripted executor reports no file
+  // actions, so the drawer itself is covered by the component tests; here the record behind it is read.
+  const whole = await page.request.get(`/runs/${runId}/attempts/2/evidence/full.patch`);
+  expect(await whole.text()).toContain('+attempt 2');
+
   // Attempt 1 was rejected by the checker, so the verified result is the fix attempt 2.
   await expect(page.getByRole('heading', { name: 'Checks (attempt 2)' })).toBeVisible();
   const events = await page.request.get(`/runs/${new URL(page.url()).hash.slice('#run='.length)}/events`);

@@ -26,10 +26,15 @@ function diffClasses(lines: string[]): string[] {
   });
 }
 
+/** The version the diff of `attempt` is against, in words. */
+export function comparedWith(attempt: number): string {
+  return attempt === 1 ? 'the version the run started from' : `attempt ${attempt - 1}`;
+}
+
 /** What the viewer is showing, in words. */
 function title(attempt: number, file: string): string {
   if (file !== 'diff.patch') return `${file} of attempt ${attempt}`;
-  return `Code diff of attempt ${attempt}, compared with ${attempt === 1 ? 'the version the run started from' : `attempt ${attempt - 1}`}`;
+  return `Code diff of attempt ${attempt}, compared with ${comparedWith(attempt)}`;
 }
 
 /**

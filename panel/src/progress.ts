@@ -1,5 +1,5 @@
 import type { Attempt, CheckInfo, CheckStatus, RunEvent, Status } from './api.ts';
-import { formatElapsed } from './wording.ts';
+import { ACTIVE_STATUSES, formatElapsed, STAGE_LABEL } from './wording.ts';
 
 /**
  * Turns attempts and controller events into one step table per attempt and a comparison of the checks. It only
@@ -12,10 +12,16 @@ export type Cell = CheckStatus | 'checking' | '-';
 /** How a check moved between the two latest valid attempts with results. */
 export type Change = 'fixed' | 'broken' | 'still failing' | '=' | '-';
 
-/** One step of an attempt, in the order it happened. */
+/** The strength of each action: a row of one file is labelled with the strongest it saw. */
+const STRENGTH = { search: 0, read: 1, edit: 2 };
+
+/**
+ * One step of an attempt, in the order it first happened. An `action` row stands for every action on one path;
+ * `edits` are the numbers of its requested-edit records.
+ */
 export type StepRow =
   | { kind: 'executor'; key: string; state: 'working' | 'finished' | '-'; file: string | null }
-  | { kind: 'action'; key: string; action: 'read' | 'search' | 'edit'; path: string | null; edit: number | null }
+  | { kind: 'action'; key: string; action: 'read' | 'search' | 'edit'; path: string | null; edits: number[] }
   | { kind: 'check'; key: string; check: string; state: Cell; file: string | null };
 
 /** One attempt with its steps. */
@@ -31,6 +37,8 @@ export interface AttemptTable {
   files: string[];
   /** Whether the checker reported any result of this attempt. */
   hasResults: boolean;
+  /** What is working now; set only on the latest table of an active run. */
+  pending: string | null;
 }
 
 /** The checks of the two latest valid attempts with results, side by side. */
@@ -69,10 +77,11 @@ function changeOf(before: Cell, after: Cell): Change {
 }
 
 type CheckRow = Extract<StepRow, { kind: 'check' }>;
+type ActionRow = Extract<StepRow, { kind: 'action' }>;
 
 /**
  * Builds the step tables, the comparison and the reasons. A row exists only once its step has started; a later
- * result of the same check updates its row in place.
+ * result of the same check, or a later action on the same path, updates its row in place.
  *
  * @example
  * const progress = buildProgress({ attempts: run.attempts, events, checks: [{ id: 'build', file: 'checker/lib/server.mjs' }], status: run.status });
@@ -86,7 +95,7 @@ export function buildProgress({ attempts, events, checks, status }: ProgressInpu
   const steps = new Set(['executor-started', 'executor-activity', 'check-started', 'check-result']);
   const numbers = [...new Set([...attempts.map((a) => a.number), ...events.filter((e) => steps.has(e.type)).map(ofAttempt)])].sort((a, b) => a - b);
   const latest = numbers.at(-1);
-  const active = status === 'executing' || status === 'checking' || status === 'rejected';
+  const active = ACTIVE_STATUSES.has(status);
 
   const tables = numbers.map((number): AttemptTable => {
     const attempt = attempts.find((a) => a.number === number);
@@ -102,6 +111,7 @@ export function buildProgress({ attempts, events, checks, status }: ProgressInpu
       }
       return row;
     };
+    const fileRows = new Map<string, ActionRow>();
     let finished = false;
     for (const e of events) {
       if (ofAttempt(e) !== number) continue;
@@ -111,12 +121,16 @@ export function buildProgress({ attempts, events, checks, status }: ProgressInpu
       } else if (e.type === 'executor-finished') {
         finished = true;
       } else if (e.type === 'executor-activity') {
-        rows.push({
-          kind: 'action', key: `action-${e.seq}`,
-          action: d.action === 'edit' || d.action === 'search' ? d.action : 'read',
-          path: typeof d.path === 'string' ? d.path : null,
-          edit: typeof d.edit === 'number' ? d.edit : null,
-        });
+        const action = d.action === 'edit' || d.action === 'search' ? d.action : 'read';
+        const path = typeof d.path === 'string' ? d.path : null;
+        let row = path === null ? undefined : fileRows.get(path);
+        if (!row) {
+          row = { kind: 'action', key: `action-${e.seq}`, action, path, edits: [] };
+          rows.push(row);
+          if (path !== null) fileRows.set(path, row);
+        }
+        if (STRENGTH[action] > STRENGTH[row.action]) row.action = action;
+        if (typeof d.edit === 'number') row.edits.push(d.edit);
       } else if (e.type === 'check-started') {
         checkRow(String(d.check));
       } else if (e.type === 'check-result') {
@@ -150,6 +164,7 @@ export function buildProgress({ attempts, events, checks, status }: ProgressInpu
       hasDiff: Boolean(attempt?.sha),
       files,
       hasResults,
+      pending: active && number === latest ? STAGE_LABEL[status] : null,
     };
   });
 

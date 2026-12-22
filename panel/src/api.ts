@@ -173,7 +173,7 @@ export interface Client {
   decide(id: string, decision: 'accept' | 'decline'): Promise<Run>;
   /**
    * A read-only evidence file of one attempt as text (`task.md`, `feedback.md`, `report.md`, `report.json`,
-   * `checker.log`, `sha.txt`, `diff.patch`). Rejects with {@link ApiError} when it cannot be read.
+   * `checker.log`, `sha.txt`, `diff.patch`, `full.patch`). Rejects with {@link ApiError} when it cannot be read.
    *
    * @example
    * const diff = await client.getEvidence(run.id, 2, 'diff.patch');

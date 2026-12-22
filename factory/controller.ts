@@ -5,7 +5,7 @@ import { type Card, hashCard, parseCard, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
 import { appendEdit } from './core/edits.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
-import { attachGit, commitAttempt, componentChanged, detachGit, diffBetween, dirtyFiles, exportComponent, headSha, initWorkspaceRepo, type Workspace } from './core/git.ts';
+import { attachGit, commitAttempt, componentChanged, detachGit, diffBetween, fullDiffBetween, dirtyFiles, exportComponent, headSha, initWorkspaceRepo, type Workspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
 import { assertSupportedComponent, componentFolder, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
@@ -370,6 +370,8 @@ export class FactoryController {
           attempt.sha = commitAttempt(workspace, folder, number, id);
           writeFileSync(join(dir, 'sha.txt'), attempt.sha + '\n');
           writeFileSync(join(dir, 'diff.patch'), diffBetween(workspace, previousSha, attempt.sha));
+          // The run's repository is deleted when the run ends, so the whole changed files are kept now.
+          writeFileSync(join(dir, 'full.patch'), fullDiffBetween(workspace, previousSha, attempt.sha));
           saveAttempt();
           // Runs after the isolation verification, so a violation is reported even when nothing changed.
           unchanged = Boolean(card.instruction) && !componentChanged(workspace, folder, ctx.baselineSha, attempt.sha);

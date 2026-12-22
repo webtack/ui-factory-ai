@@ -684,6 +684,21 @@ describe('workspace and result', () => {
     expect(diff).not.toContain('checker/');
   });
 
+  it('records every line of a changed file, and compares a fix attempt with the one before', async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`);
+    const controller = setup(fakeChecker([1, 0]), (input) => {
+      const changed = [...lines];
+      changed[49] = `changed by attempt ${input.attempt}`;
+      writeFileSync(join(input.workspaceDir, 'src/button/long.txt'), changed.join('\n') + '\n');
+    });
+    const ended = await controller.start(await approved(controller));
+    const patch = (attempt: number, name: string): string => readFileSync(file(controller, ended.id, 'attempts', String(attempt), name), 'utf8');
+    for (const line of ['+line 1', '+changed by attempt 1', '+line 100']) expect(patch(1, 'full.patch').split('\n')).toContain(line);
+    const second = patch(2, 'full.patch').split('\n');
+    for (const line of [' line 1', '-changed by attempt 1', '+changed by attempt 2', ' line 100']) expect(second).toContain(line);
+    expect(patch(2, 'diff.patch').split('\n')).not.toContain(' line 1');
+  });
+
   it('still reads a run that was recorded with a branch', async () => {
     const { run: ended, controller } = await run(() => {});
     const record = file(controller, ended.id, 'run.json');

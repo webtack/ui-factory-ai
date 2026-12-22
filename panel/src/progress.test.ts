@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Check, CheckStatus, RunEvent } from './api.ts';
+import type { Check, CheckStatus, RunEvent, Status } from './api.ts';
 import { attempt, checkEvents } from './fake.ts';
 import { buildProgress, type AttemptTable } from './progress.ts';
 
@@ -42,10 +42,32 @@ describe('buildProgress', () => {
     const table = buildProgress({ ...input, status: 'checking' }).attempts[0];
     expect(rows(table)).toEqual(['executor finished', 'read a.ts', 'edit b.css', 'build passed', 'a checking']);
     expect(table.rows[0]).toMatchObject({ file: 'factory/executors/claude.ts' });
-    expect(table.rows[2]).toMatchObject({ edit: 1 });
+    expect(table.rows[2]).toMatchObject({ edits: [1] });
     expect(table.rows[3]).toMatchObject({ file: 'build.mjs' });
     expect(table.files).not.toContain('report.md');
     expect(rows(buildProgress({ ...input, status: 'stopped' }).attempts[0]).at(-1)).toBe('a -');
+  });
+
+  it('makes one row per path, at its first place and labelled with the strongest action', () => {
+    const act = (action: string, path: string | null, edit?: number, number = 1): [string, Record<string, unknown>] => ['executor-activity', { attempt: number, action, path, edit }];
+    const log = events(
+      act('search', 'a.ts'), act('read', 'a.ts'), act('read', 'b.ts'), act('edit', 'a.ts', 1), act('search', null), act('search', null),
+      act('edit', 'a.ts', 2), act('read', 'a.ts'), act('search', 'b.ts'), act('edit', 'a.ts', 1, 2),
+    );
+    const [first, second] = buildProgress({ attempts: [attempt(1), attempt(2)], events: log, checks: [], status: 'accepted' }).attempts;
+    expect(rows(first)).toEqual(['edit a.ts', 'read b.ts', 'search null', 'search null']);
+    expect(first.rows[0]).toMatchObject({ edits: [1, 2] });
+    expect(rows(second)).toEqual(['edit a.ts']);
+    expect(second.rows[0]).toMatchObject({ edits: [1] });
+  });
+
+  it('says what is working on the latest table of an active run only', () => {
+    const pending = (status: Status) => buildProgress({ attempts: [attempt(1), attempt(2)], events: [], checks: [], status }).attempts.map((t) => t.pending);
+    expect(pending('executing')).toEqual([null, 'Executor is writing the component']);
+    expect(pending('checking')).toEqual([null, 'Independent checker is running']);
+    expect(pending('rejected')).toEqual([null, 'Rejected by the checker, preparing a fix attempt']);
+    expect(pending('stopped')).toEqual([null, null]);
+    expect(pending('passed-awaiting-human')).toEqual([null, null]);
   });
 
   it('updates a row in place when the report corrects a result', () => {

@@ -30,7 +30,7 @@ class HttpError extends Error {
 const DEFAULT_PANEL_DIR = fileURLToPath(new URL('../panel/dist', import.meta.url));
 
 /** Attempt evidence files the panel may read (never executor logs, settings or isolation records). */
-const EVIDENCE_FILES = new Set(['report.md', 'report.json', 'diff.patch', 'checker.log', 'sha.txt', 'task.md', 'feedback.md']);
+const EVIDENCE_FILES = new Set(['report.md', 'report.json', 'diff.patch', 'full.patch', 'checker.log', 'sha.txt', 'task.md', 'feedback.md']);
 
 /** The evidence file a request names (`diff`, or `evidence/<name>`), if the panel may read it. */
 function evidenceFile(kind: string | undefined, name: string | undefined): string {

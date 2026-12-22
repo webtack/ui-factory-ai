@@ -57,10 +57,11 @@ function FileButton({ label, name, open, onOpen }: { label: string; name: string
 }
 
 /** The target of the code a row can open, or `null` when the row offers none. */
-function targetOf(row: StepRow, attempt: number): CodeTarget | null {
+function targetOf(row: StepRow, attempt: number, committed: boolean): CodeTarget | null {
   if (row.kind === 'executor') return { kind: 'executor', attempt };
   if (row.kind === 'check') return { kind: 'check', check: row.check };
-  return row.edit === null ? null : { kind: 'edit', attempt, edit: row.edit, path: row.path ?? '' };
+  // A file has a whole diff only once its attempt is committed.
+  return row.action === 'edit' && row.path !== null && committed ? { kind: 'edit', attempt, edits: row.edits, path: row.path } : null;
 }
 
 /** Props of {@link ProgressTable}. */
@@ -88,7 +89,7 @@ interface AttemptProps {
 
 /** One attempt: its verdict and duration, the numbered steps, its diff and evidence, and the opened file. */
 function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
-  const { number, rows, verdict, duration, hasDiff, files } = table;
+  const { number, rows, verdict, duration, hasDiff, files, pending } = table;
   const opener = (file: string, label: string) => (
     <button
       key={file}
@@ -102,11 +103,11 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
     </button>
   );
   const fileCell = (row: StepRow) => {
-    const next = targetOf(row, number);
+    const next = targetOf(row, number, hasDiff);
     const path = row.kind === 'action' ? row.path : row.file;
     const label = path ?? (row.kind === 'action' ? '-' : 'show code');
     if (!next) return label;
-    const subject = row.kind === 'check' ? row.check : row.kind === 'executor' ? 'the executor' : `edit ${row.edit}`;
+    const subject = row.kind === 'check' ? row.check : row.kind === 'executor' ? 'the executor' : 'the changes';
     return (
       <FileButton
         label={label}
@@ -145,6 +146,16 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
                 <td>{row.kind === 'check' ? <State state={row.state} /> : row.kind === 'executor' ? row.state : ''}</td>
               </tr>
             ))}
+            {pending && (
+              <tr className="loader">
+                <td colSpan={4}>
+                  <span className="working">
+                    <span className="spinner" aria-hidden="true" data-testid="loader" />
+                    {pending}
+                  </span>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -159,7 +170,8 @@ function Attempt({ table, load, open, onOpen, target, onCode }: AttemptProps) {
 
 /**
  * One step table per attempt, growing as the run goes on: the executor start, its file actions and every check,
- * each naming the responsible file, which opens its code in a drawer. Each table has the attempt's verdict,
+ * each naming the responsible file, which opens its code in a drawer. While the run is active the latest table
+ * ends with a loader row that says what is working. Each table has the attempt's verdict,
  * duration, code diff and evidence. Below them: the comparison of the checks of the two latest valid attempts,
  * then the reasons of the checks that failed or did not run.
  *
