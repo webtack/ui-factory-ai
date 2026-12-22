@@ -7,8 +7,10 @@ The panel is a small web page for the factory controller (see [factory.md](facto
 Requires Node.js 22.12 or newer and `npm install` (the panel is the npm workspace `panel/`).
 
 ```
-npm run factory -- serve --budget 5        # builds the panel, then starts the API, panel and preview server
+npm run factory -- serve        # builds the panel, then starts the API, panel and preview server
 ```
+
+This starts the factory with the `stub` executor, which needs no budget. For real runs use `npm run factory -- serve --executor claude --budget 5`; `claude` does not start without a budget.
 
 Then open <http://127.0.0.1:4177/>. `serve` builds the panel into `panel/dist` on every start, so no separate build step is needed; if the build fails, the server does not start. The controller serves that build at its root. The preview server listens on `127.0.0.1:4178` (`--preview-port` changes it). Both servers accept loopback hosts only.
 
@@ -68,7 +70,7 @@ Shows the verdict, the checks of the latest attempt with the status `passed`, `f
 
 ### Cost
 
-The Run and Result screens list what each attempt cost and the total next to the run budget, for example:
+The Run and Result screens list what each attempt cost and the total next to the run budget (a run without one, as with the `stub`, shows no budget), for example:
 
 ```
 Cost (estimate)

@@ -47,7 +47,7 @@ Demo OK: the defect was rejected for focus-reachable and the corrected version p
 
 Exit code: `0` the demo behaved as specified, `1` it did not (the problems are printed), `2` it could not run (dirty tree, missing branch, no browser).
 
-Options: `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--evidence <dir>` (default `evidence`), `--runs <dir>` (default `runs`), `--budget <usd>` (default `5`; the stub calls no model, so nothing is spent).
+Options: `--repo <dir>` (default `.`), `--defect-ref <ref>` (default `demo/defect`), `--evidence <dir>` (default `evidence`), `--runs <dir>` (default `runs`), `--budget <usd>` (accepted and ignored: the demo uses the stub, which calls no model, so the recorded budget is `0`).
 
 Each run overwrites the `evidence/` directory with the new run, which leaves the working tree changed. To run the demo again, first discard or commit that change (`git restore evidence && git clean -fd evidence`). The full run record also stays in the git-ignored `runs/`.
 

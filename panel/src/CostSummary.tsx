@@ -11,20 +11,25 @@ function attemptCost(attempt: Attempt, running: boolean): string {
   return running ? 'unknown until the executor finishes' : 'unknown';
 }
 
-/** The total next to the budget: "at least" while any attempt's cost is unknown. */
-function total(attempts: Attempt[], budget: string): string {
-  if (attempts.length === 0) return `No attempt yet (budget ${budget}).`;
-  if (attempts.every((a) => a.usage?.status === 'no-model')) return `No model was called (budget ${budget}).`;
+/**
+ * The total next to the budget: "at least" while any attempt's cost is unknown. A run with a budget of
+ * zero (the stub) has no budget to name.
+ */
+function total(attempts: Attempt[], budgetUsd: number): string {
+  const budget = budgetUsd > 0 ? usd(budgetUsd) : null;
+  const note = budget ? ` (budget ${budget})` : '';
+  if (attempts.length === 0) return `No attempt yet${note}.`;
+  if (attempts.every((a) => a.usage?.status === 'no-model')) return `No model was called${note}.`;
   const reported = attempts.flatMap((a) => (a.usage?.status === 'reported' ? [a.usage.costUsd] : []));
-  if (reported.length === 0) return `Total: unknown (budget ${budget}).`;
+  if (reported.length === 0) return `Total: unknown${note}.`;
   const sum = usd(reported.reduce((x, y) => x + y, 0));
   const unknown = attempts.some((a) => !a.usage || a.usage.status === 'unknown');
-  return `Total: ${unknown ? 'at least' : 'about'} ${sum} of the ${budget} budget.`;
+  return `Total: ${unknown ? 'at least' : 'about'} ${sum}${budget ? ` of the ${budget} budget` : ''}.`;
 }
 
 /**
- * What the run's attempts cost, per attempt and in total next to the run budget. The amounts are the
- * executor's own estimate and are marked as one.
+ * What the run's attempts cost, per attempt and in total, next to the run budget when the run has one.
+ * The amounts are the executor's own estimate and are marked as one.
  *
  * @example
  * <CostSummary run={run} />
@@ -40,7 +45,7 @@ export function CostSummary({ run }: { run: Run }) {
           {attempts.map((a) => <li key={a.number}>Attempt {a.number}: {attemptCost(a, run.status === 'executing' && a.number === latest)}</li>)}
         </ul>
       )}
-      <p data-testid="cost-total">{total(attempts, usd(run.limits.budgetUsd))}</p>
+      <p data-testid="cost-total">{total(attempts, run.limits.budgetUsd)}</p>
       <p>The amounts are the executor's estimate at list prices, not a bill.</p>
     </>
   );

@@ -4,7 +4,10 @@ import { existsSync, rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createFixtureRepo } from './isolation/fixture.ts';
 
-const run = (...args: string[]) => spawnSync('node', ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'factory/cli.ts', ...args], { encoding: 'utf8' });
+// A budget inherited from the developer's shell would hide a missing --budget.
+const env = { ...process.env };
+delete env.FACTORY_BUDGET_USD;
+const run = (...args: string[]) => spawnSync('node', ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'factory/cli.ts', ...args], { encoding: 'utf8', env });
 
 describe('factory CLI usage', () => {
   it('no longer requires --checker-digest and takes no order or card', () => {
@@ -30,6 +33,23 @@ describe('factory CLI usage', () => {
     expect(run('nonsense').stderr).toContain('--component <id>');
     expect(run('nonsense').stderr).toContain('--instruction <text>');
     expect(run('nonsense').stderr).not.toContain('--params');
+  });
+
+  it('requires a budget with the claude executor only', () => {
+    const claude = run('run', '--executor', 'claude');
+    expect(claude.status).toBe(2);
+    expect(claude.stderr).toContain('budgetUsd');
+
+    const repo = createFixtureRepo();
+    try {
+      // The unsupported component is refused after the configuration was accepted, so no run starts.
+      const stub = run('run', '--component', 'modal', '--repo', repo.dir, '--runs', `${repo.dir}/runs-out`);
+      expect(stub.stderr).toContain('Unsupported component "modal"');
+      expect(stub.stderr).not.toContain('budgetUsd');
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+    expect(run('nonsense').stderr).toContain('[--budget <usd>]');
   });
 
   it('refuses an instruction with the default stub executor and creates no run', () => {

@@ -12,7 +12,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | Approval gate | A human approves one card version by its hash; editing the card voids the approval. | `factory/core/approval.ts`, `factory/core/approval.test.ts`, `evidence/approval.json` |
 | Independent checker | A Playwright and axe-core run on a built page; exact counter values, Tab focus, Enter/Space, disabled state, form safety. | `checker/`, [docs/checker.md](docs/checker.md), `openspec/specs/acceptance-checker/spec.md` |
 | Isolation by snapshot and hash | The checker is exported read-only from a pinned commit, hashed, verified before and after the executor; a human-approved digest is a separate input. | `factory/isolation/`, `factory/isolation/tamper.test.ts`, [docs/isolation.md](docs/isolation.md), `evidence/defective/isolation-record.json` |
-| Controller and limits | A state machine decides transitions; the initial attempt plus two fixes, a per-run budget, a stop action; "done" from the executor changes nothing. | `factory/core/states.ts`, `factory/controller.ts`, `factory/controller.test.ts`, [docs/factory.md](docs/factory.md) |
+| Controller and limits | A state machine decides transitions; the initial attempt plus two fixes, a per-run budget for the `claude` executor, a stop action; "done" from the executor changes nothing. | `factory/core/states.ts`, `factory/controller.ts`, `factory/controller.test.ts`, [docs/factory.md](docs/factory.md) |
 | Evidence tied to SHA | The controller (not the executor) commits each attempt; the report SHA must equal the commit SHA. | `evidence/INDEX.md`, `evidence/*/sha.txt`, `evidence/*/report/report.json` |
 | Human acceptance | A passing run ends as `passed-awaiting-human`; acceptance is a separate explicit action. | `factory/controller.ts`, [docs/factory.md](docs/factory.md), `evidence/run.json` |
 
@@ -41,7 +41,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | --- | --- | --- |
 | 3.1 A controller determines transitions | 2 | `factory/core/states.test.ts` ("rejects every transition that is not in the legal list", "does not let approved go straight to accepted"). In `evidence/run.json` attempt 1 the executor exited `0` yet the status was `rejected`. |
 | 3.2 Cheap checks go first | 1 | The checker builds first; when the build fails, the browser checks are `not-run` (`checker/lib/main.mjs`). There is no paid reviewer to protect, and format and type checks are not part of the checker. |
-| 3.3 Limit time, attempts and budget | 1 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required, split over attempts. Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). **There is no time limit** (see Limits). |
+| 3.3 Limit time, attempts and budget | 1 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). **There is no time limit** (see Limits). |
 
 ## 4. Verification
 

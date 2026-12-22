@@ -9,7 +9,7 @@ npm install && npx playwright install chromium
 git fetch origin demo/defect:demo/defect   # only needed in a clone that lacks the branch
 git status --short                          # must be clean
 npm run demo                                # rewrites evidence/; discard afterwards with: git restore evidence && git clean -fd evidence
-npm run factory -- serve --budget 5         # the panel on http://127.0.0.1:4177/ (for the working component, step 5 uses npm run dev)
+npm run factory -- serve                    # the panel on http://127.0.0.1:4177/ (for the working component, step 5 uses npm run dev)
 ```
 
 Have open: `docs/project-card.md`, `docs/isolation.md`, a terminal, `evidence/INDEX.md`, the demo page at `http://localhost:5173/` (`npm run dev`).

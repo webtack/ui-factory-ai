@@ -442,8 +442,8 @@ describe('executor cost', () => {
   const spent = (costUsd: number) => ({ status: 'reported' as const, costUsd });
   const total = () => screen.getByTestId('cost-total').textContent;
   const lines = () => within(screen.getByRole('list', { name: 'Cost (estimate)' })).getAllByRole('listitem').map((li) => li.textContent);
-  const run = (attempts: ReturnType<typeof attempt>[], status: Status = 'passed-awaiting-human') =>
-    open(fakeServer(status, { run: { attempts, limits: { maxFixAttempts: 2, budgetUsd: 1 } } }));
+  const run = (attempts: ReturnType<typeof attempt>[], status: Status = 'passed-awaiting-human', budgetUsd = 1) =>
+    open(fakeServer(status, { run: { attempts, limits: { maxFixAttempts: 2, budgetUsd } } }));
 
   it('shows each reported cost and the total next to the budget, marked as an estimate', async () => {
     await run([attempt(1, sha, 'failed', spent(0.1)), attempt(2, sha, 'passed', spent(0.2))]);
@@ -468,6 +468,11 @@ describe('executor cost', () => {
     await run([attempt(1, sha, 'passed', { status: 'no-model' })]);
     expect(lines()).toEqual(['Attempt 1: no model was called']);
     expect(total()).toBe('No model was called (budget $1.00).');
+  });
+
+  it('names no budget for a run without one', async () => {
+    await run([attempt(1, sha, 'passed', { status: 'no-model' })], 'passed-awaiting-human', 0);
+    expect(total()).toBe('No model was called.');
   });
 
   it('is shown on the run screen while the next attempt is still working', async () => {

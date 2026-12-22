@@ -26,7 +26,7 @@ export interface DemoOptions {
   evidenceDir: string;
   /** Ref of the defective version. */
   defectRef: string;
-  /** Run budget in US dollars; the stub calls no model, so nothing is spent. */
+  /** Accepted for compatibility and ignored: the demo uses the stub, whose runs record a budget of `0`. */
   budgetUsd: number;
   /** Replaces the controller's dependencies; tests use it to fake the browser checker. */
   deps?: ControllerDeps;

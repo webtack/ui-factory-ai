@@ -10,16 +10,18 @@ import { FactoryController } from './controller.ts';
 import { parseCard } from './core/card.ts';
 
 const USAGE = `Usage:
-  factory run [--component <id>] [--instruction <text>] [--checker-digest <hash>] --budget <usd> [--yes] [options]
+  factory run [--component <id>] [--instruction <text>] [--checker-digest <hash>] [--budget <usd>] [--yes] [options]
       Create a run from a component and an instruction, show the card, ask for approval (or --yes), execute, check, and print the result.
   factory decide <run-id> accept|decline [options]
       Record the human decision on a run whose checks passed.
   factory status <run-id> [options]
-  factory serve --budget <usd> [options]
+  factory serve [--budget <usd>] [options]
       Build the panel, then start the local API and the panel on 127.0.0.1 (default port 4177).
 
 Options:
   --executor stub|claude   Executor (default stub: no model call, so it takes no instruction).
+  --budget <usd>           Spending limit of one run (or FACTORY_BUDGET_USD). Required with --executor claude
+                           only; the stub spends nothing and ignores it.
   --max-fix <n>            Fix attempts after the first failed check (default 2).
   --repo <dir>             Checkout to run from (default .).
   --runs <dir>             Evidence directory (default runs).
@@ -74,7 +76,8 @@ async function main(argv: string[]): Promise<number> {
   }
   let config: FactoryConfig;
   try {
-    // Only commands that start work need a real budget; reading and deciding never spend anything.
+    // Only work with the claude executor needs a real budget (loadConfig ignores it for the stub); reading
+    // and deciding never spend anything, so they get a placeholder.
     const budget = values.budget ?? process.env.FACTORY_BUDGET_USD ?? (command === 'decide' || command === 'status' ? '1' : undefined);
     config = loadConfig({
       budgetUsd: budget === undefined ? undefined : Number(budget),

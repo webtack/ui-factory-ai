@@ -4,11 +4,11 @@ The controller (`factory/`) runs the pipeline: an approved requirement card goes
 
 ## Configuration
 
-Configuration is validated by `loadConfig` (`factory/config.ts`). Only `budgetUsd` is required; a run without a budget is refused.
+Configuration is validated by `loadConfig` (`factory/config.ts`). Nothing is required with the default `stub` executor. The `claude` executor requires `budgetUsd`; without a budget it is refused.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `budgetUsd` | none (required) | Spending limit of one run, in US dollars. |
+| `budgetUsd` | none; required with `claude` | Spending limit of one run, in US dollars (`--budget` or `FACTORY_BUDGET_USD`). With `stub`, which spends nothing, any value is ignored and the run records `0`. |
 | `maxFixAttempts` | `2` | Fix attempts after the first failed check: the initial attempt plus two fixes, then the run is handed to a human. |
 | `executor` | `stub` | `stub` (deterministic, no model call) or `claude` (`claude -p`). |
 | `repoRoot` | `.` | Checkout the runs are created from. It must have no uncommitted changes. |
@@ -18,7 +18,7 @@ Configuration is validated by `loadConfig` (`factory/config.ts`). Only `budgetUs
 | `claudeBin` | `claude` | Claude Code executable. |
 | `executorEnvAllow` | `[]` | Extra environment variable names passed to the executor. It is set in code that calls `loadConfig`; the CLI has no option for it. The `claude` executor's login token is passed without it (see [Login](#login)). |
 
-A run is bounded only by the attempt limit and the budget. There is no wall-clock limit; a human can stop a run at any time.
+A run is bounded only by the attempt limit and, with `claude`, the budget. There is no wall-clock limit; a human can stop a run at any time.
 
 ## Statuses
 
@@ -42,7 +42,7 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
 3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and builds a temporary workspace from it (see [Workspace](#workspace)).
 4. **Attempts.** Each attempt runs the executor in the workspace, then the **controller** restores everything outside the component folder, commits the result in the run's own temporary repository (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
-5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
+5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. A `claude` run budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
    **Nothing changed.** When the card has an instruction and nothing in the component folder differs from the base commit except its `README.md`, there is nothing to check: the checker does not run, no further attempt starts and the run ends as `handed-to-human` with the note `The executor changed nothing in the component (exit code 1), so the instruction was not carried out and no check was run.` The attempt keeps its log and diff, has no report and no verdict (the CLI prints `not checked`). An isolation violation is still reported first. A card without an instruction is checked as it is.
 7. **Verification of the report.** The SHA inside `report.json` must equal the attempt's commit SHA; otherwise the attempt is marked `invalid` and cannot pass.
@@ -190,7 +190,7 @@ The instruction reaches only the executor: the task text (`attempts/<n>/task.md`
 The stub executor changes nothing, so the real checker verifies the base commit (and the run's `component/` is the component as committed):
 
 ```
-npm run factory -- run --budget 5 --yes
+npm run factory -- run --yes
 ```
 
 The digest is computed from `HEAD`. To use a digest you approved, add `--checker-digest <digest>`. `--component <id>` (default `button`) names the component and `--instruction <text>` the instruction, which needs `--executor claude`. After a passed run with an instruction the CLI prints that no automated check verified it.
@@ -202,7 +202,7 @@ npm run factory -- status <run-id>
 npm run factory -- decide <run-id> accept      # or decline
 ```
 
-Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any other final status (rejected and handed over, environment error, isolation violation, stopped), `2` refused (dirty tree, digest mismatch, no budget, usage error).
+Exit code of `run`: `0` checks passed and a human decision is awaited, `1` any other final status (rejected and handed over, environment error, isolation violation, stopped), `2` refused (dirty tree, digest mismatch, no budget with `claude`, usage error).
 
 ## Running a real run
 
@@ -232,7 +232,7 @@ The environment wins over the settings, and nothing else is read from that file.
 
 ## Local API
 
-`npm run factory -- serve --budget 5` builds the panel, then starts the API and the [panel](panel.md) on `127.0.0.1:4177` (and the preview server on `4178`) (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
+`npm run factory -- serve` (add `--executor claude --budget 5` for real runs) builds the panel, then starts the API and the [panel](panel.md) on `127.0.0.1:4177` (and the preview server on `4178`) (loopback only; requests with a non-loopback `Host` or `Origin` are refused).
 
 | Endpoint | Purpose |
 | --- | --- |

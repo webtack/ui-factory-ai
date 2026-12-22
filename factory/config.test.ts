@@ -3,12 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 
 describe('loadConfig', () => {
-  it('refuses a missing budget', () => {
-    expect(() => loadConfig({})).toThrow(/budgetUsd/);
-    expect(() => loadConfig(undefined)).toThrow(/budgetUsd/);
+  it('refuses the claude executor without a budget', () => {
+    expect(() => loadConfig({ executor: 'claude' })).toThrow(/budgetUsd/);
   });
-  it('refuses a non-positive budget', () => {
-    expect(() => loadConfig({ budgetUsd: 0 })).toThrow(/budgetUsd/);
+  it('refuses a non-positive or invalid budget for claude', () => {
+    for (const budgetUsd of [0, -1, Number.NaN]) {
+      expect(() => loadConfig({ executor: 'claude', budgetUsd })).toThrow(/budgetUsd/);
+    }
+  });
+  it('keeps the budget of the claude executor', () => {
+    expect(loadConfig({ executor: 'claude', budgetUsd: 5 }).budgetUsd).toBe(5);
+  });
+  it('needs no budget for the stub, named or not, and records zero', () => {
+    for (const raw of [undefined, {}, { executor: 'stub' }]) expect(loadConfig(raw).budgetUsd).toBe(0);
+  });
+  it('ignores any budget given to the stub, valid or not', () => {
+    for (const budgetUsd of [5, 0, -1, Number.NaN, 'x']) {
+      expect(loadConfig({ budgetUsd }).budgetUsd).toBe(0);
+      expect(loadConfig({ executor: 'stub', budgetUsd }).budgetUsd).toBe(0);
+    }
   });
   it('applies defaults: two fix attempts, stub executor, loopback host', () => {
     const c = loadConfig({ budgetUsd: 5 });

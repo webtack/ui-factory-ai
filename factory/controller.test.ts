@@ -263,7 +263,7 @@ describe('executor failures and budget', () => {
   });
 
   it('gives each attempt an equal share of the run budget', () => {
-    const controller = setup(fakeChecker([0]));
+    const controller = setup(fakeChecker([0]), undefined, { executor: 'claude' });
     expect(controller.attemptBudget()).toBe(2); // 6 USD over 1 + 2 attempts
     expect(controller.attemptBudget() * 3).toBeLessThanOrEqual(6);
   });

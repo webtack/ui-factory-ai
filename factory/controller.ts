@@ -84,7 +84,7 @@ export class FactoryController {
    * The configured executor and whether it can follow an instruction: `claude` can, `stub` cannot.
    *
    * @example
-   * new FactoryController(loadConfig({ budgetUsd: 5 })).executorSetup; // { name: 'stub', followsInstructions: false }
+   * new FactoryController(loadConfig({})).executorSetup; // { name: 'stub', followsInstructions: false }
    */
   get executorSetup(): ExecutorSetup {
     return this.deps.executorSetup ?? { name: this.config.executor, followsInstructions: this.config.executor === 'claude' };
@@ -190,7 +190,10 @@ export class FactoryController {
     return this.store.apply(id, 'stop');
   }
 
-  /** Per-attempt budget: the run budget split evenly over the maximum number of attempts. */
+  /**
+   * Per-attempt budget: the run budget split evenly over the maximum number of attempts. It is `0` with
+   * the `stub` executor, which spends nothing.
+   */
   attemptBudget(): number {
     return Number((this.config.budgetUsd / (1 + this.config.maxFixAttempts)).toFixed(4));
   }
@@ -208,7 +211,7 @@ export class FactoryController {
   async start(id: string): Promise<RunRecord> {
     const run = this.store.read(id);
     if (run.status !== 'approved') throw new Error(`Run ${id} is "${run.status}", not "approved"; it cannot start.`);
-    if (!(this.config.budgetUsd > 0)) throw new Error('Refused: no budget limit is configured.');
+    if (this.config.executor === 'claude' && !(this.config.budgetUsd > 0)) throw new Error('Refused: no budget limit is configured.');
     if (this.active) throw new Error(`Run ${this.active.id} is already in progress; one run at a time.`);
     const refuse = (message: string): never => {
       this.store.log(id, 'start-refused', { reason: message });

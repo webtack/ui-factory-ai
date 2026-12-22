@@ -4,13 +4,14 @@ import { z } from 'zod';
 /**
  * Controller configuration.
  *
- * A run is bounded only by `maxFixAttempts` and `budgetUsd`; there is deliberately no wall-clock limit
- * (owner decision, see the `factory-run-control` spec). `budgetUsd` has no default: a run without a
- * budget is refused.
+ * A run is bounded only by `maxFixAttempts` and, with the `claude` executor, `budgetUsd`; there is
+ * deliberately no wall-clock limit (owner decision, see the `factory-run-control` spec). With `claude`
+ * `budgetUsd` has no default: a run without a budget is refused. The `stub` executor spends nothing, so
+ * its budget is always `0`.
  */
 const ConfigSchema = z.object({
-  /** Spending limit for one run, in US dollars. Required, must be positive. */
-  budgetUsd: z.number({ error: 'budgetUsd is required: a run cannot start without a budget limit' }).positive(),
+  /** Spending limit for one run, in US dollars. Required and positive for `claude`; `0` for `stub`. */
+  budgetUsd: z.number({ error: 'budgetUsd is required: the claude executor cannot run without a budget limit' }).min(0),
   /** Fix attempts allowed after the first failed check (initial attempt + this many fixes). */
   maxFixAttempts: z.number().int().min(0).default(2),
   /** `stub` is deterministic and calls no model; `claude` runs `claude -p`. */
@@ -28,6 +29,10 @@ const ConfigSchema = z.object({
   claudeBin: z.string().default('claude'),
   /** Extra environment variable names passed to the executor (for example the model credential). */
   executorEnvAllow: z.array(z.string()).default([]),
+}).superRefine((config, context) => {
+  if (config.executor === 'claude' && config.budgetUsd === 0) {
+    context.addIssue({ code: 'custom', path: ['budgetUsd'], message: 'must be greater than 0 with the claude executor' });
+  }
 });
 
 /** Validated configuration with defaults and absolute paths applied. */
@@ -37,15 +42,25 @@ export type FactoryConfig = z.infer<typeof ConfigSchema>;
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
 
 /**
+ * With the `stub` executor (also the default) replaces any supplied budget, even an invalid one, with `0`
+ * before validation.
+ */
+function ignoreStubBudget(raw: unknown): unknown {
+  const input = (raw ?? {}) as { executor?: unknown };
+  return typeof input === 'object' && (input.executor ?? 'stub') === 'stub' ? { ...input, budgetUsd: 0 } : input;
+}
+
+/**
  * Validates raw configuration and resolves paths.
  *
- * @throws {Error} when `budgetUsd` is missing or invalid, or `host` is not a loopback address.
+ * @throws {Error} when `executor` is `claude` and `budgetUsd` is missing or not positive, when another
+ * value is invalid, or when `host` is not a loopback address.
  * @example
- * const config = loadConfig({ budgetUsd: 5 });
- * config.maxFixAttempts; // 2
+ * loadConfig({}).budgetUsd;                                        // 0: the stub spends nothing
+ * loadConfig({ executor: 'claude', budgetUsd: 5 }).maxFixAttempts; // 2
  */
 export function loadConfig(raw: unknown): FactoryConfig {
-  const parsed = ConfigSchema.safeParse(raw ?? {});
+  const parsed = ConfigSchema.safeParse(ignoreStubBudget(raw));
   if (!parsed.success) {
     throw new Error(`Invalid factory configuration: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'config'}: ${i.message}`).join('; ')}`);
   }
