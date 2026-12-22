@@ -1,6 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { ExecutorPolicy } from '../isolation/policy.ts';
+import { createStreamReader } from './claude-stream.ts';
 import { contractEnv, type Executor, type ExecutorInput, type ExecutorResult } from './types.ts';
 
 /** Settings of the Claude Code adapter. */
@@ -23,6 +24,9 @@ export interface ClaudeCommand {
 /** The only tools the executor gets: reading, searching and editing files, none that runs code. */
 export const EXECUTOR_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep'] as const;
 
+/** Name of the raw output file, next to the attempt's log. */
+export const STREAM_FILE = 'executor.stream.jsonl';
+
 /** Builds the prompt: the task, plus the failing check ids and reasons on a fix attempt. */
 export function buildPrompt(input: Pick<ExecutorInput, 'task' | 'feedback' | 'attempt'>): string {
   const parts = [
@@ -42,7 +46,8 @@ export function buildPrompt(input: Pick<ExecutorInput, 'task' | 'feedback' | 'at
  *
  * Flags were checked against `claude --help` (2.1.355): `-p/--print`, `--settings <file>`,
  * `--max-budget-usd <amount>`, `--no-session-persistence`, `--setting-sources`, `--tools`, `--strict-mcp-config`,
- * `--permission-mode` and `--permission-prompts`. The executor gets {@link EXECUTOR_TOOLS} only, so it can run no
+ * `--permission-mode` and `--permission-prompts`. The output is `--output-format stream-json`, which the CLI
+ * accepts with `-p` only together with `--verbose`. The executor gets {@link EXECUTOR_TOOLS} only, so it can run no
  * command, and no MCP server is loaded. The environment is exactly `policy.env` (a scrubbed allow-list plus what
  * the factory sets) plus the command contract variables. Because that sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, the CLI
  * (2.1.355) forces the permission mode to `default`; the allow rules of the settings file then permit the edits.
@@ -71,6 +76,9 @@ export function buildClaudeCommand(options: ClaudeExecutorOptions, input: Execut
       '--max-budget-usd',
       String(input.budgetUsd),
       '--no-session-persistence',
+      '--output-format',
+      'stream-json',
+      '--verbose',
     ],
     env: { ...options.policy.env, ...contractEnv(input) },
   };
@@ -79,6 +87,9 @@ export function buildClaudeCommand(options: ClaudeExecutorOptions, input: Execut
 /**
  * Executor that runs Claude Code headlessly inside the isolated workspace, restricted by the
  * `checker-isolation` policy (sandbox on, writes limited to the workspace, checker and runs denied).
+ *
+ * Next to `input.logFile` it writes the raw streamed output to {@link STREAM_FILE}; that file holds file
+ * contents and is not served by the API. The log itself gets stderr and the final answer text.
  */
 export class ClaudeExecutor implements Executor {
   readonly name = 'claude';
@@ -92,7 +103,21 @@ export class ClaudeExecutor implements Executor {
     mkdirSync(dirname(this.options.settingsFile), { recursive: true });
     writeFileSync(this.options.settingsFile, JSON.stringify(this.options.policy.settings, null, 2) + '\n');
     const cmd = buildClaudeCommand(this.options, input);
-    const result = await input.processes.run({ ...cmd, cwd: input.workspaceDir, logFile: input.logFile });
-    return { exitCode: result.exitCode, spawnError: result.spawnError };
+    const streamFile = join(dirname(input.logFile), STREAM_FILE);
+    mkdirSync(dirname(streamFile), { recursive: true });
+    writeFileSync(streamFile, '');
+    const reader = createStreamReader(input.workspaceDir, input.onActivity);
+    const result = await input.processes.run({
+      ...cmd,
+      cwd: input.workspaceDir,
+      logFile: input.logFile,
+      onStdoutLine: (line) => {
+        appendFileSync(streamFile, `${line}\n`);
+        reader.line(line);
+      },
+    });
+    const { usage, answer } = reader.summary();
+    if (answer) appendFileSync(input.logFile, `${answer}\n`);
+    return { exitCode: result.exitCode, spawnError: result.spawnError, usage };
   }
 }

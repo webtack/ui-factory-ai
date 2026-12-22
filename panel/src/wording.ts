@@ -37,6 +37,17 @@ export function screenFor(status: Status | null): 'order' | 'run' | 'result' {
   return ACTIVE_STATUSES.has(status) ? 'run' : 'result';
 }
 
+/**
+ * A duration as a person reads it.
+ *
+ * @example
+ * formatElapsed(65_000); // "1 min 5 s"
+ */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
 const text = (value: unknown): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 /**
@@ -53,6 +64,11 @@ export function describeEvent(event: RunEvent): string {
     case 'run-started': return 'Run started';
     case 'status': return `Stage: ${STAGE_LABEL[d.status as Status] ?? text(d.status)}${d.attempt ? ` (attempt ${text(d.attempt)})` : ''}`;
     case 'executor-started': return `Attempt ${text(d.attempt)}: executor started`;
+    case 'executor-activity': {
+      const verb = d.action === 'edit' ? 'edits' : d.action === 'search' ? 'searches' : 'reads';
+      const target = d.path === '.' ? 'the workspace' : text(d.path) || (d.action === 'search' ? 'files' : 'a file outside the workspace');
+      return `Attempt ${text(d.attempt)}: executor ${verb} ${target}`;
+    }
     case 'executor-finished': return `Attempt ${text(d.attempt)}: executor finished`;
     case 'check-result': return `${text(d.check)} ${CHECK_LABEL[d.status as CheckStatus] ?? text(d.status)}${d.reason ? ` (${text(d.reason)})` : ''}`;
     case 'preview-ready': return `Attempt ${text(d.attempt)}: preview is ready`;

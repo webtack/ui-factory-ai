@@ -22,7 +22,7 @@ describe('Claude Code executor dry run (no model is called)', () => {
   it('builds a headless command with the policy settings file and the budget', () => {
     expect(cmd.command).toBe('claude');
     expect(cmd.args[0]).toBe('-p');
-    expect(cmd.args).toEqual(expect.arrayContaining(['--settings', '/runs/r/attempts/2/settings.json', '--max-budget-usd', '2', '--no-session-persistence']));
+    expect(cmd.args).toEqual(expect.arrayContaining(['--settings', '/runs/r/attempts/2/settings.json', '--max-budget-usd', '2', '--no-session-persistence', '--output-format', 'stream-json', '--verbose']));
   });
 
   it('can read and edit files only: no shell, no MCP server, nobody to answer a prompt', () => {

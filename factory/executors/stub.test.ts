@@ -22,7 +22,7 @@ function input(task: string): ExecutorInput {
 
 describe('stub executor', () => {
   it('leaves the workspace unchanged without a script, whatever the task says', async () => {
-    expect(await new StubExecutor().run(input('Instruction:\n\nLabel it Pay'))).toEqual({ exitCode: 0, spawnError: null });
+    expect(await new StubExecutor().run(input('Instruction:\n\nLabel it Pay'))).toEqual({ exitCode: 0, spawnError: null, usage: { status: 'no-model' } });
     expect(readFileSync(join(dir, 'label.txt'), 'utf8')).toBe('original');
     expect(readFileSync(join(dir, 'executor.log'), 'utf8')).toContain('no model is called');
   });

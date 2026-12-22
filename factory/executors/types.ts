@@ -26,13 +26,40 @@ export interface ExecutorInput {
   processes: ProcessTracker;
   /** Per-run budget in US dollars. */
   budgetUsd: number;
+  /** Called for each file action while the executor works, by executors that report their actions. */
+  onActivity?: (activity: ExecutorActivity) => void;
 }
+
+/** One file action of a working executor. It carries no agent message and no file content. */
+export interface ExecutorActivity {
+  action: 'read' | 'search' | 'edit';
+  /** Path relative to the workspace (`.` is the workspace itself); `null` when none was named or it is outside. */
+  path: string | null;
+}
+
+/** Token counts an executor reported; `null` where it gave none. */
+export interface TokenUsage {
+  input: number | null;
+  output: number | null;
+  cacheRead: number | null;
+  cacheWrite: number | null;
+}
+
+/**
+ * What an attempt spent, as the executor reported it. `costUsd` is the CLI's estimate, not a bill.
+ * `unknown` means a model may have been called but nothing was reported; it is never recorded as zero.
+ */
+export type ExecutorUsage =
+  | { status: 'reported'; costUsd: number; tokens: TokenUsage }
+  | { status: 'unknown' }
+  | { status: 'no-model' };
 
 /** What an executor reports about itself. It is a log line, not evidence of correctness. */
 export interface ExecutorResult {
   exitCode: number | null;
   /** Set when the executor could not be started; the run becomes `environment-error`. */
   spawnError: string | null;
+  usage: ExecutorUsage;
 }
 
 /** Which executor the factory is set up with, and whether it can act on a card's instruction. */

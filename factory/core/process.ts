@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { Readable } from 'node:stream';
 
 /** Result of a finished process. `exitCode` is `null` when it was ended by a signal. */
 export interface ProcessResult {
@@ -18,8 +19,14 @@ export interface ProcessSpec {
   cwd: string;
   /** Complete environment; nothing is inherited implicitly. */
   env: Record<string, string>;
-  /** Combined stdout and stderr are written here. */
+  /** Combined stdout and stderr are written here (stderr only when `onStdoutLine` is given). */
   logFile: string;
+  /**
+   * Receives stdout line by line, without the newline, while the process runs. Stdout then goes to this
+   * callback instead of `logFile`. An unterminated last line is delivered when the output ends. A callback
+   * that throws loses that line only.
+   */
+  onStdoutLine?: (line: string) => void;
 }
 
 /**
@@ -30,6 +37,7 @@ export interface ProcessSpec {
  * @example
  * const tracker = new ProcessTracker();
  * const result = await tracker.run({ command: 'node', args: ['-v'], cwd: '.', env: {}, logFile: 'out.log' });
+ * await tracker.run({ command: 'node', args: ['-v'], cwd: '.', env: {}, logFile: 'err.log', onStdoutLine: (line) => console.log(line) });
  * tracker.stopAll();
  */
 export class ProcessTracker {
@@ -44,7 +52,8 @@ export class ProcessTracker {
       const log = createWriteStream(spec.logFile, { flags: 'a' });
       const child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: spec.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
       this.live.add(child);
-      child.stdout?.pipe(log, { end: false });
+      if (spec.onStdoutLine && child.stdout) readLines(child.stdout, spec.onStdoutLine);
+      else child.stdout?.pipe(log, { end: false });
       child.stderr?.pipe(log, { end: false });
       let settled = false;
       const done = (result: ProcessResult): void => {
@@ -73,6 +82,27 @@ export class ProcessTracker {
       setTimeout(() => kill(pid, 'SIGKILL'), 2000).unref();
     }
   }
+}
+
+/** Splits a stream into lines and hands each one to `onLine`. */
+function readLines(stream: Readable, onLine: (line: string) => void): void {
+  let rest = '';
+  const emit = (line: string): void => {
+    try {
+      onLine(line);
+    } catch {
+      // A broken consumer must not end the factory process.
+    }
+  };
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk: string) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop() ?? '';
+    lines.forEach(emit);
+  });
+  stream.on('end', () => {
+    if (rest) emit(rest);
+  });
 }
 
 /** Signals a whole process group; a group that is already gone is not an error. */

@@ -92,9 +92,27 @@ The files are the ones the checks ran on. A run that did not pass has no `compon
 ## Executors
 
 - `stub` (default): deterministic, calls no model, so it **cannot follow an instruction**, and a card with one is refused at creation, at edit and at start (`The "stub" executor cannot follow an instruction. Start the factory with --executor claude, or remove the instruction.`). Without an instruction it leaves the workspace unchanged and the checker verifies the base commit. Used for tests and demos.
-- `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--tools Read,Edit,Write,Glob,Grep`, `--strict-mcp-config`, `--permission-mode acceptEdits`, `--permission-prompts none`, `--max-budget-usd` and `--no-session-persistence`, started with a scrubbed environment (see [isolation.md](isolation.md)). It can read, search and edit files only: it has no shell and no MCP server, so it cannot run tests or a build; the checker does. The executor must not commit; the controller does. With the scrub variable set (see [isolation.md](isolation.md)) Claude Code 2.1.355 forces the permission mode back to `default` and says so in `executor.log`; edits inside the workspace are still allowed by the rules of the generated settings.
+- `claude`: `claude -p` with `--settings` (the generated isolation policy), `--setting-sources project`, `--tools Read,Edit,Write,Glob,Grep`, `--strict-mcp-config`, `--permission-mode acceptEdits`, `--permission-prompts none`, `--max-budget-usd`, `--no-session-persistence`, `--output-format stream-json` and `--verbose` (which the CLI requires for that format), started with a scrubbed environment (see [isolation.md](isolation.md)). It can read, search and edit files only: it has no shell and no MCP server, so it cannot run tests or a build; the checker does. The executor must not commit; the controller does. With the scrub variable set (see [isolation.md](isolation.md)) Claude Code 2.1.355 forces the permission mode back to `default` and says so in `executor.log`; edits inside the workspace are still allowed by the rules of the generated settings.
 
 If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is logged and the checker decides, unless the card has an instruction and nothing was changed (see [Run flow](#run-flow)).
+
+### Activity and usage
+
+While `claude` works, the factory reads its streamed output and adds one `executor-activity` event to `events.jsonl` for each file it reads, searches or edits:
+
+```json
+{"seq":6,"at":"2026-12-22T09:07:50.000Z","type":"executor-activity","data":{"attempt":1,"action":"edit","path":"src/button/button.css"}}
+```
+
+`action` is `read`, `search` or `edit`. `path` is relative to the workspace (`.` is the workspace itself) and is `null` when the call names no path (a search of everything) or one outside the workspace. The event never holds the agent's messages or file contents. Output the factory does not understand is skipped.
+
+When the executor returns, the attempt in `run.json` gets `usage`:
+
+```json
+{"status":"reported","costUsd":0.0219,"tokens":{"input":8,"output":375,"cacheRead":25839,"cacheWrite":3895}}
+```
+
+The other values are `{"status":"unknown"}` (the executor was stopped, could not start or ended without reporting a cost) and `{"status":"no-model"}` (the stub). An unknown cost is never written as zero, and runs recorded before this have no `usage`, which means unknown too. `costUsd` is the estimate of Claude Code at list prices, not a bill; with a subscription token nothing is charged per run.
 
 The command contract passes `FACTORY_WORKSPACE`, `FACTORY_TASK_FILE` and `FACTORY_PREVIOUS_REPORT` in the environment.
 
@@ -111,7 +129,9 @@ runs/<run-id>/
   attempts/<n>/
     sha.txt           commit SHA of the verified code
     diff.patch        diff against the previous version
-    task.md, feedback.md, executor.log, checker.log, settings.json
+    task.md, feedback.md, checker.log, settings.json
+    executor.log      what the executor wrote to stderr and its final answer
+    executor.stream.jsonl   the raw output of `claude` (holds file contents; the API does not serve it)
     isolation-record.json   checker manifest hash before/after, policy, result
     report/report.json, report/report.md   the checker's report for exactly that SHA
     preview/          the demo build of that attempt (when the build succeeded), served to the panel
@@ -217,7 +237,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /executor` | The configured executor, `{name, followsInstructions}`: `claude` can follow an instruction, `stub` cannot. |
-| `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel shows it on the result screen. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
+| `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel does not show it. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
 | `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters, an instruction the executor cannot follow or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List (`{id, status, component, attempts, cardHash}` per run), read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. An instruction the executor cannot follow is rejected with `400`. |

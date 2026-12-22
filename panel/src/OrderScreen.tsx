@@ -151,7 +151,7 @@ function NewOrder({ client, onCreated }: { client: Client; onCreated(runId: stri
       <ExecutorNote executor={executor} error={executorError} />
       <InstructionField value={instruction} onChange={setInstruction} disabled={!executor?.followsInstructions} />
       {error && <p role="alert" className="error">{error}</p>}
-      <button onClick={() => void create()} disabled={busy || !component || !executor}>Create run</button>
+      <button onClick={() => void create()} disabled={busy || !component || !executor}>{busy ? 'Creating run…' : 'Create run'}</button>
     </section>
   );
 }
@@ -179,7 +179,8 @@ function InstructionField({ value, onChange, disabled }: { value: string; onChan
  * has an instruction the executor cannot follow; that instruction can be removed here.
  */
 function CardReview({ client, run, onChanged }: { client: Client; run: Run; onChanged(): Promise<void> | void }) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'save' | 'run' | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState<string | null>(null);
   const { components, error: componentsError } = useComponents(client);
   const component = components?.find((c) => c.id === run.card.component);
@@ -193,8 +194,8 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
   const incapable = executor !== null && !executor.followsInstructions;
   const runnable = executor !== null && !(incapable && run.card.instruction);
 
-  async function act(work: () => Promise<unknown>): Promise<void> {
-    setBusy(true);
+  async function act(kind: 'save' | 'run', work: () => Promise<unknown>): Promise<void> {
+    setPending(kind);
     setError(null);
     try {
       await work();
@@ -203,12 +204,12 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
       setError((e as Error).message);
       await onChanged();
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
-  const save = (): Promise<void> => act(async () => { await client.editCard(run.id, cardOf(run.card.component, instruction)); });
-  const approveAndRun = (): Promise<void> => act(async () => {
+  const save = (): Promise<void> => act('save', async () => { await client.editCard(run.id, cardOf(run.card.component, instruction)); });
+  const approveAndRun = (): Promise<void> => act('run', async () => {
     if (run.status === 'draft') await client.submit(run.id);
     // The hash of the version on screen is the version that is approved.
     if (!approved) await client.approve(run.id, run.cardHash);
@@ -239,8 +240,8 @@ function CardReview({ client, run, onChanged }: { client: Client; run: Run; onCh
       {(components !== null || componentsError !== null) && <ChecksList checks={component?.checks} />}
       {dirty && <p className="notice">You have unsaved edits. Save them to get a new card version; any earlier approval is void.</p>}
       {error && <p role="alert" className="error">{error}</p>}
-      <button className="secondary" onClick={() => void save()} disabled={busy || !dirty}>Save card changes</button>
-      <button onClick={() => void approveAndRun()} disabled={busy || dirty || !checksReadable || !runnable}>Approve and run</button>
+      <button className="secondary" onClick={() => void save()} disabled={busy || !dirty}>{pending === 'save' ? 'Saving…' : 'Save card changes'}</button>
+      <button onClick={() => void approveAndRun()} disabled={busy || dirty || !checksReadable || !runnable}>{pending === 'run' ? 'Starting…' : 'Approve and run'}</button>
     </section>
   );
 }

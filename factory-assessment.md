@@ -70,7 +70,7 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 | --- | --- | --- |
 | 6.1 Record ID, time, role and status | 1 | `evidence/events.jsonl` and `evidence/run.json` record run id, attempts, timestamps and statuses. The role is implicit, not recorded. |
 | 6.2 Trace a requirement to diff, test and verdict | 0 | `evidence/INDEX.md` maps SHA to verdict, but card requirements have no IDs, so tracing is by hand. |
-| 6.3 Failed attempts in the cost | 0 | Not computed; the stub executor spends nothing. |
+| 6.3 Failed attempts in the cost | 0 | Each attempt records the executor's cost estimate, failed ones included, and the panel totals them per run; the recorded evidence uses the stub, which spends nothing. |
 | 6.4 Show acceptance, rejections, time, rollbacks | 0 | The panel shows one run; no aggregates. |
 
 ## 7. Autonomy

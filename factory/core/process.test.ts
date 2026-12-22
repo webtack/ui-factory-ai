@@ -14,6 +14,18 @@ describe('ProcessTracker', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('hands stdout to the line callback and keeps only stderr in the log', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-proc-'));
+    const lines: string[] = [];
+    await new ProcessTracker().run({
+      command: 'sh', args: ['-c', 'printf "one\\ntw"; sleep 0.1; printf "o\\nlast"; echo oops >&2'], cwd: dir,
+      env: { PATH: process.env.PATH ?? '' }, logFile: join(dir, 'err.log'), onStdoutLine: (line) => lines.push(line),
+    });
+    expect(lines).toEqual(['one', 'two', 'last']);
+    expect(readFileSync(join(dir, 'err.log'), 'utf8')).toBe('oops\n');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it('reports a missing executable as a spawn error', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'factory-proc-'));
     const result = await new ProcessTracker().run({ command: 'no-such-binary-xyz', args: [], cwd: dir, env: {}, logFile: join(dir, 'o.log') });

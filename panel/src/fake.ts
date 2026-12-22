@@ -1,4 +1,4 @@
-import type { Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status } from './api.ts';
+import type { Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status, Usage } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
@@ -16,7 +16,6 @@ export interface FakeServer {
   run: Run;
   events: RunEvent[];
   checks: Check[];
-  diff: string;
   previewUrl: string | null;
   /** Component result of the run, `null` unless a test sets one. */
   result: Results['component'];
@@ -41,7 +40,8 @@ export function makeRun(patch: Partial<Run> = {}): Run {
 }
 
 /** An attempt record. */
-export const attempt = (number: number, sha: string | null = 'f'.repeat(40), verdict: Attempt['verdict'] = 'passed'): Attempt => ({ number, sha, invalid: false, verdict });
+export const attempt = (number: number, sha: string | null = 'f'.repeat(40), verdict: Attempt['verdict'] = 'passed', usage?: Usage): Attempt =>
+  ({ number, sha, invalid: false, verdict, ...(usage ? { usage } : {}) });
 
 /**
  * A fake controller client over a mutable {@link FakeServer}. Card edits, approval and start behave
@@ -84,7 +84,6 @@ export function fakeClient(server: FakeServer): Client {
       server.run = { ...server.run, status: decision === 'accept' ? 'accepted' : 'declined' };
       return server.run;
     },
-    getDiff: async () => server.diff,
     evidenceUrl: (id, n, file) => `/runs/${id}/attempts/${n}/evidence/${file}`,
     streamUrl: (id, after) => `/runs/${id}/events/stream?after=${after}`,
   };
@@ -93,7 +92,7 @@ export function fakeClient(server: FakeServer): Client {
 /** A fake server in the given status. */
 export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run">> & { run?: Partial<Run> } = {}): FakeServer {
   const { run, ...rest } = patch;
-  return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, result: null, calls: [],
+  return { run: makeRun({ status, ...run }), events: [], checks: [], previewUrl: null, result: null, calls: [],
     components: [BUTTON_COMPONENT], componentsError: null,
     executor: { name: 'claude', followsInstructions: true }, executorError: null, ...rest };
 }

@@ -70,6 +70,14 @@ describe('RunStore', () => {
     expect((client.getRun as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(1);
   });
 
+  it('follows executor activity from the stream', async () => {
+    const { store, sources } = setup({ status: 'executing', events: [ev(1)] });
+    await store.attach('run-1');
+    sources[0].emit(ev(2, 'executor-activity', { attempt: 1, action: 'read', path: 'a.css' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().events.map((e) => e.type)).toEqual(['status', 'executor-activity']);
+  });
+
   it('closes the stream on "end" and refreshes the final status', async () => {
     const { store, sources, server } = setup({ status: 'executing', events: [ev(1)] });
     await store.attach('run-1');

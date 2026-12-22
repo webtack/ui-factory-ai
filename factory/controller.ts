@@ -346,8 +346,12 @@ export class FactoryController {
           const result = await executor.run({
             attempt: number, workspaceDir, task, taskFile, feedback, feedbackFile,
             logFile: join(dir, 'executor.log'), processes, budgetUsd: this.attemptBudget(),
+            onActivity: ({ action, path }) => this.store.log(id, 'executor-activity', { attempt: number, action, path }),
           });
           attempt.executorExitCode = result.exitCode;
+          attempt.usage = result.usage;
+          // Saved at once, so the cost is visible while the checker still runs.
+          saveAttempt();
           spawnError = result.spawnError;
           this.store.log(id, 'executor-finished', { attempt: number, exitCode: result.exitCode, spawnError: result.spawnError });
         },

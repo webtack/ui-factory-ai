@@ -253,43 +253,9 @@ const skippedChecks: Check[] = [
 
 const PREVIEW = 'http://127.0.0.1:4178/run-1/';
 
-/** A diff as the executor's workspace produces it: the checker folder removed, one real change. */
-const checkerNoiseDiff = [
-  'diff --git a/checker/run.mjs b/checker/run.mjs',
-  'deleted file mode 100644',
-  '--- a/checker/run.mjs',
-  '+++ /dev/null',
-  '@@ -1 +0,0 @@',
-  '-x',
-  'diff --git a/demo/main.tsx b/demo/main.tsx',
-  '--- a/demo/main.tsx',
-  '+++ b/demo/main.tsx',
-  '@@ -1 +1 @@',
-  '-a',
-  '+b',
-  '',
-].join('\n');
-
-const twoFileDiff = [
-  'diff --git a/demo/main.tsx b/demo/main.tsx',
-  '--- a/demo/main.tsx',
-  '+++ b/demo/main.tsx',
-  '@@ -1 +1,2 @@',
-  '-old',
-  '+new',
-  '+more',
-  'diff --git a/src/a.ts b/src/a.ts',
-  '--- a/src/a.ts',
-  '+++ b/src/a.ts',
-  '@@ -1 +1 @@',
-  '-x',
-  '+y',
-  '',
-].join('\n');
-
 describe('result screen', () => {
   const sha = 'f'.repeat(40);
-  const green = () => fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: 'diff --git a/x b/x', previewUrl: PREVIEW });
+  const green = () => fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, previewUrl: PREVIEW });
 
   it('green run: awaiting human acceptance, both choices offered, neither preselected, nothing "published"', async () => {
     await open(green());
@@ -314,52 +280,33 @@ describe('result screen', () => {
     expect(document.body.textContent).not.toContain('visual-reference');
   });
 
-  it('shows the verified SHA, and the diff and evidence links only inside the closed technical details', async () => {
+  it('shows the verified SHA and the evidence links', async () => {
     await open(green());
     expect(screen.getByTestId('sha').textContent).toBe(sha);
-    const details = screen.getByText('Technical details').closest('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect((await within(details).findByLabelText('Diff')).textContent).toBe('diff --git a/x b/x');
-    expect(within(details).getByRole('link', { name: 'report.md' }).getAttribute('href')).toBe('/runs/run-1/attempts/1/evidence/report.md');
-    expect(within(details).getByRole('link', { name: 'report.json' })).toBeTruthy();
-    expect(within(details).getByRole('link', { name: 'checker.log' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'report.md' }).getAttribute('href')).toBe('/runs/run-1/attempts/1/evidence/report.md');
+    expect(screen.getByRole('link', { name: 'report.json' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'checker.log' })).toBeTruthy();
   });
 
-  it('shows the sandboxed preview and the component source from the components listing', async () => {
+  it('shows the sandboxed preview of the build', async () => {
     await open(green());
     const frame = screen.getByTitle('Component preview');
     expect(frame.getAttribute('src')).toBe(PREVIEW);
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
-    expect((await screen.findByTestId('component-source')).textContent).toBe('src/button/Button.tsx');
   });
 
-  it('shows no preview and no source when there is no build', async () => {
+  it('shows no source path, no list of changed files and no diff', async () => {
+    await open(green());
+    expect(screen.queryByTestId('component-source')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Changed files' })).toBeNull();
+    expect(screen.queryByLabelText('Diff')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Changed by the executor|Component source|Full diff/);
+  });
+
+  it('shows no preview when there is no build', async () => {
     await open(fakeServer('handed-to-human', { run: { attempts: [attempt(1, null, 'failed')] }, checks: skippedChecks, previewUrl: null }));
     expect(screen.queryByTitle('Component preview')).toBeNull();
-    expect(screen.queryByTestId('component-source')).toBeNull();
     expect(screen.getByText(/No build is available/)).toBeTruthy();
-  });
-
-  it('lists the changed files with their line counts and keeps the full diff collapsed', async () => {
-    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: twoFileDiff, previewUrl: PREVIEW }));
-    const list = await screen.findByRole('list', { name: 'Changed files' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/main.tsx +2 −1', 'src/a.ts +1 −1']);
-    const details = screen.getByText('Technical details').closest('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(within(details).getByLabelText('Diff', { selector: 'pre' }).textContent).toBe(twoFileDiff);
-  });
-
-  it('does not list checker paths as executor changes but keeps them in the full diff', async () => {
-    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: checkerNoiseDiff, previewUrl: PREVIEW }));
-    const list = await screen.findByRole('list', { name: 'Changed files' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['demo/main.tsx +1 −1']);
-    expect(screen.getByLabelText('Diff', { selector: 'pre' }).textContent).toContain('checker/run.mjs');
-  });
-
-  it('states that the executor changed no files when only checker paths differ', async () => {
-    await open(fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1, sha)] }, checks, diff: checkerNoiseDiff.split('diff --git a/demo')[0], previewUrl: PREVIEW }));
-    expect(await screen.findByText('The executor changed no files.')).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Changed files' })).toBeNull();
   });
 
   it('records the human decision only on an explicit click', async () => {
@@ -420,5 +367,139 @@ describe('result screen', () => {
     await open(fakeServer('environment-error'));
     expect(screen.getByText('No checker report is available for this run.')).toBeTruthy();
     expect(screen.getByText('No commit was verified.')).toBeTruthy();
+  });
+});
+
+describe('working state', () => {
+  const started = (secondsAgo: number): RunEvent => ({ seq: 1, at: new Date(Date.now() - secondsAgo * 1000).toISOString(), type: 'status', data: { status: 'executing', attempt: 1 } });
+
+  it('shows the indicator and a growing time counted from the start of the stage, also after a reload', async () => {
+    // Opening the panel now, 65 s into the stage, is what a reload does.
+    await open(fakeServer('executing', { events: [started(65)] }));
+    expect(screen.getByTestId('working')).toBeTruthy();
+    const elapsed = () => screen.getByTestId('elapsed').textContent;
+    expect(elapsed()).toMatch(/^1 min [56] s$/);
+    const before = elapsed();
+    await waitFor(() => expect(elapsed()).not.toBe(before), { timeout: 3000 });
+  });
+
+  it('lists what the executor does, by action and file', async () => {
+    const server = fakeServer('executing', {
+      events: events(
+        ['executor-activity', { attempt: 1, action: 'edit', path: 'src/button/button.css' }],
+        ['executor-activity', { attempt: 1, action: 'search', path: null }],
+        ['executor-activity', { attempt: 1, action: 'read', path: null }],
+      ),
+    });
+    await open(server);
+    expect(within(screen.getByRole('list', { name: 'Run events' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Attempt 1: executor edits src/button/button.css',
+      'Attempt 1: executor searches files',
+      'Attempt 1: executor reads a file outside the workspace',
+    ]);
+  });
+
+  it('shows no indicator or timer once the run has ended', async () => {
+    const server = fakeServer('executing', { events: [started(5)] });
+    const { store } = await open(server);
+    server.run = { ...server.run, status: 'stopped' };
+    await act(() => store.refresh());
+    expect(screen.queryByTestId('working')).toBeNull();
+    expect(screen.queryByTestId('elapsed')).toBeNull();
+  });
+});
+
+describe('executor cost', () => {
+  const sha = 'f'.repeat(40);
+  const spent = (costUsd: number) => ({ status: 'reported' as const, costUsd });
+  const total = () => screen.getByTestId('cost-total').textContent;
+  const lines = () => within(screen.getByRole('list', { name: 'Cost (estimate)' })).getAllByRole('listitem').map((li) => li.textContent);
+  const run = (attempts: ReturnType<typeof attempt>[], status: Status = 'passed-awaiting-human') =>
+    open(fakeServer(status, { run: { attempts, limits: { maxFixAttempts: 2, budgetUsd: 1 } } }));
+
+  it('shows each reported cost and the total next to the budget, marked as an estimate', async () => {
+    await run([attempt(1, sha, 'failed', spent(0.1)), attempt(2, sha, 'passed', spent(0.2))]);
+    expect(lines()).toEqual(['Attempt 1: about $0.10', 'Attempt 2: about $0.20']);
+    expect(total()).toBe('Total: about $0.30 of the $1.00 budget.');
+    expect(screen.getByText(/estimate at list prices, not a bill/)).toBeTruthy();
+  });
+
+  it('shows an unreported cost as unknown and the total as at least the reported amount', async () => {
+    await run([attempt(1, sha, 'failed', spent(0.1)), attempt(2, null, 'stopped', { status: 'unknown' })], 'stopped');
+    expect(lines()).toEqual(['Attempt 1: about $0.10', 'Attempt 2: unknown']);
+    expect(total()).toBe('Total: at least $0.10 of the $1.00 budget.');
+  });
+
+  it('shows a run recorded without usage as unknown, not as zero', async () => {
+    await run([attempt(1, sha)]);
+    expect(lines()).toEqual(['Attempt 1: unknown']);
+    expect(total()).toBe('Total: unknown (budget $1.00).');
+  });
+
+  it('says that the stub called no model', async () => {
+    await run([attempt(1, sha, 'passed', { status: 'no-model' })]);
+    expect(lines()).toEqual(['Attempt 1: no model was called']);
+    expect(total()).toBe('No model was called (budget $1.00).');
+  });
+
+  it('is shown on the run screen while the next attempt is still working', async () => {
+    await run([attempt(1, sha, 'failed', spent(0.1)), attempt(2, null, null)], 'executing');
+    expect(lines()).toEqual(['Attempt 1: about $0.10', 'Attempt 2: unknown until the executor finishes']);
+    expect(total()).toBe('Total: at least $0.10 of the $1.00 budget.');
+  });
+});
+
+describe('pending requests', () => {
+  /** A request that answers only when the test says so. */
+  const held = () => {
+    let release = (): void => {};
+    const answer = new Promise<void>((resolve) => { release = resolve; });
+    return { answer, release: () => release() };
+  };
+
+  it('blocks a second "Create run" and says that the run is being created', async () => {
+    const server = fakeServer('draft');
+    const gate = held();
+    const client = fakeClient(server);
+    const create = client.createRun;
+    client.createRun = async (input) => { const run = await create(input); await gate.answer; return run; };
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Create run' }) as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(screen.getByRole('button', { name: 'Create run' }));
+    const pending = screen.getByRole('button', { name: 'Creating run…' }) as HTMLButtonElement;
+    expect(pending.disabled).toBe(true);
+    await userEvent.click(pending);
+    expect(server.calls.filter((c) => c.startsWith('createRun'))).toHaveLength(1);
+    await act(async () => gate.release());
+  });
+
+  it('blocks both decision buttons until the controller answers', async () => {
+    const server = fakeServer('passed-awaiting-human', { run: { attempts: [attempt(1)] } });
+    const gate = held();
+    window.location.hash = 'run=run-1';
+    const client = fakeClient(server);
+    const decide = client.decide;
+    client.decide = async (id, decision) => { await gate.answer; return decide(id, decision); };
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    expect((screen.getByRole('button', { name: 'Accepting…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Decline' }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => gate.release());
+    await waitFor(() => expect(screen.getByTestId('verdict').textContent).toContain('Accepted by a human'));
+  });
+
+  it('says that the run is starting and blocks the card buttons', async () => {
+    const server = fakeServer('awaiting-approval');
+    const gate = held();
+    window.location.hash = 'run=run-1';
+    const client = fakeClient(server);
+    const start = client.start;
+    client.start = async (id) => { await gate.answer; return start(id); };
+    render(<App client={client} store={new RunStore({ client, openStream: noStream })} />);
+    await screen.findByRole('list', { name: 'Checks that will verify the result' });
+    await userEvent.click(screen.getByRole('button', { name: 'Approve and run' }));
+    expect((screen.getByRole('button', { name: 'Starting…' }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => gate.release());
+    expect(await screen.findByRole('heading', { name: '3. Run' })).toBeTruthy();
   });
 });

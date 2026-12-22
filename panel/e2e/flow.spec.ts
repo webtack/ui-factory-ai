@@ -49,25 +49,21 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByRole('row', { name: /visual-reference/ })).toHaveCount(0);
   await expect(page.getByText(/3 passed, 0 failed, 0 not run/)).toBeVisible();
 
-  // The built component is shown first, with its source file; the checker's removed files are not changes.
+  // The built component is shown with its folder; no source path, list of changes or diff.
   await expect(page.getByTitle('Component preview')).toBeVisible();
-  await expect(page.getByTestId('component-source')).toHaveText('src/button/Button.tsx');
   await expect(page.getByTestId('component-folder')).toContainText(`${runId}/component/`);
   await expect(page.getByRole('list', { name: 'Component files' })).toContainText('Button.tsx');
-  const changed = page.getByRole('list', { name: 'Changed files' });
-  await expect(changed).toContainText('src/button/note.txt');
-  await expect(changed).not.toContainText('checker/');
+  await expect(page.getByTestId('component-source')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Changed files' })).toHaveCount(0);
+  await expect(page.getByLabel('Diff')).toHaveCount(0);
+  await expect(page.getByText(/Changed by the executor|Technical details/)).toHaveCount(0);
+  // The scripted executor is the stub class, so nothing was spent.
+  await expect(page.getByTestId('cost-total')).toContainText('No model was called');
 
   // The instruction is shown next to the decision, as something no check verified.
   await expect(page.getByTestId('instruction')).toHaveText('Label it Pay');
   await expect(page.getByText(/No automated check verified this instruction/)).toBeVisible();
 
-  // The full diff and the evidence links are collapsed under "Technical details" until the user opens it.
-  await expect(page.getByText('Technical details')).toBeVisible();
-  await expect(page.getByLabel('Diff')).toBeHidden();
-  await expect(page.getByRole('link', { name: 'report.md' })).toBeHidden();
-  await page.getByText('Technical details').click();
-  await expect(page.getByLabel('Diff')).toBeVisible();
   await expect(page.getByRole('link', { name: 'report.md' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'checker.log' })).toBeVisible();
   await expect(page.getByTestId('sha')).toHaveText(/^[0-9a-f]{40}$/);

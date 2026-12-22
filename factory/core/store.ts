@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { type Card, hashCard, parseCard, readStoredCard } from './card.ts';
+import type { ExecutorUsage } from '../executors/types.ts';
 import type { DigestSource } from '../isolation/record.ts';
 import { type RunEvent, type Status, transition } from './states.ts';
 
@@ -26,6 +27,11 @@ export interface AttemptRecord {
   /** Checker snapshot manifest root hash, identical across attempts of one run. */
   checkerManifestHash: string | null;
   executorExitCode: number | null;
+  /**
+   * What the executor reported as spent. Absent before the executor returns, when it never ran, and on runs
+   * recorded before usage was; a reader treats absence as unknown.
+   */
+  usage?: ExecutorUsage;
   verdict: 'passed' | 'failed' | 'error' | 'invalid' | 'stopped' | null;
   startedAt: string;
   finishedAt: string | null;

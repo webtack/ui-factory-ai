@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { Check, Client, Component, Results, Run } from './api.ts';
-import { executorChanges, summarizeDiff, type DiffFile } from './diff.ts';
+import { useState } from 'react';
+import type { Check, Client, Results, Run } from './api.ts';
+import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
 import { CHECK_LABEL, STAGE_LABEL } from './wording.ts';
 
@@ -36,35 +36,10 @@ export function handoffMessage(run: Run): { text: string; tone: 'bad' | 'good' |
 }
 
 /**
- * The files the executor changed, with their added and removed line counts. Paths under `checker/` are not
- * listed (the executor does not own them; its workspace simply has no checker folder). A binary or renamed file
- * is listed without counts. An empty list says that the executor changed no files.
- *
- * @example
- * <ChangedFiles diff={diffText} />
- */
-export function ChangedFiles({ diff }: { diff: string }) {
-  const files = executorChanges(summarizeDiff(diff));
-  if (files.length === 0) return <p>The executor changed no files.</p>;
-  const counts = (f: DiffFile): string => (f.added === undefined || f.removed === undefined ? (f.binary ? 'binary file' : 'no content changes') : `+${f.added} −${f.removed}`);
-  return (
-    <>
-      <p>{files.length} {files.length === 1 ? 'file' : 'files'} changed by the executor.</p>
-      <ul aria-label="Changed files">
-        {files.map((f) => (
-          <li key={f.path}><code>{f.path}</code>{f.renamedFrom ? ` (renamed from ${f.renamedFrom})` : ''} <span>{counts(f)}</span></li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/**
- * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the verified
- * commit SHA, the built component (sandboxed preview) with its source file, the folder and files of the result,
- * the files the executor changed,
- * and the human accept or decline decision. The full diff and the links to the evidence are collapsed under
- * "Technical details". When the card has an instruction it is shown next to the decision, stated as not
+ * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the cost of the
+ * attempts, the verified commit SHA, the built component (sandboxed preview), the folder and files of the
+ * result, the links to the evidence and the human accept or decline decision. It shows no source path, list
+ * of changed files or diff. When the card has an instruction it is shown next to the decision, stated as not
  * checked automatically; it is never a row of the checks table.
  *
  * A green run reads "Checks passed, awaiting human acceptance"; neither choice is preselected, and
@@ -74,43 +49,28 @@ export function ChangedFiles({ diff }: { diff: string }) {
  * <ResultScreen client={client} run={run} results={results} onChanged={refresh} />
  */
 export function ResultScreen({ client, run, results, onChanged }: ResultScreenProps) {
-  const [diff, setDiff] = useState<string | null>(null);
-  const [components, setComponents] = useState<Component[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'accept' | 'decline' | null>(null);
   const attempts = results?.attempts ?? [];
   const last = attempts.length ? attempts.reduce((a, b) => (b.number > a.number ? b : a)) : null;
   const checks: Check[] = last?.report?.checks ?? [];
   const count = (s: Check['status']): number => checks.filter((c) => c.status === s).length;
   const handoff = handoffMessage(run);
 
-  useEffect(() => {
-    let current = true;
-    setDiff(null);
-    if (last?.sha) client.getDiff(run.id, last.number).then((d) => current && setDiff(d), () => current && setDiff(null));
-    return () => { current = false; };
-  }, [client, run.id, last?.number, last?.sha]);
-
-  useEffect(() => {
-    let current = true;
-    client.getComponents().then((c) => current && setComponents(c), () => current && setComponents([]));
-    return () => { current = false; };
-  }, [client]);
-
-  // A build exists only for a verified commit with a preview; otherwise no component or source is stated.
-  const source = components.find((c) => c.id === run.card.component)?.source ?? null;
+  // A build exists only for a verified commit with a preview; otherwise no component is shown.
   const built = Boolean(last?.sha && results?.previewUrl);
 
   async function decide(decision: 'accept' | 'decline'): Promise<void> {
-    setBusy(true);
+    setPending(decision);
     setError(null);
     try {
       await client.decide(run.id, decision);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      // The buttons stay blocked until the screen shows what the controller recorded.
       await onChanged();
+      setPending(null);
     }
   }
 
@@ -139,16 +99,15 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
       ) : <p>No checker report is available for this run.</p>}
       <p className="notice">Automated accessibility checks cover only a subset of problems; a passing run does not prove the component is fully accessible.</p>
 
+      <CostSummary run={run} />
+
       <h3>Verified commit</h3>
       <p>{last?.sha ? <code data-testid="sha">{last.sha}</code> : 'No commit was verified.'}</p>
 
       <h3>Component</h3>
       {built && results?.previewUrl ? (
-        <>
-          <PreviewFrame url={results.previewUrl} />
-          {source && <p>Component source: <code data-testid="component-source">{source}</code></p>}
-        </>
-      ) : <p>No build is available, so there is no preview and no verified component source.</p>}
+        <PreviewFrame url={results.previewUrl} />
+      ) : <p>No build is available, so there is no preview.</p>}
       {results?.component && (
         <>
           <p>Component folder: <code data-testid="component-folder">{results.component.path}</code></p>
@@ -160,17 +119,10 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
 
       {last?.sha && (
         <>
-          <h3>Changed by the executor</h3>
-          {diff === null ? <p>Loading the changes…</p> : <ChangedFiles diff={diff} />}
-          <details>
-            <summary>Technical details</summary>
-            <h4>Full diff</h4>
-            {diff === null ? <p>Loading the changes…</p> : <pre aria-label="Diff">{diff}</pre>}
-            <h4>Evidence</h4>
-            <ul>
-              {['report.md', 'report.json', 'checker.log'].map((f) => <li key={f}><a href={client.evidenceUrl(run.id, last.number, f)} target="_blank" rel="noreferrer">{f}</a></li>)}
-            </ul>
-          </details>
+          <h3>Evidence</h3>
+          <ul>
+            {['report.md', 'report.json', 'checker.log'].map((f) => <li key={f}><a href={client.evidenceUrl(run.id, last.number, f)} target="_blank" rel="noreferrer">{f}</a></li>)}
+          </ul>
         </>
       )}
 
@@ -185,8 +137,8 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
       {error && <p role="alert" className="error">{error}</p>}
       {run.status === 'passed-awaiting-human' && (
         <div role="group" aria-label="Human decision">
-          <button onClick={() => void decide('accept')} disabled={busy}>Accept</button>
-          <button className="secondary" onClick={() => void decide('decline')} disabled={busy}>Decline</button>
+          <button onClick={() => void decide('accept')} disabled={pending !== null}>{pending === 'accept' ? 'Accepting…' : 'Accept'}</button>
+          <button className="secondary" onClick={() => void decide('decline')} disabled={pending !== null}>{pending === 'decline' ? 'Declining…' : 'Decline'}</button>
         </div>
       )}
     </section>

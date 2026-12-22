@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Client, Results, Run, RunEvent } from './api.ts';
+import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
-import { describeEvent, STAGE_LABEL } from './wording.ts';
+import { ACTIVE_STATUSES, describeEvent, formatElapsed, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link RunScreen}. */
 export interface RunScreenProps {
@@ -15,9 +16,57 @@ export interface RunScreenProps {
 }
 
 /**
- * Screen 3, run: current stage, attempt number with its limit, a sandboxed live preview of the
- * built component, the check results as readable events (never the agent's conversation) and a stop
- * button that shows "Stopping" until the controller reports `stopped`.
+ * How long the current stage has lasted, counted from the controller's last `status` event, so a reload does
+ * not restart it. It only informs: no time limit exists.
+ *
+ * @example
+ * <StageTimer events={events} />
+ */
+function StageTimer({ events }: { events: RunEvent[] }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const since = [...events].reverse().find((e) => e.type === 'status')?.at;
+  return (
+    <p className="working">
+      <span className="spinner" aria-hidden="true" data-testid="working" />
+      Working{since && <>, <span data-testid="elapsed">{formatElapsed(now - Date.parse(since))}</span> in this stage</>}
+    </p>
+  );
+}
+
+/**
+ * The event log as readable lines. It follows new lines while scrolled to the end, and stays put once the
+ * reader has scrolled up.
+ *
+ * @example
+ * <EventList events={events} />
+ */
+function EventList({ events }: { events: RunEvent[] }) {
+  const list = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [events.length]);
+  return (
+    <ol
+      className="events"
+      aria-label="Run events"
+      ref={list}
+      onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8; }}
+    >
+      {events.map((e) => <li key={e.seq}>{describeEvent(e)}</li>)}
+    </ol>
+  );
+}
+
+/**
+ * Screen 3, run: current stage with an activity indicator and the time spent in it, attempt number with its
+ * limit, the cost of the attempts, a sandboxed live preview of the built component, the executor's file
+ * actions and the check results as readable events (never the agent's conversation) and a stop button that
+ * shows "Stopping" until the controller reports `stopped`.
  *
  * @example
  * <RunScreen client={client} run={run} results={results} events={events} connection="live" onChanged={refresh} />
@@ -45,6 +94,8 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
       <h2 id="run-h">3. Run</h2>
       <p><strong>Stage:</strong> <span data-testid="stage">{STAGE_LABEL[run.status]}</span></p>
       <p><strong>Attempt:</strong> <span data-testid="attempt">{attempt} of {limit}</span> (the initial attempt plus {run.limits.maxFixAttempts} fixes, then a human decides)</p>
+      {ACTIVE_STATUSES.has(run.status) && <StageTimer events={events} />}
+      <CostSummary run={run} />
       {connection === 'reconnecting' && <p role="status" className="notice">Connection to the controller lost, reconnecting…</p>}
 
       <h3>Preview</h3>
@@ -53,9 +104,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
         : <p>The preview appears after the first build.</p>}
 
       <h3>Progress</h3>
-      <ol className="events" aria-label="Run events">
-        {events.map((e) => <li key={e.seq}>{describeEvent(e)}</li>)}
-      </ol>
+      <EventList events={events} />
 
       {error && <p role="alert" className="error">{error}</p>}
       <button className="secondary" onClick={() => void stop()} disabled={stopping}>{stopping ? 'Stopping…' : 'Stop run'}</button>

@@ -43,12 +43,17 @@ export interface Executor {
   followsInstructions: boolean;
 }
 
+/** What an attempt spent, as the executor reported it; `costUsd` is an estimate (mirrors `factory/executors/types.ts`). */
+export type Usage = { status: 'reported'; costUsd: number } | { status: 'unknown' } | { status: 'no-model' };
+
 /** Evidence of one attempt as stored in `run.json`. */
 export interface Attempt {
   number: number;
   sha: string | null;
   invalid: boolean;
   verdict: 'passed' | 'failed' | 'error' | 'invalid' | 'stopped' | null;
+  /** Absent until the executor returns, and on runs recorded before usage was; both mean unknown. */
+  usage?: Usage;
 }
 
 /** The run record (`GET /runs/:id`). */
@@ -139,8 +144,6 @@ export interface Client {
   start(id: string): Promise<Run>;
   stop(id: string): Promise<Run>;
   decide(id: string, decision: 'accept' | 'decline'): Promise<Run>;
-  /** The diff of one attempt as text. */
-  getDiff(id: string, attempt: number): Promise<string>;
   /** URL of a read-only evidence file of one attempt (`report.md`, `report.json`, `diff.patch`, `checker.log`). */
   evidenceUrl(id: string, attempt: number, file: string): string;
   /** URL of the server-sent event stream, replaying events after `after`. */
@@ -157,7 +160,7 @@ export interface Client {
  * const run = await api.createRun({ component: component.id, instruction: 'Label it Pay' }); // the controller computes the checker digest
  */
 export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, init)): Client {
-  async function request<T>(method: string, path: string, body?: unknown, parse: 'json' | 'text' = 'json'): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetchFn(path, {
       method,
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
@@ -173,7 +176,7 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
       }
       throw new ApiError(res.status, typeof payload.error === 'string' ? payload.error : text || `HTTP ${res.status}`, payload);
     }
-    return (parse === 'text' ? text : JSON.parse(text)) as T;
+    return JSON.parse(text) as T;
   }
   const run = (id: string): string => `/runs/${encodeURIComponent(id)}`;
   return {
@@ -189,7 +192,6 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
     start: (id) => request('POST', `${run(id)}/start`),
     stop: (id) => request('POST', `${run(id)}/stop`),
     decide: (id, decision) => request('POST', `${run(id)}/decision`, { decision }),
-    getDiff: (id, attempt) => request('GET', `${run(id)}/attempts/${attempt}/diff`, undefined, 'text'),
     evidenceUrl: (id, attempt, file) => `${run(id)}/attempts/${attempt}/evidence/${file}`,
     streamUrl: (id, after) => `${run(id)}/events/stream?after=${after}`,
   };

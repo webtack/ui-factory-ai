@@ -241,7 +241,7 @@ describe('executor failures and budget', () => {
     const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
     const c = new FactoryController(config, {
       checker: fakeChecker([0], { calls }),
-      executorFor: () => ({ name: 'broken', run: async () => ({ exitCode: null, spawnError: 'spawn claude ENOENT' }) }),
+      executorFor: () => ({ name: 'broken', run: async () => ({ exitCode: null, spawnError: 'spawn claude ENOENT', usage: { status: 'unknown' } }) }),
     });
     const id = await approved(c);
     const run = await c.start(id);
@@ -255,7 +255,7 @@ describe('executor failures and budget', () => {
     const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir });
     const c = new FactoryController(config, {
       checker: fakeChecker([0], { calls }),
-      executorFor: () => ({ name: 'failing', run: async () => ({ exitCode: 7, spawnError: null }) }),
+      executorFor: () => ({ name: 'failing', run: async () => ({ exitCode: 7, spawnError: null, usage: { status: 'unknown' } }) }),
     });
     const run = await c.start(await approved(c));
     expect(calls.n).toBe(1);
@@ -422,7 +422,7 @@ describe('claude executor environment', () => {
     vi.stubEnv('GITHUB_TOKEN', 'must-not-pass');
     const seen = join(runsDir, '..', `${basename(runsDir)}-env.txt`);
     const bin = join(repo.dir, '..', `${basename(repo.dir)}-claude.sh`);
-    writeFileSync(bin, `#!/bin/sh\nenv > '${seen}'\n`, { mode: 0o755 });
+    writeFileSync(bin, `#!/bin/sh\nenv > '${seen}'\necho '{"type":"result","result":"done","total_cost_usd":0.5,"usage":{}}'\n`, { mode: 0o755 });
     try {
       const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir, executor: 'claude', claudeBin: bin });
       const controller = new FactoryController(config, { checker: fakeChecker([0]) });
@@ -445,6 +445,70 @@ describe('claude executor environment', () => {
   });
 });
 
+describe('usage and activity', () => {
+  const reported = { status: 'reported' as const, costUsd: 0.1, tokens: { input: 1, output: 2, cacheRead: null, cacheWrite: null } };
+  const spending = (checker: CheckerRunner) =>
+    new FactoryController(loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir }), {
+      checker,
+      executorFor: () => ({
+        name: 'fake',
+        run: async (input) => {
+          input.onActivity?.({ action: 'edit', path: 'src/button/button.css' });
+          return { exitCode: 0, spawnError: null, usage: reported };
+        },
+      }),
+    });
+  const activity = (controller: FactoryController, id: string) => controller.store.events(id).filter((e) => e.type === 'executor-activity').map((e) => e.data);
+
+  it('records the usage and the activity of a passed attempt', async () => {
+    const controller = spending(fakeChecker([0]));
+    const run = await controller.start(await approved(controller));
+    expect(run.attempts[0].usage).toEqual(reported);
+    expect(activity(controller, run.id)).toEqual([{ attempt: 1, action: 'edit', path: 'src/button/button.css' }]);
+  });
+
+  it('keeps the usage of rejected attempts', async () => {
+    const controller = spending(fakeChecker([1, 0]));
+    const run = await controller.start(await approved(controller));
+    expect(run.attempts.map((a) => [a.verdict, a.usage])).toEqual([['failed', reported], ['passed', reported]]);
+    expect(activity(controller, run.id).map((d) => d.attempt)).toEqual([1, 2]);
+  });
+
+  it('reports activity while the CLI is still working, and records unknown usage when it is stopped', async () => {
+    const bin = join(repo.dir, '..', `${basename(repo.dir)}-slow.sh`);
+    const line = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"src/button/button.css"}}]}}';
+    writeFileSync(bin, `#!/bin/sh\necho '${line}'\nsleep 30\n`, { mode: 0o755 });
+    try {
+      const config = loadConfig({ budgetUsd: 6, repoRoot: repo.dir, runsDir, executor: 'claude', claudeBin: bin });
+      const controller = new FactoryController(config, { checker: fakeChecker([0]) });
+      const id = await approved(controller);
+      const running = controller.start(id);
+      await vi.waitFor(() => expect(activity(controller, id)).toEqual([{ attempt: 1, action: 'read', path: 'src/button/button.css' }]), { timeout: 5000 });
+      expect(controller.store.events(id).some((e) => e.type === 'executor-finished')).toBe(false);
+      controller.stop(id);
+      const run = await running;
+      expect(run.status).toBe('stopped');
+      expect(run.attempts[0]).toMatchObject({ verdict: 'stopped', usage: { status: 'unknown' } });
+    } finally {
+      rmSync(bin, { force: true });
+    }
+  });
+
+  it('records that the stub called no model', async () => {
+    const controller = setup(fakeChecker([0]));
+    const run = await controller.start(await approved(controller));
+    expect(run.attempts[0].usage).toEqual({ status: 'no-model' });
+  });
+
+  it('reads an attempt recorded without usage', async () => {
+    const controller = setup(fakeChecker([0]));
+    const run = await controller.start(await approved(controller));
+    delete run.attempts[0].usage;
+    controller.store.save(run);
+    expect(controller.store.read(run.id).attempts[0].usage).toBeUndefined();
+  });
+});
+
 describe('instruction and an executor that changes nothing', () => {
   const capable = { name: 'fake', followsInstructions: true };
 
@@ -454,7 +518,7 @@ describe('instruction and an executor that changes nothing', () => {
     const controller = new FactoryController(config, {
       checker: fakeChecker([0], { calls }),
       executorSetup: capable,
-      executorFor: () => ({ name: 'fake', run: async (input) => { script(input.workspaceDir); return { exitCode, spawnError: null }; } }),
+      executorFor: () => ({ name: 'fake', run: async (input) => { script(input.workspaceDir); return { exitCode, spawnError: null, usage: { status: 'unknown' } }; } }),
     });
     const created = await controller.createRun({ instruction });
     controller.submit(created.id);

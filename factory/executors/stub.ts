@@ -25,6 +25,6 @@ export class StubExecutor implements Executor {
   async run(input: ExecutorInput): Promise<ExecutorResult> {
     appendFileSync(input.logFile, `stub executor, attempt ${input.attempt}; no model is called\n`);
     await this.script(input);
-    return { exitCode: 0, spawnError: null };
+    return { exitCode: 0, spawnError: null, usage: { status: 'no-model' } };
   }
 }
