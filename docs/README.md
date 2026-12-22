@@ -6,8 +6,6 @@ The first component is an accessible **Button** (component id `button`). An orde
 
 ## Documents
 
-- [goal.md](goal.md): the original goal of the assignment (Ukrainian, a seed input).
-- [project-card.md](project-card.md): the project card (Ukrainian, a seed input).
 - [button.md](button.md): the Button: props, states, keyboard behaviour, demo page contract.
 - [checker.md](checker.md): the independent acceptance checker: command, exit codes, checks, report, limits.
 - [isolation.md](isolation.md): how the executor is kept from changing the checker: snapshot, manifest, policy, record, limits.

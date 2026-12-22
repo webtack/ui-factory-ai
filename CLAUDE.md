@@ -6,7 +6,7 @@ Project guidance for Claude Code. Global rules in `~/.claude/CLAUDE.md` apply as
 
 **UI Component Factory** is a crash-course assignment ("software factories"). It is a controlled pipeline that creates a UI component and independently proves that it can be accepted. The slogan: *a good-looking component is not yet a correct one.*
 
-The first (and only planned) scope is a single component class: a **"Save" button**. The starting ideas live in `docs/goal.md` and `docs/project-card.md` (Ukrainian). They are seed inputs only, not a reference: once specs are approved, the approved OpenSpec specs (`openspec/specs/`, and change deltas until archived) and the `docs/` pages describing them are the source of truth. On any conflict the approved specs win.
+The first (and only planned) scope is a single component class: a **"Save" button**. The approved OpenSpec specs (`openspec/specs/`, and change deltas until archived) and the `docs/` pages describing them are the source of truth.
 
 ### Core principles
 
@@ -27,6 +27,21 @@ Check order: cheap first (format, types, build), then unit tests, browser behavi
 ### Proposed stack (a recommendation, not a requirement)
 
 React + TypeScript (Vite demo page), Vitest (unit), Playwright (browser behaviour), axe-core (accessibility). Storybook is not planned. Implemented so far: React, TypeScript, Vite, Vitest. Playwright and axe-core are root devDependencies used only by `checker/`.
+
+## Documentation
+
+Read the page for the area you are changing, and update it in the same change. [docs/README.md](docs/README.md) is the entry point.
+
+| Page | What it covers |
+| --- | --- |
+| [docs/button.md](docs/button.md) | The `Button` component and its usage |
+| [docs/factory.md](docs/factory.md) | The controller, its configuration and CLI |
+| [docs/checker.md](docs/checker.md) | The independent acceptance checker |
+| [docs/isolation.md](docs/isolation.md) | Checker isolation, its guarantees and limits |
+| [docs/panel.md](docs/panel.md) | The web panel |
+| [docs/demo.md](docs/demo.md) | The seeded defect demo and its record |
+
+Submission: [factory-assessment.md](factory-assessment.md), [docs/submission-checklist.md](docs/submission-checklist.md), [docs/video-script.md](docs/video-script.md), [docs/pull-request.md](docs/pull-request.md).
 
 ## Status
 
@@ -52,7 +67,6 @@ The change `button-component` is implemented and archived: the project scaffold 
 
 ## Conventions
 
-- Chat with the owner is in Ukrainian; all documentation, OpenSpec artifacts and code comments are in English. `docs/goal.md` is the existing exception and predates this rule.
 - `docs/` should describe what exists and works now; `docs/README.md` is the entry point.
 - Commit only when the owner asks. Use Conventional Commits. Do not add `Co-Authored-By` or "Generated with" lines to commit messages or PR descriptions (the owner's rule overrides the default attribution).
 - Run only the tests of the area you changed; run the whole suite only for project-wide changes, and report what ran and why the rest was skipped.

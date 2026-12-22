@@ -8,7 +8,7 @@ What the course asks for in the homework submission, and where each item lives i
 | --- | --- | --- | --- |
 | 1 | One pull request to `main` of the starter repository `koldovsky/2026-fwdays-software-factories-homework`, from a branch named `homework` of a fork. Title: `ДЗ · Ім’я Прізвище · Назва проєкту`. | Opened by the owner; the description draft is [pull-request.md](pull-request.md). | Owner action |
 | 2 | Self-assessment `factory-assessment.md` in the repository root: for each of the 35 principles a score `0`, `1`, `2` or `н/з`, evidence for `1` and `2`, an explanation for `н/з`. | [../factory-assessment.md](../factory-assessment.md) | Written |
-| 3 | A requirement and criteria recorded before the run. | [project-card.md](project-card.md) (the task card, Ukrainian) and `evidence/card.json`, `evidence/approval.json` (the approved card of the recorded run). | Present |
+| 3 | A requirement and criteria recorded before the run. | [acceptance-checker spec](../openspec/specs/acceptance-checker/spec.md) (the criteria) and `evidence/card.json`, `evidence/approval.json` (the approved card of the recorded run). | Present |
 | 4 | Restricted executor permissions and a stop condition. | [isolation.md](isolation.md) (policy), [factory.md](factory.md) (attempt limit, budget, stop). | Present |
 | 5 | An independent check the executor cannot rewrite. | `checker/` ([checker.md](checker.md)) and its read-only snapshot ([isolation.md](isolation.md)). | Present |
 | 6 | A working result. | `src/button/`, `demo/` ([button.md](button.md)): an accessible button whose behaviour and accessibility the checker verifies ([checker.md](checker.md#checks)). | Present |

@@ -22,7 +22,7 @@ Main files: `src/button/` (the component), `checker/`, `factory/`, `factory/isol
 
 ## Two outcomes under identical rules
 
-The defect is **seeded**: a `div` with a click handler on the branch `demo/defect`, injected by a scripted stub executor. It is not a mistake of a real agent.
+The defect is **seeded**: a `div` with a click handler on the branch `demo/defect`, injected by a scripted stub executor. It is not a mistake of a real agent. The video also shows the seeded defect mode (`factory serve --seed-defect`): the same defect in every attempt, three rejections, then the run is handed to a human (`factory/seed-defect.test.ts`).
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0
 
 ## Limits (see `factory-assessment.md`)
 
-- The defect is seeded; the recorded demo run uses the `stub` executor, so no model was called. A run with the `claude` executor is not committed; it is shown in the video demo.
+- The defect is seeded. The video demo shows both executors: the scripted `stub`, including the seeded defect mode in the panel, and the real `claude`. The run in `evidence/` uses the `stub`.
 - The checker does not compare screenshots (there is no reference-image mechanism).
 - No automated check verifies the order's free-text instruction; a human does.
 - No independent reviewer role; isolation is detection, not a container or sandbox; the executor CLI holds its own model credential.

@@ -18,6 +18,8 @@ Six mechanisms really work and have evidence; many of the 35 principles are deli
 
 **The control defect (seeded, not an agent mistake).** A `div` with a click handler (branch `demo/defect`) reacts to the mouse but cannot be reached by `Tab`. The checker rejected it (exit 1; failed `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space`; the build, the disabled check, the form check and the axe scan passed). The native `<button>` (`HEAD`) passed the same checker (exit 0). Both attempts recorded the same checker manifest hash. See [docs/demo.md](docs/demo.md). Reproduce with `npm run demo -- --overwrite`.
 
+**The factory giving up.** In the seeded defect mode (`npm run factory -- serve --seed-defect`, or `run --yes --seed-defect`) the stub puts the same defect into every attempt: three attempts are rejected and the run ends as `handed-to-human`. Observed with the real checker: exit 1 three times. The panel labels such runs `Seeded defect`, so they cannot be taken for real failures. See [docs/factory.md](docs/factory.md#seeded-defect-mode).
+
 The recorded run (summary `evidence/demo.md`):
 
 | | Defective (`div` button) | Corrected (native `<button>`) |
@@ -29,7 +31,7 @@ The recorded run (summary `evidence/demo.md`):
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
 | Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
-The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`. Local paths in the committed record are replaced by `<repo>` and `<tmp>`.
+The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`.
 
 ## 1. Intent
 
@@ -43,8 +45,8 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
-| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are committed (`openspec/`, `docs/`, `evidence/`). A clean clone reproduced both verdicts (`npm run demo`: exit 1 for the `div` button, exit 0 for the native button, the same manifest hash) on 2026-12-21; the steps are in [docs/demo.md](docs/demo.md). |
-| 2.2 Limit context | 1 | `CLAUDE.md` is a short map with links; the executor receives only `task.md` and the failing check ids (`evidence/attempts/2/task.md`, `evidence/attempts/2/feedback.md`). Not measured. |
+| 2.1 Decisions live in the repository | 1 | Requirements, specs, designs and run evidence are in the repository (`openspec/`, `docs/`, `evidence/`). A clean clone reproduced both verdicts (exit 1 for the `div` button, exit 0 for the native button, the same manifest hash); the steps are in [docs/demo.md](docs/demo.md). |
+| 2.2 Limit context | 1 | `CLAUDE.md` links to one `docs/` page per area; the executor's prompt holds only the task (`task.md`) and, on a fix attempt, the failing check ids and reasons (`evidence/attempts/2/task.md`, `evidence/attempts/2/feedback.md`). Not measured. |
 | 2.3 State outside the chat | 1 | `run.json` and `events.jsonl` hold the state (`evidence/run.json`). Interrupting and resuming a run is not implemented: a stopped run is final. |
 | 2.4 Separate contexts | 0 | There is no reviewer role; the checker is code, not a second agent. |
 
@@ -54,7 +56,7 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 | --- | --- | --- |
 | 3.1 A controller determines transitions | 2 | `factory/core/states.test.ts` ("rejects every transition that is not in the legal list", "does not let approved go straight to accepted"). In `evidence/run.json` attempt 1 the executor exited `0` yet the status was `rejected`. |
 | 3.2 Cheap checks go first | 1 | The checker builds first; when the build fails, the browser checks are `not-run` (`checker/lib/main.mjs`). There is no paid reviewer to protect, and format and type checks are not part of the checker. |
-| 3.3 Limit time, attempts and budget | 2 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Time: 10 minutes per run by default; `factory/controller.test.ts` ("ends a hanging executor, runs no check and hands the run to a human", "ends a hanging checker, logs no further result and starts no other attempt"). Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). |
+| 3.3 Limit time, attempts and budget | 2 | Attempts: `factory/controller.test.ts` ("hands off after the initial attempt and two failed fixes"). Budget: required with the `claude` executor (the stub spends nothing), split over attempts. Time: 10 minutes per run by default; `factory/controller.test.ts` ("ends a hanging executor, runs no check and hands the run to a human", "ends a hanging checker, logs no further result and starts no other attempt"). Stop: `factory/controller.test.ts` ("ends a long-running executor process…"). The attempt limit was also observed on the control defect with the real checker (see "The factory giving up" above). |
 
 ## 4. Verification
 
@@ -62,9 +64,9 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 | --- | --- | --- |
 | 4.1 Exact values before model grading | 2 | The checker compares the demo counters exactly and uses no model. Rejection of the `div` button: `evidence/attempts/1/report/report.md`. |
 | 4.2 Executor cannot modify the reference | 1 | The checker snapshot is read-only and hashed; a simulated tampering executor ends as `isolation-violation` (`factory/isolation/tamper.test.ts`). This is detection, not prevention, and it was not tried with a real executor. |
-| 4.3 No report, no acceptance | 1 | A report whose SHA differs from the attempt SHA is marked `invalid` (`factory/controller.test.ts`, "marks an attempt invalid when the report SHA differs…"). Deleting the report was not tested. |
+| 4.3 No report, no acceptance | 1 | A report whose SHA differs from the attempt SHA is marked `invalid` (`factory/controller.test.ts`, "marks an attempt invalid when the report SHA differs…"). A missing report is treated the same way (`factory/controller.ts`); this case has no test. |
 | 4.4 Independent reviewer on a known bug | 0 | No reviewer role. |
-| 4.5 A defect the unit tests do not see | 1 | The jsdom unit tests (`src/button/Button.test.tsx`) do not prove real keyboard behaviour; the browser checker covers it. The checker has one purpose-built broken fixture per check (`checker/components/button/fixtures/`, `checker/components/button/test/checks.test.mjs`). Not shown against a defect that passes the unit tests. |
+| 4.5 A defect the unit tests do not see | 1 | The jsdom unit tests (`src/button/Button.test.tsx`) do not prove real keyboard behaviour; the browser checker covers it. The checker has five purpose-built broken fixtures (`checker/components/button/fixtures/`, `checker/components/button/test/checks.test.mjs`); the build check has none. Not shown against a defect that passes the unit tests. |
 | 4.6 Agent can see the result in the product | 0 | The panel previews an attempt for the human (`docs/panel.md`); the executor has no such access. |
 | 4.7 Maintainability check | 0 | No such check. |
 
@@ -83,16 +85,16 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 | --- | --- | --- |
 | 6.1 Record ID, time, role and status | 1 | `evidence/events.jsonl` and `evidence/run.json` record run id, attempts, timestamps and statuses. The role is implicit, not recorded. |
 | 6.2 Trace a requirement to diff, test and verdict | 0 | `evidence/demo.md` maps SHA to verdict, but card requirements have no IDs, so tracing is by hand. |
-| 6.3 Failed attempts in the cost | 0 | Each attempt records the executor's cost estimate, failed ones included, and the panel totals them per run; the recorded evidence uses the stub, which spends nothing. |
-| 6.4 Show acceptance, rejections, time, rollbacks | 0 | The panel shows one run; no aggregates. |
+| 6.3 Failed attempts in the cost | 1 | Each attempt records the executor's cost estimate, rejected ones included (`factory/controller.test.ts`, "keeps the usage of rejected attempts"), and the panel totals them per run (`panel/src/CostSummary.tsx`). There is no total across runs or cost per accepted change, and the run in `evidence/` uses the `stub`, which spends nothing. |
+| 6.4 Show acceptance, rejections, time, rollbacks | 0 | The panel lists the stored runs with their attempts and status (`Runs` page) and shows the time of one run; no aggregates, and rollbacks are not recorded. |
 
 ## 7. Autonomy
 
 | # | Score | Evidence and note |
 | --- | --- | --- |
 | 7.1 A level per change type | 1 | One change class with one fixed level: every result waits for a human (`passed-awaiting-human`). No mixed diffs are handled. |
-| 7.2 Rollback rehearsed, owner of signals | 0 | The task card names `git revert` and the owner ([docs/project-card.md](docs/project-card.md)), but it was never rehearsed. |
-| 7.3 CI flakiness measured | 0 | Not measured. |
+| 7.2 Rollback rehearsed, owner of signals | 0 | A rollback would be a `git revert` by the repository owner; it was never rehearsed. |
+| 7.3 CI flakiness measured | н/з | The checks run as local commands (`package.json`) and from the controller; no CI service runs them, so there is no CI flakiness to measure. The repeat-run stability of the local checker was not measured either. |
 
 ## 8. People
 
@@ -100,7 +102,7 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 | --- | --- | --- |
 | 8.1 Review-queue limit | н/з | A single-person coursework project with one active run at a time (`docs/factory.md`); there is no queue. |
 | 8.2 Another engineer explains the change | 0 | Not done. |
-| 8.3 A mechanism and a person for each policy | 1 | The task card names the owner for approval, acceptance and release ([docs/project-card.md](docs/project-card.md)); the mechanisms are listed in [docs/isolation.md](docs/isolation.md) and [docs/factory.md](docs/factory.md). One person fills every role. |
+| 8.3 A mechanism and a person for each policy | 1 | The repository owner approves the card, accepts the result and decides on release (there is no automatic release); card approval and acceptance are described in [docs/factory.md](docs/factory.md), the approval of the checker digest in [docs/isolation.md](docs/isolation.md). One person fills every role. |
 
 ## 9. Evolution
 
@@ -108,12 +110,12 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 | --- | --- | --- |
 | 9.1 Trial a factory change on a fixed task set | 0 | Not done. |
 | 9.2 A recurring defect becomes a regression test | 0 | The `div` button is a seeded defect kept as a fixture (`checker/components/button/fixtures/div-button`), but no real recurring defect has been observed. |
-| 9.3 Disable a mechanism and see what is missed | 1 | Each purpose-built fixture shows which single check catches its defect (`checker/components/button/test/checks.test.mjs`). The whole-mechanism removal was not tried. |
+| 9.3 Disable a mechanism and see what is missed | 1 | Four of the broken fixtures each fail exactly one check, and the `div` button fails the keyboard checks, which shows what would be missed without them (`checker/components/button/test/checks.test.mjs`). The whole-mechanism removal was not tried. |
 | 9.4 Contract separate from the stack | 0 | The checker targets one React and Vite demo page. |
 
 ## Limits and not implemented
 
-- **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The recorded demo run uses the `stub` executor, so no model was called. A run with the `claude` executor is not committed; it is shown in the video demo.
+- **The defect is seeded.** It was written by hand and injected by a scripted stub executor. No real agent made this mistake. The video demo shows both executors: the scripted `stub`, including the seeded defect mode in the panel, and the real `claude`. The run in `evidence/` uses the `stub`.
 - **No visual comparison.** The checker does not compare screenshots: there is no reference-image mechanism, so no visual check exists and none is reported.
 - **The instruction is not verified automatically.** A run can pass every check without doing what the order's free text asked. The default `stub` executor cannot act on it, so an instruction is refused with it, and a run whose executor changed nothing in the component (a README does not count) is handed to a human unchecked; that a file changed does not show the instruction was followed. A human compares the result with the instruction before accepting.
 - **No independent reviewer role** and no second model.
