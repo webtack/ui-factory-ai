@@ -5,10 +5,10 @@
 Checks failed — rejected, back to the executor.
 
 - Component: button
-- Commit: d91126eb065ca78132cb17165aa8c05e55f14f8a
-- Command: `node checker/run.mjs --component button --target <tmp>/factory-ws-myv0F8/workspace --out <repo>/runs/run-20261222-185655-a052f8/attempts/1/report`
-- Started: 2026-12-22T18:56:56.226Z
-- Finished: 2026-12-22T18:56:57.517Z
+- Commit: 1416391489e6c1a913631a77c36c08379b849eee
+- Command: `node checker/run.mjs --component button --target <tmp>/factory-ws-778Va2/workspace --out <repo>/runs/run-20261222-224124-3997e8/attempts/1/report`
+- Started: 2026-12-22T22:41:25.011Z
+- Finished: 2026-12-22T22:41:26.013Z
 
 ## Checks
 

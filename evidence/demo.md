@@ -8,7 +8,7 @@ Command: `npm run demo -- --overwrite`
 ## Attempt 1: Defective version (div button)
 
 - Source: `demo/defect` @ `c018f872afa5699951589e29ca191709fe80aa19`
-- Verified commit: `d91126eb065ca78132cb17165aa8c05e55f14f8a`
+- Verified commit: `1416391489e6c1a913631a77c36c08379b849eee`
 - Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/<run-id>/attempts/1/report`
 - Checker exit code: 1
 - Verdict: failed
@@ -19,8 +19,8 @@ Command: `npm run demo -- --overwrite`
 
 ## Attempt 2: Corrected version (native button)
 
-- Source: `HEAD` @ `ac147f751615d9545be87c839b4eb6fa343f4e62`
-- Verified commit: `0852968888052b0046579ee28de922c62ac26fc9`
+- Source: `HEAD` @ `8daff98b73c8f8d42265ae4cc36a79022083e38f`
+- Verified commit: `1d45e773066066350c46491ca9fefcd996273be0`
 - Checker command: `node checker/run.mjs --component button --target . --out <repo>/runs/<run-id>/attempts/2/report`
 - Checker exit code: 0
 - Verdict: passed
