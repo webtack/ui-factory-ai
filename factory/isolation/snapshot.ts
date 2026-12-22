@@ -82,7 +82,11 @@ export function createSnapshot({ repoRoot, sha }: { repoRoot: string; sha: strin
   }
 }
 
-/** Deletes a snapshot (restores permissions first). Used by tests and by cleanup after a run. */
+/**
+ * Deletes a snapshot (restores permissions first). `createSnapshot` calls it to discard a half-created
+ * snapshot, and tests call it to clean up. Nothing removes a snapshot after a run, so there is one per
+ * commit that a snapshot was created for.
+ */
 export function removeSnapshot(repoRoot: string, sha: string): void {
   const base = snapshotRoot(repoRoot, sha);
   if (existsSync(base)) {
