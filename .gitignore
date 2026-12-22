@@ -19,7 +19,8 @@ test-results/
 # Logs
 *.log
 npm-debug.log*
-# The logs are part of the recorded real-executor run
+# The logs of recorded runs are part of the evidence
+!evidence/**/*.log
 !evidence-claude/**/*.log
 
 # OS and editor files
