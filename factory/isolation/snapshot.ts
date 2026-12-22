@@ -97,21 +97,18 @@ export function readStoredManifest(repoRoot: string, sha: string): Manifest {
 }
 
 /**
- * Creates the executor workspace: a detached git worktree at `sha` with `checker/` removed,
- * so the checker is simply absent from what the executor can see.
+ * Creates the executor workspace: a plain folder with only the listed paths of commit `sha`. The checker, the
+ * factory, the specs and the documentation are simply absent from what the executor can see.
  *
+ * @param paths repository paths to export; each must exist in the commit.
  * @example
- * createWorkspace({ repoRoot: '.', sha, workspaceDir: '/tmp/run-1/workspace' });
+ * createWorkspace({ repoRoot: '.', sha, workspaceDir: '/tmp/run-1/workspace', paths: ['package.json', 'demo', 'src/button'] });
  */
-export function createWorkspace({ repoRoot, sha, workspaceDir }: { repoRoot: string; sha: string; workspaceDir: string }): string {
-  const root = resolve(repoRoot);
+export function createWorkspace({ repoRoot, sha, workspaceDir, paths }: { repoRoot: string; sha: string; workspaceDir: string; paths: string[] }): string {
   const dir = resolve(workspaceDir);
-  git(root, ['worktree', 'add', '--detach', dir, sha]);
-  rmSync(join(dir, 'checker'), { recursive: true, force: true });
+  const archive = execFileSync('git', ['archive', sha, '--', ...paths], { cwd: resolve(repoRoot), maxBuffer: 256 * 1024 * 1024 });
+  mkdirSync(dir, { recursive: true });
+  const untar = spawnSync('tar', ['-x', '-C', dir], { input: archive });
+  if (untar.status !== 0) throw new Error(`tar failed: ${untar.stderr.toString()}`);
   return dir;
-}
-
-/** Removes a workspace created by {@link createWorkspace}. */
-export function removeWorkspace(repoRoot: string, workspaceDir: string): void {
-  git(resolve(repoRoot), ['worktree', 'remove', '--force', resolve(workspaceDir)]);
 }

@@ -93,6 +93,8 @@ export interface Results {
   baseSha: string | null;
   limits: { maxFixAttempts: number; budgetUsd: number };
   previewUrl: string | null;
+  /** The folder and files of the component a passed run produced; `null` when there is no result. */
+  component: { path: string; files: string[] } | null;
   attempts: (Attempt & { report: Report | null })[];
 }
 

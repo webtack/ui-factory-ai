@@ -52,7 +52,7 @@ const checker: CheckerRunner = async ({ workspaceDir, reportDir }) => {
 
 const controller = new FactoryController(config, {
   checker,
-  executorFor: () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'note.txt'), `attempt ${input.attempt}\n`)),
+  executorFor: () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), `attempt ${input.attempt}\n`)),
   executorSetup: { name: 'scripted', followsInstructions: true },
 });
 await listen(createApi(controller, config), config);

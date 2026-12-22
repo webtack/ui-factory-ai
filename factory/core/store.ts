@@ -46,8 +46,10 @@ export interface RunRecord {
   checkerDigest: string;
   /** Where the digest came from: `supplied` by the caller or `auto` (computed by the controller). */
   checkerDigestSource: DigestSource;
+  /** Project commit the workspace was exported from. */
   baseSha: string | null;
-  branch: string | null;
+  /** The run branch of a run recorded before runs stopped creating one; absent on newer runs. */
+  branch?: string | null;
   attempts: AttemptRecord[];
   history: HistoryEntry[];
   /** Why the run ended in a non-success terminal status, when known. */
@@ -110,7 +112,6 @@ export class RunStore {
       checkerDigest: input.checkerDigest,
       checkerDigestSource: input.checkerDigestSource,
       baseSha: null,
-      branch: null,
       attempts: [],
       history: [{ status: 'draft', event: 'create', at: now }],
       note: null,

@@ -10,7 +10,7 @@ import type { ProcessTracker } from '../core/process.ts';
 export interface ExecutorInput {
   /** Attempt number, 1 for the initial attempt. */
   attempt: number;
-  /** Detached worktree without `checker/`; the only place the executor may write. */
+  /** Folder with the component, the demo stand and the build configuration; the only place the executor may write. */
   workspaceDir: string;
   /** Task text rendered from the approved card. */
   task: string;

@@ -1,10 +1,35 @@
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, symlinkSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+
+/**
+ * The throwaway repository of one run. Its git directory lies beside the workspace, not inside it, so the
+ * executor cannot write git configuration or hooks that the controller would then run.
+ */
+export interface Workspace {
+  /** The files the executor works on. */
+  dir: string;
+  /** Git directory of the run, outside `dir`. */
+  gitDir: string;
+}
 
 /** Runs git in `cwd` and returns trimmed stdout. */
 function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
+}
+
+/** Runs git on the run's repository, naming both directories so that nothing in the workspace is trusted. */
+const inRun = (ws: Workspace, args: string[]): string => git(ws.dir, [`--git-dir=${ws.gitDir}`, `--work-tree=${ws.dir}`, ...args]);
+
+/** Commits the index as the factory controller and returns the new SHA. */
+function commit(ws: Workspace, message: string): string {
+  inRun(ws, [
+    '-c', 'user.name=factory-controller',
+    '-c', 'user.email=factory@localhost.invalid',
+    '-c', 'commit.gpgsign=false',
+    'commit', '-q', '--allow-empty', '--no-verify', '-m', message,
+  ]);
+  return inRun(ws, ['rev-parse', 'HEAD']);
 }
 
 /** Uncommitted changes in `dir`, as `git status --porcelain` lines. Empty when the tree is clean. */
@@ -18,48 +43,95 @@ export function headSha(dir: string): string {
 }
 
 /**
- * Prepares a fresh workspace for attempts: creates the run branch `factory/<run-id>` and links the
- * controller's `node_modules` so that the project can build. The link is excluded from commits.
+ * Turns the exported files into the run's repository: initialises it in `ws.gitDir`, commits the baseline and
+ * links the controller's `node_modules` so that the project can build. The link and `dist/` are never committed.
+ *
+ * @returns the baseline commit SHA.
+ * @example
+ * const baseline = initWorkspaceRepo({ dir, gitDir }, repoRoot);
  */
-export function prepareWorkspace(workspaceDir: string, repoRoot: string, branch: string): void {
-  git(workspaceDir, ['checkout', '-q', '-b', branch]);
-  const exclude = resolve(workspaceDir, git(workspaceDir, ['rev-parse', '--git-path', 'info/exclude']));
-  appendFileSync(exclude, '\nnode_modules\n');
-  const link = join(workspaceDir, 'node_modules');
-  if (!existsSync(link)) symlinkSync(join(resolve(repoRoot), 'node_modules'), link);
+export function initWorkspaceRepo(ws: Workspace, repoRoot: string): string {
+  git(ws.dir, ['init', '-q', `--separate-git-dir=${ws.gitDir}`]);
+  detachGit(ws);
+  mkdirSync(join(ws.gitDir, 'info'), { recursive: true });
+  appendFileSync(join(ws.gitDir, 'info', 'exclude'), '\n/node_modules\n/dist\n');
+  inRun(ws, ['add', '-A', '-f']);
+  const sha = commit(ws, 'factory: baseline');
+  symlinkSync(join(resolve(repoRoot), 'node_modules'), join(ws.dir, 'node_modules'));
+  return sha;
 }
 
 /**
- * Commits the executor's changes to the run branch. The controller, not the agent, creates the
- * commit, so the SHA that every verdict is bound to comes from trusted code. An attempt that changed
- * nothing still gets an (empty) commit so that each attempt has its own SHA.
+ * Removes every `.git` entry below the workspace, so that the executor sees no repository and a repository
+ * it created itself is never read by the controller. The `node_modules` link is not followed.
+ */
+export function detachGit(ws: Workspace): void {
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.name === '.git') rmSync(path, { recursive: true, force: true });
+      else if (entry.isDirectory()) walk(path);
+    }
+  };
+  walk(ws.dir);
+}
+
+/** Points `<workspace>/.git` at the run's repository; the checker reads the verified SHA through it. */
+export function attachGit(ws: Workspace): void {
+  detachGit(ws);
+  writeFileSync(join(ws.dir, '.git'), `gitdir: ${ws.gitDir}\n`);
+}
+
+/**
+ * Commits the component folder of an attempt. Everything the executor changed outside it is first restored from
+ * the previous commit (which equals the baseline there), so only the component reaches the checker. The
+ * controller, not the agent, creates the commit, so the SHA that every verdict is bound to comes from trusted
+ * code. An attempt that changed nothing still gets an (empty) commit so that each attempt has its own SHA.
  *
+ * @param folder component folder relative to the workspace, for example `src/button`.
  * @returns the new commit SHA.
  * @example
- * const sha = commitAttempt(workspace, 2, 'run-2026…');
+ * const sha = commitAttempt(ws, 'src/button', 2, 'run-2026…');
  */
-export function commitAttempt(workspaceDir: string, attempt: number, runId: string): string {
-  git(workspaceDir, ['add', '-A']);
-  git(workspaceDir, [
-    '-c', 'user.name=factory-controller',
-    '-c', 'user.email=factory@localhost.invalid',
-    '-c', 'commit.gpgsign=false',
-    'commit', '-q', '--allow-empty', '--no-verify', '-m', `factory(${runId}): attempt ${attempt}`,
-  ]);
-  return headSha(workspaceDir);
+export function commitAttempt(ws: Workspace, folder: string, attempt: number, runId: string): string {
+  detachGit(ws);
+  const outside = ['.', `:(exclude)${folder}`];
+  inRun(ws, ['reset', '-q', 'HEAD']);
+  inRun(ws, ['checkout', '-q', 'HEAD', '--', ...outside]);
+  inRun(ws, ['clean', '-q', '-ffdx', '-e', '/node_modules', '--', ...outside]);
+  // Forced, so that an ignore file written by the executor cannot leave a built file out of the commit.
+  inRun(ws, ['add', '-A', '-f', '--', folder]);
+  const sha = commit(ws, `factory(${runId}): attempt ${attempt}`);
+  attachGit(ws);
+  return sha;
 }
 
 /**
- * Whether two commits differ anywhere outside `checker/`, which the executor's workspace does not have.
+ * Whether the component differs between two commits in anything other than its `README.md`, which describes the
+ * component and therefore does not count as carrying out an instruction.
  *
  * @example
- * changedOutsideChecker(workspace, baseSha, attemptSha); // false: the executor changed no file
+ * componentChanged(ws, 'src/button', baseline, attemptSha); // false: nothing but the README was written
  */
-export function changedOutsideChecker(dir: string, from: string, to: string): boolean {
-  return git(dir, ['diff', '--name-only', from, to, '--', '.', ':(exclude)checker']) !== '';
+export function componentChanged(ws: Workspace, folder: string, from: string, to: string): boolean {
+  return inRun(ws, ['diff', '--name-only', from, to, '--', folder, `:(exclude)${folder}/README.md`]) !== '';
 }
 
 /** Unified diff between two commits (the attempt against the previous version). */
-export function diffBetween(dir: string, from: string, to: string): string {
-  return execFileSync('git', ['diff', '--binary', from, to], { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+export function diffBetween(ws: Workspace, from: string, to: string): string {
+  return execFileSync('git', [`--git-dir=${ws.gitDir}`, 'diff', '--binary', from, to], { cwd: ws.dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+}
+
+/**
+ * Writes the files of the component folder, as committed in `sha`, into `target`: the result of a run.
+ *
+ * @example
+ * exportComponent(ws, sha, 'src/button', 'runs/run-1/component');
+ */
+export function exportComponent(ws: Workspace, sha: string, folder: string, target: string): void {
+  const archive = execFileSync('git', [`--git-dir=${ws.gitDir}`, 'archive', `${sha}:${folder}`], { maxBuffer: 256 * 1024 * 1024 });
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  const untar = spawnSync('tar', ['-x', '-C', target], { input: archive });
+  if (untar.status !== 0) throw new Error(`tar failed: ${untar.stderr.toString()}`);
 }

@@ -2,13 +2,11 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button } from '../src/button/Button';
 
-/** Label of both demo buttons. */
-const LABEL = 'Зберегти';
-
 /**
  * Demo page served at the root route. Its `data-testid` values are a public
  * contract used by the independent acceptance checker; changing them requires
- * a spec change (see `docs/button.md`).
+ * a spec change (see `docs/button.md`). The buttons get no content and no styling
+ * from this page: the label and the look belong to the component.
  */
 function Demo() {
   const [saveCount, setSaveCount] = useState(0);
@@ -19,11 +17,9 @@ function Demo() {
       <h1>Button demo</h1>
 
       <section>
-        <Button data-testid="save-button" onClick={() => setSaveCount((n) => n + 1)}>
-          {LABEL}
-        </Button>
+        <Button data-testid="save-button" onClick={() => setSaveCount((n) => n + 1)} />
         <p>
-          Saved: <span data-testid="save-counter">{saveCount}</span>
+          Clicks: <span data-testid="save-counter">{saveCount}</span>
         </p>
       </section>
 
@@ -32,9 +28,7 @@ function Demo() {
           data-testid="save-button-disabled"
           disabled
           onClick={() => setDisabledCount((n) => n + 1)}
-        >
-          {LABEL}
-        </Button>
+        />
         <p>
           Disabled clicks: <span data-testid="disabled-counter">{disabledCount}</span>
         </p>

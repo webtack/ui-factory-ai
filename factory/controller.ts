@@ -1,13 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Card, hashCard, parseCard, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
-import { changedOutsideChecker, commitAttempt, diffBetween, dirtyFiles, headSha, prepareWorkspace } from './core/git.ts';
+import { attachGit, commitAttempt, componentChanged, detachGit, diffBetween, dirtyFiles, exportComponent, headSha, initWorkspaceRepo, type Workspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
 import { ProcessTracker } from './core/process.ts';
-import { assertSupportedComponent, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
+import { assertSupportedComponent, componentFolder, ComponentError, type ComponentInfo, listComponentsAtHead, listComponentsInDir } from './core/registry.ts';
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
@@ -19,7 +19,7 @@ import type { DigestSource } from './isolation/record.ts';
 import { assertApprovedDigest, DigestMismatchError, verifyManifest } from './isolation/manifest.ts';
 import { generatePolicy, type ExecutorPolicy } from './isolation/policy.ts';
 import { claudeExecutorEnv } from './isolation/token.ts';
-import { createSnapshot, createWorkspace, readStoredManifest, removeWorkspace, snapshotRoot } from './isolation/snapshot.ts';
+import { createSnapshot, createWorkspace, readStoredManifest, snapshotRoot } from './isolation/snapshot.ts';
 
 /** Pieces that tests replace. */
 export interface ControllerDeps {
@@ -251,38 +251,41 @@ export class FactoryController {
 
     const processes = new ProcessTracker();
     this.active = { id, processes };
-    const branch = `factory/${id}`;
     const runDir = this.store.dir(id);
-    const workspaceDir = join(realpathSync(mkdtempSync(join(tmpdir(), 'factory-ws-'))), 'workspace');
+    // Everything of the run's repository lives here and is deleted afterwards; the project's `.git` is not touched.
+    const tempDir = realpathSync(mkdtempSync(join(tmpdir(), 'factory-ws-')));
+    const workspace: Workspace = { dir: join(tempDir, 'workspace'), gitDir: join(tempDir, 'repo.git') };
     try {
       const started = this.store.read(id);
       started.baseSha = baseSha;
-      started.branch = branch;
       this.store.save(started);
-      this.store.log(id, 'run-started', { baseSha, branch, checkerManifestHash: manifest.rootHash });
-      createWorkspace({ repoRoot: repo, sha: baseSha, workspaceDir });
-      prepareWorkspace(workspaceDir, repo, branch);
-      await this.attempts({ id, runDir, workspaceDir, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, component });
+      this.store.log(id, 'run-started', { baseSha, checkerManifestHash: manifest.rootHash });
+      const folder = componentFolder(component);
+      const paths = ['package.json', 'tsconfig.json', 'vite.config.ts', 'demo', folder];
+      createWorkspace({ repoRoot: repo, sha: baseSha, workspaceDir: workspace.dir, paths });
+      const baselineSha = initWorkspaceRepo(workspace, repo);
+      await this.attempts({ id, runDir, workspace, folder, baselineSha, snapshotDir, manifestHash: manifest.rootHash, manifest, baseSha, processes, component });
     } finally {
       this.active = null;
-      try {
-        removeWorkspace(repo, workspaceDir);
-      } catch {
-        // The workspace may already be gone; the branch holds the committed attempts.
-      }
+      rmSync(tempDir, { recursive: true, force: true });
     }
     return this.store.read(id);
   }
 
   /**
    * The attempt loop: initial attempt plus fix attempts, bounded by `maxFixAttempts`. When the card has an
-   * instruction and the workspace does not differ from the base commit, the run goes to a human at once:
-   * passing checks on an unchanged component would say nothing about the instruction.
+   * instruction and nothing but the component's `README.md` differs from the baseline, the run goes to a human at
+   * once: passing checks on an unchanged component would say nothing about the instruction. A passed run stores
+   * the component folder of the verified commit in `component/` of the run directory.
    */
   private async attempts(ctx: {
     id: string;
     runDir: string;
-    workspaceDir: string;
+    workspace: Workspace;
+    /** Component folder, for example `src/button`. */
+    folder: string;
+    /** Baseline commit of the run's repository. */
+    baselineSha: string;
     snapshotDir: string;
     manifestHash: string;
     manifest: import('./isolation/manifest.ts').Manifest;
@@ -290,11 +293,12 @@ export class FactoryController {
     processes: ProcessTracker;
     component: ComponentInfo;
   }): Promise<void> {
-    const { id, runDir, workspaceDir, processes } = ctx;
+    const { id, runDir, workspace, folder, processes } = ctx;
+    const workspaceDir = workspace.dir;
     const { card } = this.store.read(id);
     const task = renderTask(card, ctx.component);
     let feedback: string | null = null;
-    let previousSha = ctx.baseSha;
+    let previousSha = ctx.baselineSha;
     let counted = 0;
 
     for (let number = 1; ; number++) {
@@ -336,6 +340,8 @@ export class FactoryController {
         repoRoot: this.config.repoRoot, sha: ctx.baseSha, snapshotDir: ctx.snapshotDir, manifest: ctx.manifest,
         approvedDigest: this.store.read(id).checkerDigest, approvedDigestSource: this.store.read(id).checkerDigestSource ?? 'supplied', policy, evidenceDir: dir,
         executor: async () => {
+          // The executor sees no repository.
+          detachGit(workspace);
           this.store.log(id, 'executor-started', { attempt: number, executor: executor.name });
           const result = await executor.run({
             attempt: number, workspaceDir, task, taskFile, feedback, feedbackFile,
@@ -347,12 +353,12 @@ export class FactoryController {
         },
         checker: async () => {
           if (processes.isStopped || spawnError) return;
-          attempt.sha = commitAttempt(workspaceDir, number, id);
+          attempt.sha = commitAttempt(workspace, folder, number, id);
           writeFileSync(join(dir, 'sha.txt'), attempt.sha + '\n');
-          writeFileSync(join(dir, 'diff.patch'), diffBetween(workspaceDir, previousSha, attempt.sha));
+          writeFileSync(join(dir, 'diff.patch'), diffBetween(workspace, previousSha, attempt.sha));
           saveAttempt();
           // Runs after the isolation verification, so a violation is reported even when nothing changed.
-          unchanged = Boolean(card.instruction) && !changedOutsideChecker(workspaceDir, ctx.baseSha, attempt.sha);
+          unchanged = Boolean(card.instruction) && !componentChanged(workspace, folder, ctx.baselineSha, attempt.sha);
           if (unchanged) return;
           this.store.apply(id, 'executor-done', { attempt: number, sha: attempt.sha });
           const reportDir = join(dir, 'report');
@@ -400,7 +406,7 @@ export class FactoryController {
       }
       if (unchanged) {
         finish(null);
-        const reason = `The executor changed no file (exit code ${attempt.executorExitCode ?? 'none'}), so the instruction was not carried out and no check was run.`;
+        const reason = `The executor changed nothing in the component (exit code ${attempt.executorExitCode ?? 'none'}), so the instruction was not carried out and no check was run.`;
         const ended = this.store.read(id);
         ended.note = reason;
         this.store.save(ended);
@@ -412,6 +418,9 @@ export class FactoryController {
         this.store.log(id, 'attempt-invalid', { attempt: number, reason: reportInvalid });
       } else if (checkerExit === 0) {
         finish('passed');
+        // Written before the status changes, so that a passed run always has its result.
+        attachGit(workspace);
+        exportComponent(workspace, attempt.sha as string, folder, join(runDir, 'component'));
         return void this.store.apply(id, 'check-passed', { attempt: number, sha: attempt.sha });
       } else if (checkerExit === 1) {
         finish('failed');

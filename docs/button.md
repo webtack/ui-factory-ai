@@ -8,7 +8,7 @@
 import { Button } from '../src/button/Button';
 
 export function Example() {
-  return <Button onClick={() => console.log('saved')}>Зберегти</Button>;
+  return <Button onClick={() => console.log('saved')} />; // labelled "Зберегти"
 }
 ```
 
@@ -18,13 +18,14 @@ export function Example() {
 
 | Prop | Default | Meaning |
 | --- | --- | --- |
+| `children` | `"Зберегти"` | The label; pass content to replace it. |
 | `type` | `"button"` | Does not submit a surrounding `<form>`. Pass `type="submit"` to opt in. |
 | `disabled` | `false` | Native `disabled`: skipped by `Tab`, never calls `onClick`. |
 | `className` | none | Appended after the built-in `ui-button` class. |
 
 ## Changing the look
 
-The component has one built-in look (navy background, white text, 16px) in `src/button/button.css`, and both demo buttons are labelled "Зберегти". A factory run has no parameters: a different label, colour or size is described in the order's free-text instruction (see [factory.md](factory.md)), the executor changes the code, and a person verifies the result.
+The component has one built-in look (navy background, white text, 16px) in `src/button/button.css`, and the label "Зберегти", which the component shows when it is given no content (the demo page gives none). A factory run has no parameters: a different label, colour or size is described in the order's free-text instruction (see [factory.md](factory.md)), the executor changes the code, and a person verifies the result.
 
 ## States
 

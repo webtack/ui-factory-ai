@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { ComponentInfo } from './registry.ts';
+import { componentFolder, type ComponentInfo } from './registry.ts';
 
 /** Free-text component value that cards used before the component registry; read as `button`. */
 const LEGACY_BUTTON = 'Save button';
@@ -111,19 +111,24 @@ export function readStoredCard(data: unknown): Card {
 }
 
 /**
- * Renders the task text given to the executor: the component, the instruction of the card (unchanged, in its
- * own section, when there is one) and the id and title of every check the checker will run. The checker's code
- * stays hidden from the executor; only what is verified is named.
+ * Renders the task text given to the executor: the component and its folder (the only place whose changes are
+ * kept), the request for its `README.md`, the instruction of the card (unchanged, in its own section, when there
+ * is one) and the id and title of every check the checker will run. The checker's code stays hidden from the
+ * executor; only what is verified is named.
  *
  * @example
  * renderTask(card, button);
- * // "# Button\n\nComponent: button\n\nInstruction:\n\nLabel it Pay\n\n...Checks that will verify the result:\n- build: ..."
+ * // "# Button\n\nComponent: button\n\nThe component is in `src/button/`. ...\n\nInstruction:\n\nLabel it Pay\n\n...Checks that will verify the result:\n- build: ..."
  */
 export function renderTask(card: Card, component: ComponentInfo): string {
+  const folder = componentFolder(component);
   return [
     `# ${component.label}`,
     '',
     `Component: ${component.id}`,
+    '',
+    `The component is in \`${folder}/\`. Only changes inside this folder are kept; a change to any other file is discarded before the check.`,
+    `Describe the component in \`${folder}/README.md\`: what it is, how to use it with an example, and its states.`,
     '',
     ...(card.instruction ? ['Instruction:', '', card.instruction, '', 'The checks below apply whatever the instruction says.', ''] : []),
     'Checks that will verify the result:',

@@ -16,6 +16,11 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Зберегти' })).toBeTruthy();
   });
 
+  it('shows its own label when it is given no content', () => {
+    render(<Button />);
+    expect(screen.getByRole('button', { name: 'Зберегти' })).toBeTruthy();
+  });
+
   it('defaults to type="button" and allows overriding it', () => {
     const { rerender } = render(<Button>Зберегти</Button>);
     expect(screen.getByRole('button').getAttribute('type')).toBe('button');

@@ -29,7 +29,7 @@ A run is bounded only by the attempt limit and the budget. There is no wall-cloc
 | `rejected` | A check failed; a fix attempt follows while attempts remain. |
 | `passed-awaiting-human` | All executed checks passed. Not accepted yet. |
 | `accepted` / `declined` | The human decision. |
-| `handed-to-human` | The attempt limit was reached, or the card has an instruction and the executor changed no file. The run's `note` tells the second case. |
+| `handed-to-human` | The attempt limit was reached, or the card has an instruction and the executor changed nothing in the component. The run's `note` tells the second case. |
 | `environment-error` | The checker could not run (exit code 2). Not a defect and not counted as a fix attempt. |
 | `isolation-violation` | The checker snapshot or the approved digest did not verify. |
 | `stopped` | A human stopped the run. |
@@ -40,14 +40,54 @@ Editing the card after approval returns the run to `awaiting-approval`; a human 
 
 1. **Create.** The run is created from a component and an optional instruction (see [Cards and components](#cards-and-components)); the card is exactly those, built without any language model. An unsupported component or an instruction over 2000 characters creates no run.
 2. **Approve.** A human approves one card version by its hash. Editing the card afterwards voids the approval.
-3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and works in a detached worktree without `checker/`.
-4. **Attempts.** Each attempt runs the executor in the worktree, then the **controller** commits the result to the branch `factory/<run-id>` (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
+3. **Start.** The controller refuses to start unless the card still matches its approved hash, the executor can follow the card's instruction (if it has one), the working tree is clean, no other run is active and the checker snapshot matches the run's **checker digest** (computed at creation or supplied; see [isolation.md](isolation.md)). It records the base commit SHA and builds a temporary workspace from it (see [Workspace](#workspace)).
+4. **Attempts.** Each attempt runs the executor in the workspace, then the **controller** restores everything outside the component folder, commits the result in the run's own temporary repository (so the SHA comes from trusted code) and runs the pinned checker snapshot on that commit. Checker exit codes: `0` -> `passed-awaiting-human`; `1` -> `rejected`; `2` -> `environment-error` (no attempt is consumed and no defect is claimed).
 5. **Limits.** The initial attempt plus at most `maxFixAttempts` (default 2) fixes; the last rejection ends as `handed-to-human`. The budget is split evenly over the maximum number of attempts and passed to the executor as its own per-attempt budget.
 6. **Feedback.** A fix attempt receives only the failing check ids and reasons, never checker files.
-   **Nothing changed.** When the card has an instruction and the workspace does not differ from the base commit outside `checker/`, there is nothing to check: the checker does not run, no further attempt starts and the run ends as `handed-to-human` with the note `The executor changed no file (exit code 1), so the instruction was not carried out and no check was run.` The attempt keeps its log and diff, has no report and no verdict (the CLI prints `not checked`). An isolation violation is still reported first. A card without an instruction is checked as it is.
+   **Nothing changed.** When the card has an instruction and nothing in the component folder differs from the base commit except its `README.md`, there is nothing to check: the checker does not run, no further attempt starts and the run ends as `handed-to-human` with the note `The executor changed nothing in the component (exit code 1), so the instruction was not carried out and no check was run.` The attempt keeps its log and diff, has no report and no verdict (the CLI prints `not checked`). An isolation violation is still reported first. A card without an instruction is checked as it is.
 7. **Verification of the report.** The SHA inside `report.json` must equal the attempt's commit SHA; otherwise the attempt is marked `invalid` and cannot pass.
 8. **Stop.** Stopping ends the running process groups; no later stage starts. Process-group termination works on macOS and Linux only.
-9. **Decide.** Only an explicit human action records `accepted` or `declined`.
+9. **Result.** When the checks pass, every file of the component folder, as committed in the verified attempt, is stored in `runs/<run-id>/component/` (see [Result](#result)).
+10. **Decide.** Only an explicit human action records `accepted` or `declined`. Accepting records the decision only; nothing is copied into the project.
+
+## Workspace
+
+A run leaves your repository as it was: it creates no branch, commit, ref or worktree. The controller exports these paths of the base commit into a temporary folder:
+
+- the component folder (for `button`, `src/button/`);
+- `demo/`, the test stand the checker clicks;
+- `package.json`, `tsconfig.json`, `vite.config.ts`.
+
+Factory code, the panel, specs, documentation and evidence are not there, and `node_modules` is a link to the project's one. Attempts are committed in a throwaway git repository that lies beside the workspace, not inside it, and both are deleted after the run. An attempt's SHA therefore identifies the code in the evidence but cannot be checked out later; each attempt keeps its `diff.patch`.
+
+Only the component folder is kept from the executor. A change to the stand or the build configuration is discarded before the check, so an instruction that needs another page (two buttons, a new layout around them) cannot be carried out. The task text says both things and asks for `README.md` in the component folder, describing the component, its usage with an example and its states. The README is not checked: a run without one can pass, and the README alone does not count as carrying out an instruction.
+
+## Result
+
+A run whose checks passed has the component in one folder:
+
+```
+runs/<run-id>/component/
+  Button.tsx        the component
+  button.css        its styles
+  Button.test.tsx   the executor's own unit tests
+  README.md         description written by the executor (when it wrote one)
+```
+
+To use it, copy the folder into a React project and import the component:
+
+```
+mkdir -p ../my-app/src/button
+cp -R runs/<run-id>/component/. ../my-app/src/button/
+```
+
+```tsx
+import { Button } from './button/Button';
+
+export const Example = () => <Button onClick={() => console.log('saved')} />;
+```
+
+The files are the ones the checks ran on. A run that did not pass has no `component/`.
 
 ## Executors
 
@@ -62,11 +102,12 @@ The command contract passes `FACTORY_WORKSPACE`, `FACTORY_TASK_FILE` and `FACTOR
 
 ```
 runs/<run-id>/
-  run.json            record: card hash, limits, status history, attempts, base SHA, branch
+  run.json            record: card hash, limits, status history, attempts, base SHA
   card.json           the card with its version hash
   approval.json       the approved card hash and time
   decision.json       the human decision (only after one)
   events.jsonl        every transition and notable event, with timestamps
+  component/          the component of a passed run (see Result)
   attempts/<n>/
     sha.txt           commit SHA of the verified code
     diff.patch        diff against the previous version
@@ -126,7 +167,7 @@ The instruction reaches only the executor: the task text (`attempts/<n>/task.md`
 
 ## Running a stub run (no model call)
 
-The stub executor changes nothing, so the real checker verifies the base commit:
+The stub executor changes nothing, so the real checker verifies the base commit (and the run's `component/` is the component as committed):
 
 ```
 npm run factory -- run --budget 5 --yes
@@ -184,7 +225,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | `POST /runs/:id/start` | Start in the background (`409` with the reason when refused). |
 | `POST /runs/:id/stop` | Stop and end running processes. |
 | `POST /runs/:id/decision` `{decision: "accept"\|"decline"}` | The human decision. |
-| `GET /runs/:id/results` | Status, attempts and the checker reports. |
+| `GET /runs/:id/results` | Status, attempts, the checker reports and `component`: `{path, files}` of a passed run, otherwise `null`. |
 | `GET /runs/:id/events?after=N` | Replay of the event log. |
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
 | `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |

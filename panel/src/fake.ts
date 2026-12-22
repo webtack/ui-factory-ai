@@ -18,6 +18,8 @@ export interface FakeServer {
   checks: Check[];
   diff: string;
   previewUrl: string | null;
+  /** Component result of the run, `null` unless a test sets one. */
+  result: Results['component'];
   calls: string[];
   /** Components the fake controller reports as supported. */
   components: Component[];
@@ -60,7 +62,7 @@ export function fakeClient(server: FakeServer): Client {
     getRun: async () => structuredClone(server.run),
     getResults: async () => ({
       id: server.run.id, status: server.run.status, awaitingHumanDecision: server.run.status === 'passed-awaiting-human',
-      accepted: server.run.status === 'accepted', baseSha: null, limits: server.run.limits, previewUrl: server.previewUrl,
+      accepted: server.run.status === 'accepted', baseSha: null, limits: server.run.limits, previewUrl: server.previewUrl, component: server.result,
       attempts: server.run.attempts.map((a) => ({ ...a, report: { verdict: 'passed', commit: { sha: a.sha }, checks: server.checks } })),
     }) as Results,
     getEvents: async (_id, after = 0) => server.events.filter((e) => e.seq > after),
@@ -91,7 +93,7 @@ export function fakeClient(server: FakeServer): Client {
 /** A fake server in the given status. */
 export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run">> & { run?: Partial<Run> } = {}): FakeServer {
   const { run, ...rest } = patch;
-  return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, calls: [],
+  return { run: makeRun({ status, ...run }), events: [], checks: [], diff: '', previewUrl: null, result: null, calls: [],
     components: [BUTTON_COMPONENT], componentsError: null,
     executor: { name: 'claude', followsInstructions: true }, executorError: null, ...rest };
 }

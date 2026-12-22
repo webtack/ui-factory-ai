@@ -42,6 +42,16 @@ Requires Node.js 22.12 or newer.
 npm install
 ```
 
+## The result of a run
+
+A run whose checks passed leaves the component in `runs/<run-id>/component/`; your repository is not changed. Copy it into a project:
+
+```
+cp -R runs/<run-id>/component/. ../my-app/src/button/
+```
+
+Details and an import example: [factory.md](factory.md#result).
+
 ## Everyday use
 
 | Command | What it does |

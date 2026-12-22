@@ -54,7 +54,8 @@ Shows the verdict, the checks of the latest attempt with the status `passed`, `f
 
 - **Instruction:** when the card has one, it is shown next to **Accept** and **Decline** with the statement that no automated check verified it. It is not a row of the checks table and is not counted as passed. Compare the component with it before you accept.
 - **Component:** the same sandboxed preview as on the Run screen and a line `Component source: src/button/Button.tsx`, the source file the component declares in the checker (returned by `GET /components`). Without a verified build there is no preview, no source line, and the screen says so.
-- **Changed by the executor:** the files the executor changed with their added and removed line counts (a binary or renamed file is listed without counts). Paths under `checker/` are not listed: the executor's workspace has no checker folder, so the diff against the base commit shows the checker as removed, and those entries are not executor changes. When nothing else changed, the screen says "The executor changed no files."
+- **Component folder:** after a passed run, `Component folder: runs/<run-id>/component/` and the list of its files (see [factory.md](factory.md#result)). A run without a result states no folder.
+- **Changed by the executor:** the files the executor changed with their added and removed line counts (a binary or renamed file is listed without counts). Only changes inside the component folder are kept, so only those appear. Paths under `checker/` are filtered out because runs recorded earlier show the checker as removed in their diff. When nothing changed, the screen says "The executor changed no files."
 - **Technical details:** a block that is closed until you open it. It holds the **full diff** (every path, nothing filtered) and the links to the evidence (`report.md`, `report.json`, `checker.log`).
 
 ## Status meanings
@@ -63,7 +64,7 @@ Shows the verdict, the checks of the latest attempt with the status `passed`, `f
 | --- | --- |
 | Checks passed, awaiting human acceptance | All executed checks passed on the verified commit. Nothing is accepted: press **Accept** or **Decline**; neither is preselected. |
 | Accepted by a human / Declined by a human | The decision you recorded. The panel never publishes anything. |
-| Handed to a human | The attempt limit was reached without passing the checks, or the executor changed no file for a card with an instruction. In the second case the screen says `The executor changed no file (exit code …), so the instruction was not carried out and no check was run.`, and there is no **Accept**. |
+| Handed to a human | The attempt limit was reached without passing the checks, or the executor changed nothing in the component for a card with an instruction. In the second case the screen says `The executor changed nothing in the component (exit code …), so the instruction was not carried out and no check was run.`, and there is no **Accept**. |
 | Environment error | The checker could not run. This is not a detected defect and says nothing about the component. |
 | Isolation violation | The checker snapshot or the approved digest did not verify; the result cannot be trusted. |
 | Stopped | A human stopped the run; nothing was accepted. |

@@ -52,8 +52,10 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   // The built component is shown first, with its source file; the checker's removed files are not changes.
   await expect(page.getByTitle('Component preview')).toBeVisible();
   await expect(page.getByTestId('component-source')).toHaveText('src/button/Button.tsx');
+  await expect(page.getByTestId('component-folder')).toContainText(`${runId}/component/`);
+  await expect(page.getByRole('list', { name: 'Component files' })).toContainText('Button.tsx');
   const changed = page.getByRole('list', { name: 'Changed files' });
-  await expect(changed).toContainText('dist/index.html');
+  await expect(changed).toContainText('src/button/note.txt');
   await expect(changed).not.toContainText('checker/');
 
   // The instruction is shown next to the decision, as something no check verified.

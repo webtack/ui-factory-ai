@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 /** One check the checker runs: its id in the report and the title that states what is verified. */
 export interface CheckInfo {
@@ -125,6 +125,22 @@ export function listComponentsAtHead(repoRoot: string): ComponentInfo[] {
     .map((folder) => parseComponent(folder, show(`checker/components/${folder}/component.json`), show(`checker/components/${folder}/checks.mjs`), shared))
     .filter((c): c is ComponentInfo => c !== null)
     .sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The folder that holds the component: the directory of its declared `source`. It is what the executor may
+ * change and what a passed run delivers.
+ *
+ * @throws {ComponentError} when `source` does not lie in a folder of its own inside the repository.
+ * @example
+ * componentFolder(button); // 'src/button'
+ */
+export function componentFolder(component: Pick<ComponentInfo, 'id' | 'source'>): string {
+  const folder = posix.dirname(posix.normalize(component.source));
+  if (folder === '.' || folder === '..' || folder.startsWith('../') || folder.startsWith('/')) {
+    throw new ComponentError(`Component "${component.id}" declares "${component.source}", which is not inside a component folder.`);
+  }
+  return folder;
 }
 
 /**

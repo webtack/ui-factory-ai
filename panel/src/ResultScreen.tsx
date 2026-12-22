@@ -61,7 +61,8 @@ export function ChangedFiles({ diff }: { diff: string }) {
 
 /**
  * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the verified
- * commit SHA, the built component (sandboxed preview) with its source file, the files the executor changed,
+ * commit SHA, the built component (sandboxed preview) with its source file, the folder and files of the result,
+ * the files the executor changed,
  * and the human accept or decline decision. The full diff and the links to the evidence are collapsed under
  * "Technical details". When the card has an instruction it is shown next to the decision, stated as not
  * checked automatically; it is never a row of the checks table.
@@ -148,6 +149,14 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
           {source && <p>Component source: <code data-testid="component-source">{source}</code></p>}
         </>
       ) : <p>No build is available, so there is no preview and no verified component source.</p>}
+      {results?.component && (
+        <>
+          <p>Component folder: <code data-testid="component-folder">{results.component.path}</code></p>
+          <ul aria-label="Component files">
+            {results.component.files.map((f) => <li key={f}><code>{f}</code></li>)}
+          </ul>
+        </>
+      )}
 
       {last?.sha && (
         <>

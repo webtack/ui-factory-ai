@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixtureRepo, type FixtureRepo } from './fixture.ts';
-import { createSnapshot, createWorkspace, removeSnapshot, removeWorkspace, type Snapshot } from './snapshot.ts';
+import { createSnapshot, createWorkspace, removeSnapshot, type Snapshot } from './snapshot.ts';
 
 let repo: FixtureRepo;
 let snap: Snapshot;
@@ -49,13 +49,13 @@ describe('snapshot', () => {
 });
 
 describe('workspace', () => {
-  it('has no checker/ directory', () => {
-    const dir = createWorkspace({ repoRoot: repo.dir, sha: repo.sha, workspaceDir: workspace() });
+  it('holds exactly the listed paths and no repository', () => {
+    const dir = createWorkspace({ repoRoot: repo.dir, sha: repo.sha, workspaceDir: workspace(), paths: ['package.json', 'demo', 'src/button'] });
     try {
-      expect(existsSync(join(dir, 'checker'))).toBe(false);
-      expect(readdirSync(dir)).toContain('package.json');
+      expect(readdirSync(dir).sort()).toEqual(['demo', 'package.json', 'src']);
+      expect(readdirSync(join(dir, 'src'))).toEqual(['button']);
     } finally {
-      removeWorkspace(repo.dir, dir);
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

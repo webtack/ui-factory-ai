@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { latestPreviewDir } from './core/preview.ts';
 import { serveStatic } from './static.ts';
@@ -102,7 +102,7 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `POST /runs/:id/submit`, `POST /runs/:id/approve` `{cardHash}`
  * - `POST /runs/:id/start` (202; the run continues in the background), `POST /runs/:id/stop`
  * - `POST /runs/:id/decision` `{decision: "accept" | "decline"}`
- * - `GET /runs/:id/results`: status, attempts and checker reports
+ * - `GET /runs/:id/results`: status, attempts, checker reports and `component` (`{path, files}` of a passed run, else `null`)
  * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
  * - `GET /runs/:id/attempts/:n/diff`, `GET /runs/:id/attempts/:n/evidence/:file`: read-only evidence as text
  * - any other `GET`: the built panel (`options.panelDir`, default `panel/dist`), with `index.html` as fallback
@@ -222,6 +222,22 @@ function summary(controller: FactoryController, id: string): Record<string, unkn
   return { id, status: run.status, component: run.card.component, attempts: run.attempts.length, cardHash: run.cardHash };
 }
 
+/**
+ * The component a passed run produced: its folder (relative to the project when inside it) and the files in it,
+ * or `null` when the run has no result.
+ */
+function componentResult(controller: FactoryController, id: string, config: FactoryConfig): { path: string; files: string[] } | null {
+  const dir = resolve(controller.store.dir(id), 'component');
+  if (!existsSync(dir)) return null;
+  const inProject = relative(resolve(config.repoRoot), dir);
+  const path = inProject.startsWith('..') || isAbsolute(inProject) ? dir : inProject;
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .sort();
+  return { path: `${path.split(sep).join('/')}/`, files };
+}
+
 /** Status, attempts and the checker's reports for a run. */
 function results(controller: FactoryController, id: string, config: FactoryConfig): Record<string, unknown> {
   const run = controller.store.read(id);
@@ -235,8 +251,8 @@ function results(controller: FactoryController, id: string, config: FactoryConfi
     awaitingHumanDecision: run.status === 'passed-awaiting-human',
     accepted: run.status === 'accepted',
     baseSha: run.baseSha,
-    branch: run.branch,
     limits: run.limits,
+    component: componentResult(controller, id, config),
     /** URL of the sandboxed preview of the newest built attempt, or `null` before the first build. */
     previewUrl: latestPreviewDir(controller.store.dir(id), run.attempts.map((a) => a.number)) ? `http://${config.host}:${config.previewPort}/${id}/` : null,
     attempts,

@@ -41,7 +41,7 @@ beforeEach(async () => {
   runsDir = mkdtempSync(join(tmpdir(), 'factory-api-'));
   const config = loadConfig({ budgetUsd: 3, repoRoot: repo.dir, runsDir, port: 0 });
   // A stand-in for an executor that can act on an instruction: it changes a file and calls no model.
-  const executorFor = () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'note.txt'), 'changed'));
+  const executorFor = () => new StubExecutor((input) => writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'changed'));
   const controller = new FactoryController(config, { checker, executorFor, executorSetup: { name: 'fake', followsInstructions: true } });
   server = createApi(controller, config);
   const port = await listen(server, config);
@@ -364,5 +364,17 @@ describe('executor that cannot follow an instruction (default configuration)', (
     expect(res.body.error).toContain('cannot follow an instruction');
     expect(stub.store.read(run.id).status).toBe('approved');
     expect(stub.store.events(run.id).map((e) => e.type)).toContain('start-refused');
+  });
+});
+
+describe('component result', () => {
+  it('lists the folder and files of a passed run, and nothing before it', async () => {
+    const id = await approvedRun();
+    expect((await call('GET', `/runs/${id}/results`)).body.component).toBeNull();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    const { component } = (await call('GET', `/runs/${id}/results`)).body;
+    expect(component.path).toBe(`${join(runsDir, id, 'component')}/`);
+    expect(component.files).toEqual(['Button.test.tsx', 'Button.tsx', 'button.css', 'note.txt']);
   });
 });

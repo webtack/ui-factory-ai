@@ -96,9 +96,6 @@ describe('stub run', () => {
     const events = controller.store.events(id);
     expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['run-created', 'run-started', 'executor-started', 'executor-finished', 'status']));
-    // The run branch holds the committed attempt.
-    const branchSha = execFileSync('git', ['rev-parse', `factory/${id}`], { cwd: repo.dir, encoding: 'utf8' }).trim();
-    expect(branchSha).toBe(sha);
   });
 });
 
@@ -163,7 +160,7 @@ describe('attempt limit and feedback', () => {
     const seen: (string | null)[] = [];
     const controller = setup(fakeChecker([1], { calls }), (input) => {
       seen.push(input.feedback);
-      writeFileSync(join(input.workspaceDir, `change-${input.attempt}.txt`), 'x');
+      writeFileSync(join(input.workspaceDir, `src/button/change-${input.attempt}.txt`), 'x');
     });
     const id = await approved(controller);
     const run = await controller.start(id);
@@ -387,7 +384,7 @@ describe('instruction', () => {
     const inner = fakeChecker([0]);
     const controller = setup(
       async (input) => (seen.push(JSON.stringify({ ...input, processes: undefined })), inner(input)),
-      (input) => writeFileSync(join(input.workspaceDir, 'note.txt'), 'changed'),
+      (input) => writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'changed'),
     );
     const run = await controller.createRun({ instruction, checkerDigest: snap.manifest.rootHash });
     controller.submit(run.id);
@@ -468,7 +465,7 @@ describe('instruction and an executor that changes nothing', () => {
   it.each([0, 1])('hands the run to a human without checking (exit code %i)', async (exitCode) => {
     const { run: ended, calls, controller } = await run(exitCode, 'Label it Pay');
     expect(ended.status).toBe('handed-to-human');
-    expect(ended.note).toContain('changed no file');
+    expect(ended.note).toContain('changed nothing in the component');
     expect(ended.note).toContain(`exit code ${exitCode}`);
     expect(calls.n).toBe(0);
     expect(ended.attempts).toHaveLength(1);
@@ -477,7 +474,7 @@ describe('instruction and an executor that changes nothing', () => {
   });
 
   it('checks as usual once a file changed, whatever the exit code', async () => {
-    const { run: ended, calls } = await run(1, 'Label it Pay', (dir) => writeFileSync(join(dir, 'note.txt'), 'x'));
+    const { run: ended, calls } = await run(1, 'Label it Pay', (dir) => writeFileSync(join(dir, 'src/button/note.txt'), 'x'));
     expect(ended.status).toBe('passed-awaiting-human');
     expect(calls.n).toBe(1);
   });
@@ -495,5 +492,126 @@ describe('instruction and an executor that changes nothing', () => {
       writeFileSync(file, 'export const checks = [];\n');
     });
     expect(ended.status).toBe('isolation-violation');
+  });
+});
+
+describe('workspace and result', () => {
+  /** Everything a run must leave as it was in the project repository. */
+  const projectState = (): string =>
+    ['for-each-ref', 'worktree list', 'rev-parse HEAD', 'status --porcelain', 'count-objects -v']
+      .map((command) => execFileSync('git', command.split(' '), { cwd: repo.dir, encoding: 'utf8' }))
+      .join('\n');
+  const listing = (dir: string): string[] => readdirSync(dir).sort();
+  const file = (controller: FactoryController, id: string, ...path: string[]) => join(controller.store.dir(id), ...path);
+
+  async function run(script: StubScript, instruction?: string, checker: CheckerRunner = fakeChecker([0])) {
+    const controller = setup(checker, script);
+    const created = await controller.createRun({ instruction, checkerDigest: snap.manifest.rootHash });
+    controller.submit(created.id);
+    controller.approve(created.id, created.cardHash);
+    return { run: await controller.start(created.id), controller };
+  }
+
+  it('gives the executor only the component, the stand and the build configuration', async () => {
+    let seen: string[] = [];
+    let source: string[] = [];
+    await run((input) => {
+      seen = listing(input.workspaceDir);
+      source = listing(join(input.workspaceDir, 'src'));
+    });
+    expect(seen).toEqual(['demo', 'node_modules', 'package.json', 'src', 'tsconfig.json', 'vite.config.ts']);
+    expect(source).toEqual(['button']);
+  });
+
+  it('leaves the project repository as it was', async () => {
+    const before = projectState();
+    const { run: ended } = await run((input) => writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'x'));
+    expect(ended.status).toBe('passed-awaiting-human');
+    expect(ended.branch).toBeUndefined();
+    expect(projectState()).toBe(before);
+  });
+
+  it('records a diff without the checker', async () => {
+    const { run: ended, controller } = await run((input) => writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'x'));
+    const diff = readFileSync(file(controller, ended.id, 'attempts', '1', 'diff.patch'), 'utf8');
+    expect(diff).toContain('src/button/note.txt');
+    expect(diff).not.toContain('checker/');
+  });
+
+  it('still reads a run that was recorded with a branch', async () => {
+    const { run: ended, controller } = await run(() => {});
+    const record = file(controller, ended.id, 'run.json');
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, 'utf8')), branch: `factory/${ended.id}` }));
+    expect(controller.store.read(ended.id)).toMatchObject({ status: 'passed-awaiting-human', branch: `factory/${ended.id}` });
+  });
+
+  it('stores every component file of a passed run, and nothing else', async () => {
+    const { run: ended, controller } = await run((input) => writeFileSync(join(input.workspaceDir, 'src/button/README.md'), '# Button\n'));
+    expect(listing(file(controller, ended.id, 'component'))).toEqual(['Button.test.tsx', 'Button.tsx', 'README.md', 'button.css']);
+  });
+
+  it('keeps a file the executor tried to hide with an ignore file', async () => {
+    const { run: ended, controller } = await run((input) => {
+      writeFileSync(join(input.workspaceDir, 'src/button/.gitignore'), 'icon.ts\n');
+      writeFileSync(join(input.workspaceDir, 'src/button/icon.ts'), 'export {};\n');
+    });
+    expect(existsSync(file(controller, ended.id, 'component', 'icon.ts'))).toBe(true);
+  });
+
+  it('stores no component for a rejected run', async () => {
+    const { run: ended, controller } = await run(() => {}, undefined, fakeChecker([1]));
+    expect(ended.status).toBe('handed-to-human');
+    expect(existsSync(file(controller, ended.id, 'component'))).toBe(false);
+  });
+
+  it('discards changes outside the component before checking', async () => {
+    let stand = '';
+    let added = true;
+    const inner = fakeChecker([0]);
+    await run(
+      (input) => {
+        writeFileSync(join(input.workspaceDir, 'demo/main.tsx'), 'changed');
+        writeFileSync(join(input.workspaceDir, 'demo/extra.ts'), 'x');
+        writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'x');
+      },
+      undefined,
+      async (input) => {
+        stand = readFileSync(join(input.workspaceDir, 'demo/main.tsx'), 'utf8');
+        added = existsSync(join(input.workspaceDir, 'demo/extra.ts'));
+        return inner(input);
+      },
+    );
+    expect(stand).toBe(readFileSync(join(repo.dir, 'demo/main.tsx'), 'utf8'));
+    expect(added).toBe(false);
+  });
+
+  it('never runs git configuration planted by the executor', async () => {
+    const marker = join(runsDir, 'planted');
+    const { run: ended } = await run((input) => {
+      for (const dir of [input.workspaceDir, join(input.workspaceDir, 'src/button')]) {
+        mkdirSync(join(dir, '.git'), { recursive: true });
+        writeFileSync(join(dir, '.git', 'config'), `[core]\n\tfsmonitor = touch '${marker}'\n`);
+      }
+      writeFileSync(join(input.workspaceDir, 'src/button/note.txt'), 'x');
+    });
+    expect(ended.status).toBe('passed-awaiting-human');
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it.each([
+    ['only the README', 'src/button/README.md'],
+    ['only the stand', 'demo/main.tsx'],
+  ])('counts %s as nothing changed for an instruction', async (_name, path) => {
+    const calls = { n: 0 };
+    const { run: ended } = await run((input) => writeFileSync(join(input.workspaceDir, path), 'x'), 'Label it Pay', fakeChecker([0], { calls }));
+    expect(ended.status).toBe('handed-to-human');
+    expect(calls.n).toBe(0);
+  });
+
+  it('asks for the README and names the component folder in the task', async () => {
+    const { run: ended, controller } = await run(() => {});
+    const task = readFileSync(file(controller, ended.id, 'attempts', '1', 'task.md'), 'utf8');
+    expect(task).toContain('`src/button/README.md`');
+    expect(task).toContain('Only changes inside this folder are kept');
   });
 });

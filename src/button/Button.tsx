@@ -14,14 +14,20 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
  * `type` defaults to `"button"` so the button does not submit a surrounding
  * `<form>` unless the caller passes `type="submit"`.
  *
+ * The component carries its label: without content it shows "Зберегти".
+ *
  * @example
  * ```tsx
- * <Button onClick={() => save()}>Зберегти</Button>
- * <Button disabled>Зберегти</Button>
- * <Button type="submit">Зберегти</Button>
+ * <Button onClick={() => save()} />
+ * <Button disabled />
+ * <Button type="submit">Надіслати</Button>
  * ```
  */
-export function Button({ type = 'button', className, ...rest }: ButtonProps) {
+export function Button({ type = 'button', className, children = 'Зберегти', ...rest }: ButtonProps) {
   const classes = className ? `ui-button ${className}` : 'ui-button';
-  return <button type={type} className={classes} {...rest} />;
+  return (
+    <button type={type} className={classes} {...rest}>
+      {children}
+    </button>
+  );
 }
