@@ -4,7 +4,9 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { latestPreviewDir } from './core/preview.ts';
 import { EVIDENCE_DIR } from './core/git.ts';
-import type { RunRecord } from './core/store.ts';
+import { readEdit } from './core/edits.ts';
+import { checkSource, executorSource, type Source } from './core/sources.ts';
+import type { RunEventRecord, RunRecord } from './core/store.ts';
 import { serveStatic } from './static.ts';
 import type { FactoryConfig } from './config.ts';
 import { FactoryController, InstructionError } from './controller.ts';
@@ -42,6 +44,30 @@ function sendEvidence(res: ServerResponse, dir: string, number: string, file: st
   sendText(res, join(dir, 'attempts', number, file === 'report.md' || file === 'report.json' ? join('report', file) : file), `No ${file} for attempt ${number}`);
 }
 
+/** Sends requested-edit record `edit` of an attempt under `dir`. */
+function sendEdit(res: ServerResponse, dir: string, number: string, edit: string | undefined): void {
+  const record = /^\d+$/.test(edit ?? '') ? readEdit(join(dir, 'attempts', number), Number(edit)) : null;
+  if (!record) throw new HttpError(404, `No edit ${edit ?? ''} for attempt ${number}`);
+  send(res, 200, record);
+}
+
+/**
+ * Sends the code behind a step as committed at the run's base commit: `code/check/:id` or `code/executor`. The
+ * server chooses the file from the check id or the run's recorded executor; a request cannot name a path.
+ */
+function sendCode(res: ServerResponse, parts: string[], run: RunRecord, events: RunEventRecord[], config: FactoryConfig): void {
+  const [kind, id] = parts;
+  let source: Source | null = null;
+  if (kind === 'check' && parts.length === 2) {
+    source = checkSource(config.repoRoot, run.baseSha, run.card.component, id);
+  } else if (kind === 'executor' && parts.length === 1) {
+    const started = events.find((e) => e.type === 'executor-started');
+    source = executorSource(config.repoRoot, run.baseSha, String(started?.data.executor));
+  }
+  if (!source) throw new HttpError(404, 'The code is not available');
+  send(res, 200, source);
+}
+
 /** Sends a file as plain text, or 404 with `missing`. */
 function sendText(res: ServerResponse, path: string, missing: string): void {
   if (!existsSync(path)) throw new HttpError(404, missing);
@@ -51,8 +77,9 @@ function sendText(res: ServerResponse, path: string, missing: string): void {
 
 /**
  * The run recorded in `evidence/` of the project, read from disk and never written:
- * `GET /demo` (the record), `/demo/results`, `/demo/events`, `/demo/summary` (`demo.md`) and
- * `/demo/attempts/:n/evidence/:file` (the same files as for a run; no executor logs). It answers 404 when
+ * `GET /demo` (the record), `/demo/results`, `/demo/events`, `/demo/summary` (`demo.md`),
+ * `/demo/attempts/:n/evidence/:file` (the same files as for a run; no executor logs),
+ * `/demo/attempts/:n/edits/:k` and `/demo/code/...`. It answers 404 when
  * there is no record. It has no preview, because the record keeps no builds.
  */
 function demoRoutes(res: ServerResponse, parts: string[], config: FactoryConfig): void {
@@ -64,12 +91,15 @@ function demoRoutes(res: ServerResponse, parts: string[], config: FactoryConfig)
   const [, route, number, kind, name] = parts;
   if (parts.length === 1) return send(res, 200, run);
   if (route === 'results' && parts.length === 2) return send(res, 200, resultsOf(run, dir, config, null));
-  if (route === 'events' && parts.length === 2) {
+  const events = (): RunEventRecord[] => {
     const file = join(dir, 'events.jsonl');
     const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-    return send(res, 200, { events: lines.map((line) => JSON.parse(line)) });
-  }
+    return lines.map((line) => JSON.parse(line) as RunEventRecord);
+  };
+  if (route === 'events' && parts.length === 2) return send(res, 200, { events: events() });
+  if (route === 'code') return sendCode(res, parts.slice(2), run, events(), config);
   if (route === 'summary' && parts.length === 2) return sendText(res, join(dir, 'demo.md'), 'The demo record has no summary');
+  if (route === 'attempts' && /^\d+$/.test(number ?? '') && kind === 'edits') return sendEdit(res, dir, number, name);
   if (route === 'attempts' && /^\d+$/.test(number ?? '')) return sendEvidence(res, dir, number, evidenceFile(kind, name));
   throw new HttpError(404, 'Not found');
 }
@@ -151,6 +181,9 @@ function streamEvents(controller: FactoryController, id: string, after: number, 
  * - `GET /runs/:id/results`: status, attempts, checker reports and `component` (`{path, files}` of a passed run, else `null`)
  * - `GET /runs/:id/events?after=N`: replay; `GET /runs/:id/events/stream`: Server-Sent Events
  * - `GET /runs/:id/attempts/:n/diff`, `GET /runs/:id/attempts/:n/evidence/:file`: read-only evidence as text
+ * - `GET /runs/:id/attempts/:n/edits/:k`: requested edit `k` of an attempt, `{edit, path, old, new, cut}`
+ * - `GET /runs/:id/code/check/:checkId`, `GET /runs/:id/code/executor`: `{path, content, range}` of the code at the
+ *   run's base commit (404 when it is not available)
  * - `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`: the record in
  *   `evidence/`, read-only (404 when there is none, 405 for any other method)
  * - any other `GET`: the built panel (`options.panelDir`, default `panel/dist`), with `index.html` as fallback
@@ -214,7 +247,9 @@ export function createApi(controller: FactoryController, config: FactoryConfig, 
       return send(res, 200, controller.edit(id, parseCard(body.card)));
     }
     if (action === 'results' && method === 'GET') return send(res, 200, results(controller, id, config));
+    if (action === 'code' && method === 'GET') return sendCode(res, parts.slice(3), controller.store.read(id), controller.store.events(id), config);
     if (action === 'attempts' && method === 'GET' && /^\d+$/.test(parts[3] ?? '')) {
+      if (parts[4] === 'edits') return sendEdit(res, controller.store.dir(id), parts[3], parts[5]);
       return sendEvidence(res, controller.store.dir(id), parts[3], evidenceFile(parts[4], parts[5]));
     }
     if (action === 'events' && method === 'GET') {

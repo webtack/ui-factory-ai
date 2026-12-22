@@ -39,6 +39,19 @@ Example against the bundled fixture, without a build:
 node checker/run.mjs --component button --target checker/components/button/fixtures/good-button --dist checker/components/button/fixtures/good-button --out /tmp/report
 ```
 
+### Progress lines
+
+While it runs, the checker prints one line to stdout when a check starts (`running`) and one when it has a result (`passed`, `failed` or `not-run`), each as `@@check` followed by JSON with `id`, `status` and `reason`:
+
+```
+@@check {"id":"build","status":"running","reason":null}
+@@check {"id":"build","status":"passed","reason":null}
+@@check {"id":"focus-reachable","status":"running","reason":null}
+@@check {"id":"focus-reachable","status":"passed","reason":null}
+```
+
+A check that never starts (the build with `--dist`, the browser checks after a failed build) has a result line only. The lines only report progress: `report.json` and the exit code stay the only source of the verdict, and the report can differ (after an environment error every check is `not-run`). The output of the target's build is not forwarded, so the target cannot print such a line.
+
 ## Exit codes
 
 | Code | Meaning |

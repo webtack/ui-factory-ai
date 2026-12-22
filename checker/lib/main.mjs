@@ -31,6 +31,22 @@ async function runBrowserCheck(browser, url, check) {
   }
 }
 
+/** Start of a progress line on stdout; the factory controller reads these while the checker runs. */
+export const PROGRESS_PREFIX = '@@check ';
+
+/**
+ * Prints one progress line. It only informs: `report.json` and the exit code stay the only source of the verdict.
+ *
+ * @param {string} id Check id.
+ * @param {'running'|'passed'|'failed'|'not-run'} status
+ * @param {string|null} [reason]
+ * @example
+ * printProgress('build', 'running'); // @@check {"id":"build","status":"running","reason":null}
+ */
+function printProgress(id, status, reason = null) {
+  console.log(`${PROGRESS_PREFIX}${JSON.stringify({ id, status, reason })}`);
+}
+
 /**
  * Runs the whole acceptance procedure and writes the reports.
  *
@@ -44,6 +60,11 @@ export async function main(options, argv) {
   const outDir = path.resolve(options.out ?? 'acceptance-report');
   const commit = readGitState(target);
   const results = new Map();
+  /** Records a result and reports it at once. */
+  const record = (result) => {
+    results.set(result.id, result);
+    printProgress(result.id, result.status, result.reason);
+  };
   let environmentError = null;
   let server = null;
   let browser = null;
@@ -61,28 +82,30 @@ export async function main(options, argv) {
     let distDir;
     if (options.dist) {
       distDir = path.resolve(options.dist);
-      results.set('build', { id: 'build', status: 'not-run', reason: 'A prebuilt --dist was given; the build step was skipped' });
+      record({ id: 'build', status: 'not-run', reason: 'A prebuilt --dist was given; the build step was skipped' });
     } else {
+      printProgress('build', 'running');
       const build = await runBuild(target);
       distDir = path.join(target, 'dist');
       if (build.ok) {
-        results.set('build', { id: 'build', status: 'passed', reason: null });
+        record({ id: 'build', status: 'passed', reason: null });
       } else {
-        results.set('build', { id: 'build', status: 'failed', reason: `npm run build exited with code ${build.code}: ${build.output.trim().split('\n').pop()}` });
+        record({ id: 'build', status: 'failed', reason: `npm run build exited with code ${build.code}: ${build.output.trim().split('\n').pop()}` });
       }
     }
 
     const buildFailed = results.get('build').status === 'failed';
     if (buildFailed) {
       for (const check of browserChecks) {
-        results.set(check.id, { id: check.id, status: 'not-run', reason: 'The build failed' });
+        record({ id: check.id, status: 'not-run', reason: 'The build failed' });
       }
     } else {
       if (!fs.existsSync(path.join(distDir, 'index.html'))) throw new Error(`No index.html in ${distDir}`);
       server = await serveDirectory(distDir);
       browser = await chromium.launch({ headless: config.use.headless, executablePath: options.browserPath ?? undefined });
       for (const check of browserChecks) {
-        results.set(check.id, await runBrowserCheck(browser, server.url, check));
+        printProgress(check.id, 'running');
+        record(await runBrowserCheck(browser, server.url, check));
       }
     }
   } catch (error) {

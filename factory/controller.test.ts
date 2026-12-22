@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from './config.ts';
-import type { CheckerReport, CheckerRunner } from './core/checker.ts';
+import { type CheckerReport, type CheckerRunner, type CheckProgress, parseProgress } from './core/checker.ts';
 import { FactoryController } from './controller.ts';
 import { hashCard, parseCard } from './core/card.ts';
 import { ComponentError } from './core/registry.ts';
+import { readEdit } from './core/edits.ts';
 import { StubExecutor, type StubScript } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
@@ -274,6 +275,79 @@ describe('executor failures and budget', () => {
     const controller = setup(fakeChecker([0]), undefined, { executor: 'claude' });
     expect(controller.attemptBudget()).toBe(2); // 6 USD over 1 + 2 attempts
     expect(controller.attemptBudget() * 3).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('check progress', () => {
+  /** A checker that streams `progress` and then writes a report with `checks`. */
+  const streaming = (progress: CheckProgress[], checks: CheckerReport['checks'], during?: (controller: string[]) => void, events?: () => string[]): CheckerRunner => async (input) => {
+    for (const p of progress) input.onProgress?.(p);
+    during?.(events?.() ?? []);
+    const run = await fakeChecker([0])(input);
+    return { ...run, report: { ...run.report!, checks } };
+  };
+  const checkEvents = (controller: FactoryController, id: string) =>
+    controller.store.events(id).filter((e) => e.type.startsWith('check-')).map((e) => [e.type, e.data.check, e.data.status].filter(Boolean).join(' '));
+
+  it('logs progress while the checker runs and corrects what the report says differently', async () => {
+    let live: string[] = [];
+    let id = '';
+    let controller: FactoryController;
+    controller = setup(streaming(
+      [
+        { id: 'build', status: 'running', reason: null },
+        { id: 'build', status: 'passed', reason: null },
+        { id: 'focus-reachable', status: 'running', reason: null },
+      ],
+      [{ id: 'build', status: 'not-run', reason: 'Checker error' }, { id: 'focus-reachable', status: 'passed', reason: null }],
+      (seen) => { live = seen; },
+      () => checkEvents(controller, id),
+    ));
+    id = await approved(controller);
+    await controller.start(id);
+    expect(live).toEqual(['check-started build', 'check-result build passed', 'check-started focus-reachable']);
+    expect(checkEvents(controller, id).slice(live.length)).toEqual(['check-result build not-run', 'check-result focus-reachable passed']);
+  });
+
+  it('reads only well-formed progress lines', () => {
+    expect(parseProgress('@@check {"id":"build","status":"running","reason":null}')).toEqual({ id: 'build', status: 'running', reason: null });
+    for (const line of ['PASSED (exit 0)', '@@check {', '@@check {"id":"build","status":"great"}']) expect(parseProgress(line)).toBeNull();
+  });
+
+  it('does not repeat a result that the report confirms', async () => {
+    const result = { id: 'build', status: 'passed' as const, reason: null };
+    const controller = setup(streaming([{ ...result, status: 'running' }, result], [result]));
+    const id = await approved(controller);
+    await controller.start(id);
+    expect(checkEvents(controller, id)).toEqual(['check-started build', 'check-result build passed']);
+  });
+
+  it('logs no result for the check that a stop interrupts', async () => {
+    const controller = setup(async (input) => {
+      input.onProgress?.({ id: 'build', status: 'running', reason: null });
+      controller.stop(controller.activeRunId!);
+      input.onProgress?.({ id: 'build', status: 'failed', reason: 'browser closed' });
+      return { exitCode: null, command: 'fake', reportDir: input.reportDir, report: null, stopped: true };
+    });
+    const id = await approved(controller);
+    expect((await controller.start(id)).status).toBe('stopped');
+    expect(checkEvents(controller, id)).toEqual(['check-started build']);
+  });
+});
+
+describe('requested edits', () => {
+  it('stores the content apart from the event log, which only names the record', async () => {
+    const controller = setup(fakeChecker([0]), (input) => {
+      input.onActivity?.({ action: 'read', path: 'src/button/button.css' });
+      input.onActivity?.({ action: 'edit', path: 'src/button/button.css', requested: { old: 'SECRET-OLD', new: 'SECRET-NEW' } });
+      input.onActivity?.({ action: 'edit', path: null });
+    });
+    const id = await approved(controller);
+    await controller.start(id);
+    const activity = controller.store.events(id).filter((e) => e.type === 'executor-activity').map((e) => e.data.edit);
+    expect(activity).toEqual([undefined, 1, undefined]);
+    expect(JSON.stringify(controller.store.events(id))).not.toContain('SECRET');
+    expect(readEdit(join(controller.store.dir(id), 'attempts', '1'), 1)).toMatchObject({ path: 'src/button/button.css', old: 'SECRET-OLD', new: 'SECRET-NEW' });
   });
 });
 

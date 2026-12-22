@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Card, hashCard, parseCard, renderTask } from './core/card.ts';
 import { approveCard, editCard, submitForApproval } from './core/approval.ts';
+import { appendEdit } from './core/edits.ts';
 import { renderFeedback, runSnapshotChecker, type CheckerRunner } from './core/checker.ts';
 import { attachGit, commitAttempt, componentChanged, detachGit, diffBetween, dirtyFiles, exportComponent, headSha, initWorkspaceRepo, type Workspace } from './core/git.ts';
 import { capturePreview } from './core/preview.ts';
@@ -11,7 +12,7 @@ import { assertSupportedComponent, componentFolder, ComponentError, type Compone
 import { afterRejection } from './core/states.ts';
 import { type AttemptRecord, type RunRecord, RunStore } from './core/store.ts';
 import type { FactoryConfig } from './config.ts';
-import type { Executor, ExecutorSetup } from './executors/types.ts';
+import type { Executor, ExecutorSetup, RequestedEdit } from './executors/types.ts';
 import { ClaudeExecutor } from './executors/claude.ts';
 import { StubExecutor } from './executors/stub.ts';
 import { runGuarded } from './isolation/guard.ts';
@@ -332,6 +333,7 @@ export class FactoryController {
         setEnv: this.executorSetup.name === 'claude' ? claudeExecutorEnv(process.env) : undefined,
       });
       const executor = this.executorFor(policy, join(dir, 'settings.json'));
+      let edits = 0;
       let spawnError: string | null = null;
       let checkerExit: number | null = null;
       let reportSha: string | null = null;
@@ -349,7 +351,12 @@ export class FactoryController {
           const result = await executor.run({
             attempt: number, workspaceDir, task, taskFile, feedback, feedbackFile,
             logFile: join(dir, 'executor.log'), processes, budgetUsd: this.attemptBudget(),
-            onActivity: ({ action, path }) => this.store.log(id, 'executor-activity', { attempt: number, action, path }),
+            onActivity: ({ action, path, requested }) => {
+              // The content goes to its own file; the event only names the record.
+              const edit = requested && path !== null ? ++edits : undefined;
+              if (edit) appendEdit(dir, edit, path as string, requested as RequestedEdit);
+              this.store.log(id, 'executor-activity', { attempt: number, action, path, ...(edit ? { edit } : {}) });
+            },
           });
           attempt.executorExitCode = result.exitCode;
           attempt.usage = result.usage;
@@ -369,18 +376,30 @@ export class FactoryController {
           if (unchanged) return;
           this.store.apply(id, 'executor-done', { attempt: number, sha: attempt.sha });
           const reportDir = join(dir, 'report');
+          // Latest result logged per check, so that the report can correct what was streamed.
+          const logged = new Map<string, string>();
+          const logResult = (check: string, status: string, reason: string | null): void => {
+            const result = JSON.stringify([status, reason]);
+            if (logged.get(check) === result) return;
+            logged.set(check, result);
+            this.store.log(id, 'check-result', { attempt: number, check, status, reason });
+          };
           const run = await (this.deps.checker ?? runSnapshotChecker)({
             snapshotDir: ctx.snapshotDir, component: this.store.read(id).card.component, workspaceDir, reportDir, logFile: join(dir, 'checker.log'), processes,
+            onProgress: ({ id: check, status, reason }) => {
+              // A stopped checker has no results: what its dying browser says is not one.
+              if (processes.isStopped) return;
+              if (status === 'running') this.store.log(id, 'check-started', { attempt: number, check });
+              else logResult(check, status, reason);
+            },
           });
           if (run.stopped) return;
           checkerExit = run.exitCode;
           attempt.checkerCommand = run.command;
           attempt.checkerExitCode = run.exitCode;
           reportSha = run.report?.commit.sha ?? null;
-          // Readable progress for the panel: one event per check, in report order.
-          for (const check of run.report?.checks ?? []) {
-            this.store.log(id, 'check-result', { attempt: number, check: check.id, status: check.status, reason: check.reason });
-          }
+          // The report wins: a result that was not streamed, or differs from what was, is logged now.
+          for (const check of run.report?.checks ?? []) logResult(check.id, check.status, check.reason);
           if (capturePreview(workspaceDir, dir)) this.store.log(id, 'preview-ready', { attempt: number });
           reportForFeedback = run.report;
           if (checkerExit === 0 || checkerExit === 1) {

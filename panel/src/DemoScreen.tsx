@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, type Client, type Run, type RunEvent } from './api.ts';
-import { ProgressTable, useProgress } from './ProgressTable.tsx';
+import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
 import { STAGE_LABEL } from './wording.ts';
 
 /** What the page shows once loaded; `null` means `evidence/` holds no record. */
@@ -8,7 +8,7 @@ type Record_ = { run: Run; events: RunEvent[]; summary: string } | null;
 
 /**
  * The read-only page of the run recorded in `evidence/` (`#demo`): its summary, id, final status and the
- * progress table with diffs and evidence. It states that the defect was seeded on purpose and offers no
+ * step tables with code, diffs and evidence. It states that the defect was seeded on purpose and offers no
  * action on the run.
  *
  * @example
@@ -51,7 +51,7 @@ function Recorded({ client, run, events, summary }: { client: Client; run: Run; 
       <p>Run <code>{run.id}</code></p>
       <p className="notice" data-testid="verdict"><strong>{STAGE_LABEL[run.status]}</strong></p>
       <h3>Progress</h3>
-      <ProgressTable progress={progress} load={(attempt, file) => client.getDemoEvidence(attempt, file)} />
+      <ProgressTable progress={progress} {...loaders(client, null)} />
       <p className="notice">Automated accessibility checks cover only a subset of problems; a passing run does not prove the component is fully accessible.</p>
       <h3>Summary</h3>
       <pre tabIndex={0} className="summary">{summary}</pre>

@@ -44,11 +44,25 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(verdict).toContainText('Checks passed, awaiting human acceptance');
   await expect(page.getByTestId('verdict')).not.toContainText(/published|accepted/i);
 
-  // The progress table has no visual-reference row.
-  await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('failed');
-  await expect(page.getByRole('row', { name: /focus-reachable/ })).toContainText('fixed');
+  // A table per attempt and the comparison; there is no visual-reference row.
+  const row = (table: string) => page.getByRole('table', { name: table }).getByRole('row', { name: /focus-reachable/ });
+  await expect(row('Attempt 1')).toContainText('failed');
+  await expect(row('Attempt 2')).toContainText('passed');
+  await expect(row('Change between attempts')).toContainText('fixed');
   await expect(page.getByRole('row', { name: /visual-reference/ })).toHaveCount(0);
   await expect(page.getByText(/3 passed, 0 failed, 0 not run/)).toBeVisible();
+
+  // The file of a check opens its code, under the panel's content security policy, and Escape closes it.
+  const violations: string[] = [];
+  page.on('console', (message) => { if (/content security policy/i.test(message.text())) violations.push(message.text()); });
+  await page.getByRole('button', { name: /code of focus-reachable in attempt 2/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Check focus-reachable' });
+  await expect(drawer.locator('.marked').first()).toContainText('{');
+  await expect(drawer.locator('.marked').nth(1)).toContainText("id: 'focus-reachable'");
+  await expect(drawer.locator('.line span[style]').first()).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  expect(violations).toEqual([]);
 
   // The built component is shown with its folder; no source path, list of changes or diff.
   await expect(page.getByTitle('Component preview')).toBeVisible();

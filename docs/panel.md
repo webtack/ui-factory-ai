@@ -49,13 +49,13 @@ The factory does not compare screenshots: there is no reference-image mechanism,
 
 ### 3. Run
 
-Shows the current stage, an activity indicator with the time spent in that stage (`Working, 1 min 5 s in this stage`; counted from the start of the stage, so a reload does not restart it, and it is not a time limit), the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), the [cost](#cost), a preview of the built component, the [progress table](#progress-table), the **Event log** and a **Stop run** button.
+Shows the current stage, an activity indicator with the time spent in that stage (`Working, 1 min 5 s in this stage`; counted from the start of the stage, so a reload does not restart it, and it is not a time limit), the attempt number with its limit (`2 of 3`: the initial attempt plus two fixes, then a human decides), the [cost](#cost), a preview of the built component, the [attempt tables](#progress-table), the **Event log** and a **Stop run** button.
 
 The **Event log** is collapsed until you open it. It lists what the controller reported, in order (`build passed`, `focus-reachable failed (...)`, `Attempt 1: executor edits src/button/button.css`). The agent's own conversation is never shown. The preview is a sandboxed iframe served from the separate preview port; it appears after the first build. **Stop run** shows "Stopping…" until the controller reports `stopped`.
 
 ### 4. Result
 
-Shows the verdict, the count of passed, failed and not run checks of the latest attempt, the [progress table](#progress-table) of all attempts, the [cost](#cost), the verified commit SHA, the built component and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed.
+Shows the verdict, the count of passed, failed and not run checks of the latest attempt, the [attempt tables](#progress-table), the [cost](#cost), the verified commit SHA, the built component and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed.
 
 - **Instruction:** when the card has one, it is shown above the human decision. It is not a row of the table and is not counted as passed. No automated check verifies it, and the heading and text follow the run status:
 
@@ -69,32 +69,52 @@ Shows the verdict, the count of passed, failed and not run checks of the latest 
   "Accepted" records your decision only, not that you compared the component with the instruction.
 - **Component:** the same sandboxed preview as on the Run screen. Without a verified build there is no preview, and the screen says so.
 - **Component folder:** after a passed run, `Component folder: runs/<run-id>/component/` and the list of its files (see [factory.md](factory.md#result)). A run without a result states no folder.
-- The screen lists no changed files and shows no diff until you open one in the table.
+- The screen lists no changed files and shows no code and no diff until you open one.
 
 ### Progress table
 
-The Run and Result screens show the same table: a column for every started attempt, a row for the executor and a row for every check of the component. For example, after a rejected attempt and a fix:
+The Run and Result screens show the same view: **one table per started attempt**, growing downward as the run goes on. A row appears when its step starts: the executor start, each file the executor reads, searches or edits, and each check. Every row is numbered and names the responsible file. For example, a first attempt with the `claude` executor:
 
-| Step | Attempt 1 | Attempt 2 | Change |
+**Attempt 1** · Verdict: failed · Duration: 1 min 12 s
+
+| # | Step | File | Status |
 |---|---|---|---|
-| Executor | finished | finished | |
-| build | passed | passed | = |
-| focus-reachable | failed | passed | fixed |
-| a11y-scan | passed | passed | = |
-| Verdict | failed | passed | |
-| Duration | 1 min 12 s | 48 s | |
-| Code diff | Show diff | Show diff | |
-| Evidence | task.md, report.md, … | task.md, feedback.md, report.md, … | |
+| 1 | Executor started | factory/executors/claude.ts | finished |
+| 2 | reads | src/button/Button.tsx | |
+| 3 | edits | src/button/button.css | |
+| 4 | build | checker/lib/server.mjs | passed |
+| 5 | focus-reachable | checker/components/button/checks.mjs | failed |
+| 6 | a11y-scan | checker/lib/checks.mjs | passed |
 
-- A check cell reads `passed`, `failed` or `not run` as the checker reported it, `checking` while the checker runs that attempt, and `-` when there is no result (for example the run was stopped). Results appear when the checker has finished the attempt, not one by one.
-- **Executor** names the latest file action while it works (`edits src/button/button.css`), then `finished`.
-- **Verdict** reads `invalid` for an invalid attempt, even if its checks passed.
-- **Change** appears once two valid attempts have results and compares the two latest: `fixed`, `broken`, `still failing` or `=`. It reads `-` when either has no `passed` or `failed` result. It compares reported results; it is not a new verdict.
-- Below the table, **Reasons** lists why checks failed or did not run, for every attempt, for example `focus-reachable, attempt 1: Button was not reachable by Tab within 20 presses`.
+- A check row reads `checking` while the checker runs it, then `passed`, `failed` or `not run` as the checker reported it. Rows appear one by one; a check that has not started has no row. A row reads `-` when it got no result, for example because the run was stopped.
+- With the `stub` executor there are no file rows: the table has the executor start and the checks.
+- The **verdict** above each table reads `invalid` for an invalid attempt, even if its checks passed.
+- Once two valid attempts have results, **Change between attempts** compares the checks of the two latest:
+
+  | Check | Attempt 1 | Attempt 2 | Change |
+  |---|---|---|---|
+  | build | passed | passed | = |
+  | focus-reachable | failed | passed | fixed |
+
+  `Change` is `fixed`, `broken`, `still failing` or `=`, and `-` when either attempt has no `passed` or `failed` result. It compares reported results; it is not a new verdict.
+- Below the tables, **Reasons** lists why checks failed or did not run, for every attempt, for example `focus-reachable, attempt 1: Button was not reachable by Tab within 20 presses`.
+
+#### Code drawer
+
+The file name in a row is a button that opens its code in a drawer on the right, with highlighting and line numbers. The tables keep updating while it is open. **Close** or `Escape` closes it.
+
+| Row | The drawer shows |
+|---|---|
+| A check | The checker file that performs it, scrolled to the check, with its lines marked (`build` is the `runBuild` function). |
+| Executor started | The executor's adapter code, and **Show the task of attempt N** for the task it was given. |
+| edits | What the executor **asked** to replace and to write. An edit can be refused or discarded; the attempt's diff shows what was kept. |
+| reads, searches | Nothing: the row only names the file. |
+
+Check and executor code is shown as committed when the run started, so a later change of the checker does not change what an old run shows. When it cannot be read (for example the commit is missing in a shallow clone) the drawer says so and shows nothing else. Edits of runs recorded before requested edits were kept cannot be opened.
 
 #### Code diff
 
-**Show diff** opens the recorded diff of that attempt below the table, compared with the version before it: attempt 1 with the version the run started from, attempt 2 with attempt 1. Added and removed lines are marked, for example:
+**Show diff** under an attempt's table opens the recorded diff of that attempt there, compared with the version before it: attempt 1 with the version the run started from, attempt 2 with attempt 1. Added and removed lines are marked, for example:
 
 ```
 Code diff of attempt 2, compared with attempt 1
@@ -102,11 +122,11 @@ Code diff of attempt 2, compared with attempt 1
 +    <button type="button" className="btn" onClick={onClick}>
 ```
 
-A diff belongs to an attempt, not to a single check. An attempt without a commit reads `-`; an empty diff is stated as `Attempt 2 changed nothing.` The diff is loaded only when you open it and shown as plain text.
+A diff belongs to an attempt, not to a single check. An attempt without a commit offers none; an empty diff is stated as `Attempt 2 changed nothing.` The diff is loaded only when you open it and shown as plain text.
 
 #### Evidence
 
-The **Evidence** row opens the files of an attempt in the same viewer, for example **report.md** under attempt 1: `task.md`, `feedback.md` (fix attempts only), `report.md`, `report.json`, `checker.log` and `sha.txt`. A file is offered only once it has been written; a file that cannot be read shows an error. Executor logs are not offered. **Close** closes the viewer.
+The file links under an attempt's table open its evidence in the same viewer, for example **report.md** under attempt 1: `task.md`, `feedback.md` (fix attempts only), `report.md`, `report.json`, `checker.log` and `sha.txt`. A file is offered only once it has been written; a file that cannot be read shows an error. Executor logs are not offered. **Close** closes the viewer.
 
 ### Cost
 
@@ -123,7 +143,7 @@ The amounts are **estimates** reported by Claude Code at list prices, not a bill
 
 ## Demo record
 
-**Demo record** in the header (<http://127.0.0.1:4177/#demo>) shows the run recorded in [`evidence/`](demo.md) without starting one: the seeded-defect statement, the run id, its final status, the progress table with diffs and evidence, and the summary (`demo.md`). The defect was seeded on purpose and is not an agent mistake. The page is read-only: there is nothing to accept, decline, stop or start, and no preview, because the record keeps no builds.
+**Demo record** in the header (<http://127.0.0.1:4177/#demo>) shows the run recorded in [`evidence/`](demo.md) without starting one: the seeded-defect statement, the run id, its final status, the attempt tables with code, diffs and evidence, and the summary (`demo.md`). The defect was seeded on purpose and is not an agent mistake. The page is read-only: there is nothing to accept, decline, stop or start, and no preview, because the record keeps no builds.
 
 It reads the files on disk, so after `npm run demo -- --overwrite` a reload shows the new record. Without a record the page says so and names `npm run demo`.
 
@@ -147,8 +167,8 @@ With the committed project (clean working tree):
 1. Start the factory with `npm run factory -- serve --budget 5 --executor claude` and open <http://127.0.0.1:4177/>. Order: component "Button", instruction `Label the button "Pay" and make it red` (leave it empty to verify the button as it is, which also works with the default stub).
 2. Press **Create run**.
 3. Read the card and its checks, see **Not approved**, press **Approve and run**.
-4. On the run screen watch the files the executor reads and edits, then `build passed` and each browser check. If a check fails, the next attempt starts (up to two fixes).
-5. On the result screen the table shows every check in each attempt and what the fix changed. After a green run look at the component preview and the cost, open the report if you need it, then check that the button does what your instruction says, then press **Accept** or **Decline**.
+4. On the run screen watch the files the executor reads and edits, then `build` and each browser check appear one by one. Click a file name to see the code behind a row. If a check fails, the next attempt starts (up to two fixes).
+5. On the result screen the tables show every step of each attempt and the comparison shows what the fix changed. After a green run look at the component preview and the cost, open the report if you need it, then check that the button does what your instruction says, then press **Accept** or **Decline**.
 
 ## Read-only endpoints the panel uses
 
@@ -162,6 +182,7 @@ Besides the API in [factory.md](factory.md), the controller serves the panel and
 | `GET /runs/:id/attempts/:n/evidence/:file` | `report.md`, `report.json`, `diff.patch`, `checker.log`, `sha.txt`, `task.md` or `feedback.md` (text). Executor logs, the raw executor stream and settings are not served. |
 | `GET /runs/:id/results` | Also carries `previewUrl`, `null` until a build exists. |
 | `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary` | The record in `evidence/`: run record, results, events and `demo.md`. `404` when there is no record. |
+| `GET /runs/:id/code/...`, `/runs/:id/attempts/:n/edits/:k` and the same under `/demo` | The code behind a row (see [factory.md](factory.md#local-api)). |
 | `GET /demo/attempts/:n/evidence/:file` | The same files as for a run. No executor logs; any method other than `GET` under `/demo` is refused (`405`). |
 
 ## Tests

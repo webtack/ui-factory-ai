@@ -30,11 +30,23 @@ export interface ExecutorInput {
   onActivity?: (activity: ExecutorActivity) => void;
 }
 
-/** One file action of a working executor. It carries no agent message and no file content. */
+/** The change an edit or write step asked for, as the executor stated it (not necessarily what was kept). */
+export interface RequestedEdit {
+  /** Text to be replaced; `null` when the whole file is written. */
+  old: string | null;
+  new: string;
+}
+
+/**
+ * One file action of a working executor. It carries no agent message. Only `requested` holds file content; the
+ * controller stores it apart from the event log.
+ */
 export interface ExecutorActivity {
   action: 'read' | 'search' | 'edit';
   /** Path relative to the workspace (`.` is the workspace itself); `null` when none was named or it is outside. */
   path: string | null;
+  /** The requested change of an edit inside the workspace. */
+  requested?: RequestedEdit;
 }
 
 /** Token counts an executor reported; `null` where it gave none. */

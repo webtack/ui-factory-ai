@@ -1,22 +1,27 @@
-import type { Attempt, CheckStatus, RunEvent, Status } from './api.ts';
-import { describeActivity, formatElapsed } from './wording.ts';
+import type { Attempt, CheckInfo, CheckStatus, RunEvent, Status } from './api.ts';
+import { formatElapsed } from './wording.ts';
 
 /**
- * Turns attempts and controller events into the progress table. It only rearranges what the controller
- * reported: the `Change` value compares two reported results and is not a new verdict.
+ * Turns attempts and controller events into one step table per attempt and a comparison of the checks. It only
+ * rearranges what the controller reported: the `Change` value compares two reported results and is not a new verdict.
  */
 
-/** A check cell: the reported status, `checking` while the checker runs the attempt, or `-` (no result). */
+/** A check's state: the reported status, `checking` while the checker runs it, or `-` (no result). */
 export type Cell = CheckStatus | 'checking' | '-';
 
 /** How a check moved between the two latest valid attempts with results. */
 export type Change = 'fixed' | 'broken' | 'still failing' | '=' | '-';
 
-/** One attempt as a column of the table. */
-export interface ProgressColumn {
+/** One step of an attempt, in the order it happened. */
+export type StepRow =
+  | { kind: 'executor'; key: string; state: 'working' | 'finished' | '-'; file: string | null }
+  | { kind: 'action'; key: string; action: 'read' | 'search' | 'edit'; path: string | null; edit: number | null }
+  | { kind: 'check'; key: string; check: string; state: Cell; file: string | null };
+
+/** One attempt with its steps. */
+export interface AttemptTable {
   number: number;
-  /** What the executor does or did: its latest file action, `finished`, `working` or `-`. */
-  executor: string;
+  rows: StepRow[];
   /** The controller's verdict, `invalid` for an invalid attempt, or `-`. */
   verdict: string;
   duration: string;
@@ -24,17 +29,23 @@ export interface ProgressColumn {
   hasDiff: boolean;
   /** Evidence files that have been written and may be opened. */
   files: string[];
-  /** Whether the checker reported any check of this attempt. */
+  /** Whether the checker reported any result of this attempt. */
   hasResults: boolean;
 }
 
-/** The content of the progress table. */
+/** The checks of the two latest valid attempts with results, side by side. */
+export interface Comparison {
+  before: number;
+  after: number;
+  rows: { id: string; before: Cell; after: Cell; change: Change }[];
+}
+
+/** The content of the progress view. */
 export interface Progress {
-  columns: ProgressColumn[];
-  rows: { id: string; cells: Cell[]; change: Change | null }[];
-  /** True when two or more valid attempts have results, so there is something to compare. */
-  hasChange: boolean;
-  /** Every reported reason, by attempt and then in row order. */
+  attempts: AttemptTable[];
+  /** `null` until two valid attempts have results, so there is nothing to compare. */
+  comparison: Comparison | null;
+  /** Every reported reason, by attempt and then in check order. */
   reasons: { check: string; attempt: number; reason: string }[];
 }
 
@@ -42,10 +53,13 @@ export interface Progress {
 export interface ProgressInput {
   attempts: Attempt[];
   events: RunEvent[];
-  /** Check ids of the component, in the checker's order; empty when they could not be read. */
-  checkIds: string[];
+  /** Checks of the component, in the checker's order; empty when they could not be read. */
+  checks: Pick<CheckInfo, 'id' | 'file'>[];
   status: Status;
 }
+
+/** The adapter file of each executor, as the controller names it in `executor-started`. */
+const EXECUTOR_FILES: Record<string, string> = { claude: 'factory/executors/claude.ts', stub: 'factory/executors/stub.ts' };
 
 function changeOf(before: Cell, after: Cell): Change {
   if (before !== 'passed' && before !== 'failed') return '-';
@@ -54,51 +68,83 @@ function changeOf(before: Cell, after: Cell): Change {
   return after === 'failed' ? 'broken' : '=';
 }
 
+type CheckRow = Extract<StepRow, { kind: 'check' }>;
+
 /**
- * Builds the rows, columns, reasons and the `Change` values of the progress table.
+ * Builds the step tables, the comparison and the reasons. A row exists only once its step has started; a later
+ * result of the same check updates its row in place.
  *
  * @example
- * const table = buildProgress({ attempts: run.attempts, events, checkIds: ['build'], status: run.status });
- * table.rows[0]; // { id: 'build', cells: ['failed', 'passed'], change: 'fixed' }
+ * const progress = buildProgress({ attempts: run.attempts, events, checks: [{ id: 'build', file: 'checker/lib/server.mjs' }], status: run.status });
+ * progress.attempts[0].rows[0]; // { kind: 'executor', state: 'finished', file: 'factory/executors/stub.ts', ... }
  */
-export function buildProgress({ attempts, events, checkIds, status }: ProgressInput): Progress {
+export function buildProgress({ attempts, events, checks, status }: ProgressInput): Progress {
   const ofAttempt = (e: RunEvent): number => Number(e.data.attempt);
+  const fileOf = new Map(checks.map((c) => [c.id, c.file]));
+  const ids = checks.map((c) => c.id);
   const results = new Map<number, Map<string, { status: CheckStatus; reason: string | null }>>();
-  const ids = [...checkIds];
-  for (const e of events) {
-    if (e.type !== 'check-result') continue;
-    const check = String(e.data.check);
-    const number = ofAttempt(e);
-    if (!results.has(number)) results.set(number, new Map());
-    results.get(number)!.set(check, { status: e.data.status as CheckStatus, reason: (e.data.reason as string | null) || null });
-    if (!ids.includes(check)) ids.push(check);
-  }
-
-  const started = events.filter((e) => e.type === 'executor-started').map(ofAttempt);
-  const numbers = [...new Set([...attempts.map((a) => a.number), ...started, ...results.keys()])].sort((a, b) => a - b);
+  const steps = new Set(['executor-started', 'executor-activity', 'check-started', 'check-result']);
+  const numbers = [...new Set([...attempts.map((a) => a.number), ...events.filter((e) => steps.has(e.type)).map(ofAttempt)])].sort((a, b) => a - b);
   const latest = numbers.at(-1);
   const active = status === 'executing' || status === 'checking' || status === 'rejected';
 
-  const columns = numbers.map((number): ProgressColumn => {
+  const tables = numbers.map((number): AttemptTable => {
     const attempt = attempts.find((a) => a.number === number);
+    const rows: StepRow[] = [];
+    const checkRows = new Map<string, CheckRow>();
+    const checkRow = (check: string): CheckRow => {
+      let row = checkRows.get(check);
+      if (!row) {
+        row = { kind: 'check', key: `check-${check}`, check, state: 'checking', file: fileOf.get(check) ?? null };
+        checkRows.set(check, row);
+        rows.push(row);
+        if (!ids.includes(check)) ids.push(check);
+      }
+      return row;
+    };
+    let finished = false;
+    for (const e of events) {
+      if (ofAttempt(e) !== number) continue;
+      const d = e.data;
+      if (e.type === 'executor-started') {
+        rows.push({ kind: 'executor', key: `executor-${e.seq}`, state: '-', file: EXECUTOR_FILES[String(d.executor)] ?? null });
+      } else if (e.type === 'executor-finished') {
+        finished = true;
+      } else if (e.type === 'executor-activity') {
+        rows.push({
+          kind: 'action', key: `action-${e.seq}`,
+          action: d.action === 'edit' || d.action === 'search' ? d.action : 'read',
+          path: typeof d.path === 'string' ? d.path : null,
+          edit: typeof d.edit === 'number' ? d.edit : null,
+        });
+      } else if (e.type === 'check-started') {
+        checkRow(String(d.check));
+      } else if (e.type === 'check-result') {
+        const check = String(d.check);
+        checkRow(check).state = d.status as CheckStatus;
+        if (!results.has(number)) results.set(number, new Map());
+        results.get(number)!.set(check, { status: d.status as CheckStatus, reason: (d.reason as string | null) || null });
+      }
+    }
+    for (const row of rows) {
+      if (row.kind === 'executor') row.state = finished ? 'finished' : active && number === latest ? 'working' : '-';
+      // A check without a result is running only while the checker runs this attempt.
+      if (row.kind === 'check' && row.state === 'checking' && !(status === 'checking' && number === latest)) row.state = '-';
+    }
     const hasResults = results.has(number);
-    const own = events.filter((e) => ofAttempt(e) === number);
-    const finished = own.some((e) => e.type === 'executor-finished');
-    const activity = own.filter((e) => e.type === 'executor-activity').at(-1);
-    const working = active && number === latest;
-    const executor = finished ? 'finished' : activity ? describeActivity(activity.data) : working ? 'working' : '-';
     const checkerEnded = typeof attempt?.checkerExitCode === 'number';
     const files = !attempt ? [] : [
       'task.md',
       // Every fix attempt is given the rejection of the one before it.
       ...(number > 1 ? ['feedback.md'] : []),
-      ...(hasResults ? ['report.md', 'report.json'] : []),
+      // Results stream while the checker runs; the report exists once it has ended.
+      ...(hasResults && (checkerEnded || attempt.finishedAt) ? ['report.md', 'report.json'] : []),
       ...(hasResults || checkerEnded ? ['checker.log'] : []),
       ...(attempt.sha ? ['sha.txt'] : []),
     ];
     return {
       number,
-      executor,
+      rows,
       verdict: attempt?.invalid ? 'invalid' : attempt?.verdict ?? '-',
       duration: attempt?.finishedAt ? formatElapsed(Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) : '-',
       hasDiff: Boolean(attempt?.sha),
@@ -107,15 +153,16 @@ export function buildProgress({ attempts, events, checkIds, status }: ProgressIn
     };
   });
 
-  const cell = (id: string, number: number): Cell =>
-    results.get(number)?.get(id)?.status ?? (status === 'checking' && number === latest && !results.has(number) ? 'checking' : '-');
-  const compared = columns.filter((c) => c.hasResults && c.verdict !== 'invalid').slice(-2).map((c) => c.number);
-  const hasChange = compared.length === 2;
+  const stateOf = (id: string, number: number): Cell => results.get(number)?.get(id)?.status ?? '-';
+  const [before, after] = tables.filter((t) => t.hasResults && t.verdict !== 'invalid').slice(-2).map((t) => t.number);
 
   return {
-    columns,
-    rows: ids.map((id) => ({ id, cells: numbers.map((n) => cell(id, n)), change: hasChange ? changeOf(cell(id, compared[0]), cell(id, compared[1])) : null })),
-    hasChange,
+    attempts: tables,
+    comparison: after === undefined ? null : {
+      before,
+      after,
+      rows: ids.map((id) => ({ id, before: stateOf(id, before), after: stateOf(id, after), change: changeOf(stateOf(id, before), stateOf(id, after)) })),
+    },
     reasons: numbers.flatMap((attempt) => ids.flatMap((check) => {
       const reason = results.get(attempt)?.get(check)?.reason;
       return reason ? [{ check, attempt, reason }] : [];

@@ -1,11 +1,11 @@
-import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Executor, Results, Run, RunEvent, Status, Usage } from './api.ts';
+import { ApiError, type Attempt, Card, Check, CheckInfo, Client, Component, Executor, RequestedEdit, Results, Run, Source, RunEvent, Status, Usage } from './api.ts';
 
 /** The checks the fake controller reports for `button`: `build`, two own checks and the shared scan, as in the real listing. */
 export const BUTTON_CHECKS: CheckInfo[] = [
-  { id: 'build', title: 'The project builds with npm run build' },
-  { id: 'focus-reachable', title: 'Button can be reached with Tab' },
-  { id: 'activate-enter', title: 'Enter activates the button once' },
-  { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations' },
+  { id: 'build', title: 'The project builds with npm run build', file: 'checker/lib/server.mjs' },
+  { id: 'focus-reachable', title: 'Button can be reached with Tab', file: 'checker/components/button/checks.mjs' },
+  { id: 'activate-enter', title: 'Enter activates the button once', file: 'checker/components/button/checks.mjs' },
+  { id: 'a11y-scan', title: 'axe-core finds no serious or critical violations', file: 'checker/lib/checks.mjs' },
 ];
 
 /** The fake controller's default component list: `button` with its checks. */
@@ -30,6 +30,10 @@ export interface FakeServer {
   executorError: string | null;
   /** Evidence texts keyed `<attempt>/<file>`; a missing key cannot be read. */
   evidence: Record<string, string>;
+  /** Code keyed by ref (`check/<id>`, `executor`); a missing key cannot be read. */
+  code: Record<string, Source>;
+  /** Requested edits keyed `<attempt>/<edit>`; a missing key cannot be read. */
+  edits: Record<string, RequestedEdit>;
   /** The record in `evidence/`, or `null` when there is none. */
   demo: { run: Run; events: RunEvent[]; summary: string } | null;
 }
@@ -62,6 +66,12 @@ export function fakeClient(server: FakeServer): Client {
     const text = server.evidence[`${attempt}/${file}`];
     if (text === undefined) throw new ApiError(404, `No ${file} for attempt ${attempt}`);
     return text;
+  };
+  const found = <T>(items: Record<string, T>, key: string, name: string): T => {
+    log(`${name} ${key}`);
+    const item = items[key];
+    if (item === undefined) throw new ApiError(404, `No ${name} ${key}`);
+    return item;
   };
   const demo = (): NonNullable<FakeServer['demo']> => {
     if (!server.demo) throw new ApiError(404, 'No demo record in evidence/');
@@ -111,6 +121,8 @@ export function fakeClient(server: FakeServer): Client {
     getDemoEvents: async () => demo().events,
     getDemoSummary: async () => demo().summary,
     getDemoEvidence: async (n, file) => read(n, file),
+    getCode: async (_id, ref) => found(server.code, ref, 'code'),
+    getEdit: async (_id, attempt, edit) => found(server.edits, `${attempt}/${edit}`, 'edit'),
     streamUrl: (id, after) => `/runs/${id}/events/stream?after=${after}`,
   };
 }
@@ -120,5 +132,5 @@ export function fakeServer(status: Status, patch: Partial<Omit<FakeServer, "run"
   const { run, ...rest } = patch;
   return { run: makeRun({ status, ...run }), events: [], checks: [], previewUrl: null, result: null, calls: [],
     components: [BUTTON_COMPONENT], componentsError: null,
-    executor: { name: 'claude', followsInstructions: true }, executorError: null, evidence: {}, demo: null, ...rest };
+    executor: { name: 'claude', followsInstructions: true }, executorError: null, evidence: {}, code: {}, edits: {}, demo: null, ...rest };
 }

@@ -96,6 +96,17 @@ The files are the ones the checks ran on. A run that did not pass has no `compon
 
 If the executor cannot be started (for example `claude` is not installed), the run ends as `environment-error` and no attempt is counted. If it starts but exits non-zero, the exit code is logged and the checker decides, unless the card has an instruction and nothing was changed (see [Run flow](#run-flow)).
 
+### Check progress
+
+While the checker runs, the controller reads its [progress lines](checker.md#progress-lines) and adds an event when a check starts and when it has a result:
+
+```json
+{"seq":9,"at":"2026-12-22T09:08:02.000Z","type":"check-started","data":{"attempt":1,"check":"build"}}
+{"seq":10,"at":"2026-12-22T09:08:04.000Z","type":"check-result","data":{"attempt":1,"check":"build","status":"passed","reason":null}}
+```
+
+After the checker ends, the controller adds a `check-result` again for every check whose status or reason in `report.json` differs from what was streamed, so the latest result of each check matches the report. A stopped run logs no result for the check it interrupted. Every stdout line of the checker stays in `checker.log`.
+
 ### Activity and usage
 
 While `claude` works, the factory reads its streamed output and adds one `executor-activity` event to `events.jsonl` for each file it reads, searches or edits:
@@ -105,6 +116,14 @@ While `claude` works, the factory reads its streamed output and adds one `execut
 ```
 
 `action` is `read`, `search` or `edit`. `path` is relative to the workspace (`.` is the workspace itself) and is `null` when the call names no path (a search of everything) or one outside the workspace. The event never holds the agent's messages or file contents. Output the factory does not understand is skipped.
+
+For every edit or write inside the workspace the controller also records what was asked to change, in `attempts/<n>/edits.jsonl`, and the event names the record with `"edit": <number>`:
+
+```json
+{"edit":1,"path":"src/button/button.css","old":"  background: #1d4ed8;","new":"  background: #b91c1c;","cut":false}
+```
+
+`old` is `null` when a whole file is written. At most 200 KB of content is kept per step; `cut` is `true` when something was left out. This is the request, not the result: an edit can be refused or later discarded, and the attempt's `diff.patch` shows what was kept. Reads, searches and paths outside the workspace record no content.
 
 When the executor returns, the attempt in `run.json` gets `usage`:
 
@@ -130,6 +149,7 @@ runs/<run-id>/
     sha.txt           commit SHA of the verified code
     diff.patch        diff against the previous version
     task.md, feedback.md, checker.log, settings.json
+    edits.jsonl       the change each edit or write step of `claude` asked for (holds file contents)
     executor.log      what the executor wrote to stderr and its final answer
     executor.stream.jsonl   the raw output of `claude` (holds file contents; the API does not serve it)
     isolation-record.json   checker manifest hash before/after, policy, result
@@ -237,7 +257,7 @@ The environment wins over the settings, and nothing else is read from that file.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /executor` | The configured executor, `{name, followsInstructions}`: `claude` can follow an instruction, `stub` cannot. |
-| `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel does not show it. `checks` lists every check the checker reports for the component as `{id, title}`, `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
+| `GET /components` | The supported components, `{components: [{id, label, source, checks}]}`, read from the checker at `HEAD`; works on a dirty tree. `source` is the repository path of the component's source file (for `button`, `src/button/Button.tsx`), declared in the checker's `component.json`; the panel does not show it. `checks` lists every check the checker reports for the component as `{id, title, file}` (`file` is the checker file that performs it), `build` first, then the component's own checks, then the shared ones; the titles state what is verified. |
 | `POST /runs` `{component?, instruction?, checkerDigest?}` | Create a run whose card is that component with that instruction; no language model is involved. `component` defaults to `button`; an unsupported component, an instruction over 2000 characters, an instruction the executor cannot follow or any other field (such as `params`, `card` or `requirements`) are rejected with `400` and no run is created. Without `checkerDigest` the controller computes it from the snapshot of `HEAD` (clean tree required); the run reports `checkerDigest` and `checkerDigestSource` (`auto` or `supplied`). |
 | `GET /runs`, `GET /runs/:id`, `GET /runs/:id/card` | List (`{id, status, component, attempts, cardHash}` per run), read, read the card and its approval. |
 | `PUT /runs/:id/card` `{card}` | Edit the card; voids an approval. An instruction the executor cannot follow is rejected with `400`. |
@@ -249,6 +269,12 @@ The environment wins over the settings, and nothing else is read from that file.
 | `GET /runs/:id/events?after=N` | Replay of the event log. |
 | `GET /runs/:id/events/stream` | The same as Server-Sent Events; ends when the run settles. |
 | `GET /runs/:id/attempts/:n/diff`, `.../evidence/:file` | Read-only text evidence of an attempt (see [panel.md](panel.md)). |
+| `GET /runs/:id/attempts/:n/edits/:k` | Requested edit `k` of an attempt: `{edit, path, old, new, cut}`; `404` when there is none. |
+| `GET /runs/:id/code/check/:checkId` | The file that performs a check, as committed at the run's base commit: `{path, content, range}`, where `range` is `{start, end}` (line numbers of the check) or `null`. For `build` it is `checker/lib/server.mjs`. |
+| `GET /runs/:id/code/executor` | The adapter file of the run's executor at the base commit, the same shape with `range: null`. `404` before the executor started. |
+| `GET /demo`, `/demo/results`, `/demo/events`, `/demo/summary`, `/demo/attempts/:n/evidence/:file`, `/demo/attempts/:n/edits/:k`, `/demo/code/...` | The same for the [demo record](demo.md) in `evidence/`; `404` when there is none. |
+
+The code endpoints take a check id, never a file path. When the base commit cannot be read (for example in a shallow clone) they answer `404`; no other version is returned.
 | `GET /` | The built web panel (see [panel.md](panel.md)). |
 
 ```
@@ -258,9 +284,15 @@ curl -s -X POST localhost:4177/runs -H 'content-type: application/json' \
 
 curl -s localhost:4177/components
 # {"components":[{"id":"button","label":"Button","source":"src/button/Button.tsx",
-#   "checks":[{"id":"build","title":"The project builds with npm run build"},
-#             {"id":"focus-reachable","title":"Button can be reached with Tab"}, ...,
-#             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations"}]}]}
+#   "checks":[{"id":"build","title":"The project builds with npm run build","file":"checker/lib/server.mjs"},
+#             {"id":"focus-reachable","title":"Button can be reached with Tab","file":"checker/components/button/checks.mjs"}, ...,
+#             {"id":"a11y-scan","title":"axe-core finds no serious or critical violations","file":"checker/lib/checks.mjs"}]}]}
+
+curl -s localhost:4177/demo/code/check/focus-reachable
+# {"path":"checker/components/button/checks.mjs","content":"…","range":{"start":53,"end":62}}
+
+curl -s localhost:4177/demo/code/executor
+# {"path":"factory/executors/stub.ts","content":"…","range":null}
 ```
 
 ## Limits of what is proven

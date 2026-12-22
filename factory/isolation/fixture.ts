@@ -10,7 +10,7 @@ export interface FixtureRepo {
 }
 
 /**
- * Creates a temporary git repo with the project's `checker/`, demo stand, button and build configuration committed,
+ * Creates a temporary git repo with the project's `checker/`, demo stand, button, executor adapters and build configuration committed,
  * and the real `node_modules` linked in, so isolation tests run without touching the real checkout.
  * Used by tests only.
  *
@@ -23,7 +23,7 @@ export function createFixtureRepo(): FixtureRepo {
   const dir = mkdtempSync(join(tmpdir(), 'isolation-fixture-'));
   cpSync(join(source, 'checker'), join(dir, 'checker'), { recursive: true });
   for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(source, file), join(dir, file));
-  for (const folder of ['demo', 'src/button']) cpSync(join(source, folder), join(dir, folder), { recursive: true });
+  for (const folder of ['demo', 'src/button', 'factory/executors']) cpSync(join(source, folder), join(dir, folder), { recursive: true });
   symlinkSync(join(source, 'node_modules'), join(dir, 'node_modules'));
   const run = (...args: string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   run('init', '-q');

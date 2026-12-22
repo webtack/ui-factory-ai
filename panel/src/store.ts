@@ -9,7 +9,7 @@ export interface EventSourceLike {
 
 /** Event types the controller emits; the SSE stream names each event by its type. */
 export const KNOWN_EVENT_TYPES = [
-  'run-created', 'status', 'run-started', 'executor-started', 'executor-activity', 'executor-finished', 'check-result', 'preview-ready',
+  'run-created', 'status', 'run-started', 'executor-started', 'executor-activity', 'executor-finished', 'check-started', 'check-result', 'preview-ready',
   'attempt-invalid', 'attempt-limit-reached', 'isolation-violation', 'start-refused', 'stop-requested', 'run-crashed',
 ] as const;
 

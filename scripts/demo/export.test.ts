@@ -44,6 +44,12 @@ describe('exportEvidence', () => {
     expect(readFileSync(join(run, 'run.json'), 'utf8')).toBe(before);
   });
 
+  it('replaces local paths in the requested edit records', () => {
+    put(join(run, 'attempts/1/edits.jsonl'), `${JSON.stringify({ edit: 1, path: 'a', old: null, new: `see ${repo}/x`, cut: false })}\n`);
+    const text = readFileSync(join(exportEvidence(repo, run), 'attempts/1/edits.jsonl'), 'utf8');
+    expect(JSON.parse(text).new).toBe('see <repo>/x');
+  });
+
   it('keeps bytes that are not text', () => {
     const bytes = Buffer.from([0xff, 0x00, 0xc3, 0x28]);
     put(join(run, 'blob.bin'), bytes);

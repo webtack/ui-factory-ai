@@ -9,5 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "shiki": "^4.8.2"
   }
 }

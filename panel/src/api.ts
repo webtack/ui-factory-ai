@@ -21,6 +21,8 @@ export interface Card {
 export interface CheckInfo {
   id: string;
   title: string;
+  /** Repository path of the checker file that performs the check. */
+  file: string;
 }
 
 /** A component the checker supports (`GET /components`). */
@@ -108,6 +110,24 @@ export interface Results {
   attempts: (Attempt & { report: Report | null })[];
 }
 
+/** A source file behind a step, as committed at the run's base commit. */
+export interface Source {
+  path: string;
+  content: string;
+  /** First and last line (from 1) of the block that performs the step, or `null`. */
+  range: { start: number; end: number } | null;
+}
+
+/** What one edit or write step asked for; not necessarily what was kept. */
+export interface RequestedEdit {
+  path: string;
+  /** Text to be replaced; `null` when the whole file was written. */
+  old: string | null;
+  new: string;
+  /** True when the content was too long and was shortened. */
+  cut: boolean;
+}
+
 /** One line of the run's event log. */
 export interface RunEvent {
   seq: number;
@@ -165,6 +185,15 @@ export interface Client {
   getDemoSummary(): Promise<string>;
   /** Like {@link Client.getEvidence}, for the demo record. */
   getDemoEvidence(attempt: number, file: string): Promise<string>;
+  /**
+   * The code behind a step: `ref` is `check/<id>` or `executor`. `runId` `null` means the demo record.
+   *
+   * @example
+   * const source = await client.getCode(run.id, 'check/focus-reachable');
+   */
+  getCode(runId: string | null, ref: string): Promise<Source>;
+  /** Requested edit `edit` of an attempt; `runId` `null` means the demo record. */
+  getEdit(runId: string | null, attempt: number, edit: number): Promise<RequestedEdit>;
   /** URL of the server-sent event stream, replaying events after `after`. */
   streamUrl(id: string, after: number): string;
 }
@@ -201,6 +230,7 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
     return JSON.parse(await requestText(method, path, body)) as T;
   }
   const run = (id: string): string => `/runs/${encodeURIComponent(id)}`;
+  const record = (id: string | null): string => (id === null ? '/demo' : run(id));
   return {
     getComponents: async () => (await request<{ components: Component[] }>('GET', '/components')).components,
     getExecutor: () => request('GET', '/executor'),
@@ -220,6 +250,8 @@ export function createClient(fetchFn: FetchLike = (input, init) => fetch(input, 
     getDemoEvents: async () => (await request<{ events: RunEvent[] }>('GET', '/demo/events')).events,
     getDemoSummary: () => requestText('GET', '/demo/summary'),
     getDemoEvidence: (attempt, file) => requestText('GET', `/demo/attempts/${attempt}/evidence/${file}`),
+    getCode: (id, ref) => request('GET', `${record(id)}/code/${ref}`),
+    getEdit: (id, attempt, edit) => request('GET', `${record(id)}/attempts/${attempt}/edits/${edit}`),
     streamUrl: (id, after) => `${run(id)}/events/stream?after=${after}`,
   };
 }

@@ -348,7 +348,7 @@ describe('result screen', () => {
 
   it('lists no reasons when no check has one', async () => {
     await open(green());
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Step', 'Attempt 1']);
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['#', 'Step', 'File', 'Status']);
     expect(screen.queryByRole('list', { name: 'Reasons' })).toBeNull();
   });
 
@@ -540,54 +540,137 @@ const fixed: Check[] = [
   { id: 'focus-reachable', status: 'passed', reason: null },
 ];
 const sha = 'f'.repeat(40);
-/** The cell texts of one table row. */
-const cells = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map((c) => c.textContent);
-const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent);
+/** The table of one attempt, or the comparison. */
+const table = (name: string) => screen.getByRole('table', { name });
+/** Each body row of a table as its cell texts, without the row number. */
+const tableRows = (name: string) => within(table(name)).getAllByRole('row').slice(1)
+  .map((row) => [...row.children].slice(name.startsWith('Attempt') ? 1 : 0).map((c) => c.textContent));
 /** A run whose first attempt was rejected and whose second passed. */
 const fixedRun = (patch: Parameters<typeof fakeServer>[1] = {}) => fakeServer('passed-awaiting-human', {
   run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha)] },
   events: [...checkEvents(1, failed), ...checkEvents(2, fixed)],
   ...patch,
 });
+const SHARED = 'checker/lib/server.mjs';
+const BUTTON = 'checker/components/button/checks.mjs';
 
-describe('progress table', () => {
-  it('shows both attempts with verdict, duration, change and the reason of the first', async () => {
+describe('attempt tables', () => {
+  it('shows a table per attempt with verdict and duration, the comparison and the reason of the first', async () => {
     await open(fixedRun());
-    expect(headers()).toEqual(['Step', 'Attempt 1', 'Attempt 2', 'Change']);
-    expect(cells('focus-reachable')).toEqual(['failed', 'passed', 'fixed']);
-    expect(cells('build')).toEqual(['passed', 'passed', '=']);
-    expect(cells('Verdict')).toEqual(['failed', 'passed', '']);
-    expect(cells('Duration')).toEqual(['1 min 5 s', '1 min 5 s', '']);
+    await waitFor(() => expect(tableRows('Attempt 1')).toEqual([['build', SHARED, 'passed'], ['focus-reachable', BUTTON, 'failed']]));
+    expect(tableRows('Attempt 2')).toEqual([['build', SHARED, 'passed'], ['focus-reachable', BUTTON, 'passed']]);
+    expect(screen.getByTestId('verdict-1').textContent).toBe('failed');
+    expect(screen.getByTestId('duration-2').textContent).toBe('1 min 5 s');
+    const comparison = tableRows('Change between attempts');
+    expect(comparison).toContainEqual(['build', 'passed', 'passed', '=']);
+    expect(comparison).toContainEqual(['focus-reachable', 'failed', 'passed', 'fixed']);
     // Checks of the component without a result are listed, not passed.
-    expect(await screen.findByRole('row', { name: /^activate-enter/ })).toBeTruthy();
-    expect(cells('activate-enter')).toEqual(['-', '-', '-']);
+    expect(comparison).toContainEqual(['activate-enter', '-', '-', '-']);
     const reasons = within(screen.getByRole('list', { name: 'Reasons' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(reasons).toEqual(['focus-reachable, attempt 1: no focus ring']);
   });
 
-  it('reads "checking" for the attempt the checker is running', async () => {
-    await open(fakeServer('checking', { run: { attempts: [attempt(1, sha, 'failed'), attempt(2, sha, null)] }, events: checkEvents(1, failed) }));
-    expect(cells('focus-reachable')).toEqual(['failed', 'checking']);
-    expect(headers()).not.toContain('Change');
-  });
-
-  it('reads "-" for a stopped attempt and "invalid" for an invalid one', async () => {
-    await open(fakeServer('stopped', {
-      run: { attempts: [{ ...attempt(1, sha, 'invalid'), invalid: true }, attempt(2, null, 'stopped')] },
-      events: checkEvents(1, fixed),
-    }));
-    expect(cells('focus-reachable')).toEqual(['passed', '-']);
-    expect(cells('Verdict')).toEqual(['invalid', 'stopped']);
-    expect(cells('Code diff')).toEqual(['Show diff', '-']);
-    expect(headers()).not.toContain('Change');
-  });
-
-  it('shows the latest activity in the executor cell', async () => {
+  it('lists the executor start and its file actions in order, offering code for an edit but not a read', async () => {
     await open(fakeServer('executing', {
       run: { attempts: [attempt(1, null, null)] },
-      events: events(['executor-activity', { attempt: 1, action: 'read', path: 'a.ts' }], ['executor-activity', { attempt: 1, action: 'edit', path: 'src/button/button.css' }]),
+      events: events(
+        ['executor-started', { attempt: 1, executor: 'claude' }],
+        ['executor-activity', { attempt: 1, action: 'read', path: 'a.ts' }],
+        ['executor-activity', { attempt: 1, action: 'edit', path: 'src/button/button.css', edit: 1 }],
+      ),
     }));
-    expect(cells('Executor')).toEqual(['edits src/button/button.css']);
+    expect(tableRows('Attempt 1')).toEqual([
+      ['Executor started', 'factory/executors/claude.ts', 'working'],
+      ['reads', 'a.ts', ''],
+      ['edits', 'src/button/button.css', ''],
+    ]);
+    const names = within(table('Attempt 1')).getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['factory/executors/claude.ts', 'src/button/button.css']);
+  });
+
+  it('reads "checking" for the running check, and gives a check not started no row', async () => {
+    await open(fakeServer('checking', {
+      run: { attempts: [attempt(1, sha, null)] },
+      events: events(['check-started', { attempt: 1, check: 'build' }]),
+    }));
+    await waitFor(() => expect(tableRows('Attempt 1')).toEqual([['build', SHARED, 'checking']]));
+    expect(screen.queryByRole('table', { name: 'Change between attempts' })).toBeNull();
+  });
+
+  it('reads "-" for a stopped check and "invalid" for an invalid attempt', async () => {
+    await open(fakeServer('stopped', {
+      run: { attempts: [{ ...attempt(1, sha, 'invalid'), invalid: true }, attempt(2, null, 'stopped')] },
+      events: [...checkEvents(1, fixed), { seq: 300, at: '', type: 'check-started', data: { attempt: 2, check: 'build' } }],
+    }));
+    expect(tableRows('Attempt 2')[0][2]).toBe('-');
+    expect(screen.getByTestId('verdict-1').textContent).toBe('invalid');
+    expect(screen.queryByRole('button', { name: 'Show diff of attempt 2' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Change between attempts' })).toBeNull();
+  });
+});
+
+describe('code drawer', () => {
+  const source = { path: BUTTON, content: 'const a = 1;\n{\n  id: \'focus-reachable\',\n}\n', range: { start: 2, end: 4 } };
+  const openCode = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }));
+  const drawer = (name: string | RegExp) => screen.findByRole('dialog', { name });
+
+  it('shows a check with numbered lines, its block marked, and closes with Escape', async () => {
+    const server = fixedRun({ code: { 'check/focus-reachable': source } });
+    await open(server);
+    expect(server.calls.some((c) => c.startsWith('code'))).toBe(false);
+    await screen.findByRole('button', { name: /code of focus-reachable in attempt 1/ });
+    await openCode(/code of focus-reachable in attempt 1/);
+    const panel = await drawer('Check focus-reachable');
+    const code = await within(panel).findByLabelText(BUTTON);
+    expect([...code.querySelectorAll('.marked')].map((l) => l.getAttribute('data-line'))).toEqual(['2', '3', '4']);
+    expect(code.textContent).toBe(source.content);
+    // The highlighter colors the tokens without changing the text.
+    await waitFor(() => expect(code.querySelector('.line span[style]')).toBeTruthy(), { timeout: 5000 });
+    expect(code.textContent).toBe(source.content);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/code of focus-reachable in attempt 1/);
+  });
+
+  it('shows the executor adapter and offers the task of the attempt', async () => {
+    const server = fakeServer('executing', {
+      run: { attempts: [attempt(1, null, null)] },
+      events: events(['executor-started', { attempt: 1, executor: 'stub' }]),
+      code: { executor: { path: 'factory/executors/stub.ts', content: 'export class StubExecutor {}', range: null } },
+      evidence: { '1/task.md': '# Build a button' },
+    });
+    await open(server);
+    await openCode(/code of the executor in attempt 1/);
+    const panel = await drawer('Executor of attempt 1');
+    expect((await within(panel).findByLabelText('factory/executors/stub.ts')).textContent).toContain('StubExecutor');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Show the task of attempt 1' }));
+    expect((await within(panel).findByLabelText('Task of attempt 1')).textContent).toContain('# Build a button');
+  });
+
+  it('shows what an edit asked for as text, and says the diff shows what was kept', async () => {
+    const server = fakeServer('executing', {
+      run: { attempts: [attempt(1, null, null)] },
+      events: events(['executor-activity', { attempt: 1, action: 'edit', path: 'a.tsx', edit: 1 }]),
+      edits: { '1/1': { path: 'a.tsx', old: '<div>', new: '<img src=x onerror=alert(1)>', cut: false } },
+    });
+    await open(server);
+    await openCode(/code of edit 1 in attempt 1/);
+    const panel = await drawer(/Edit 1 of attempt 1/);
+    expect((await within(panel).findByLabelText('Asked to replace')).textContent).toBe('<div>\n');
+    expect(within(panel).getByLabelText('Asked to write').textContent).toBe('<img src=x onerror=alert(1)>\n');
+    expect(panel.querySelector('img')).toBeNull();
+    expect(panel.textContent).toContain('shows what was kept');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows an error and no empty content when the code cannot be read', async () => {
+    await open(fixedRun());
+    await screen.findByRole('button', { name: /code of build in attempt 2/ });
+    await openCode(/code of build in attempt 2/);
+    const panel = await drawer('Check build');
+    expect((await within(panel).findByRole('alert')).textContent).toMatch(/could not be loaded/);
+    expect(panel.querySelector('pre')).toBeNull();
   });
 });
 
@@ -643,7 +726,7 @@ describe('demo record page', () => {
   it('shows the record with both attempts, the seeded-defect statement and no action', async () => {
     show(fakeServer('draft', { demo, evidence: { '2/diff.patch': '' } }));
     expect((await screen.findByTestId('seeded')).textContent).toMatch(/not an agent mistake/);
-    expect(cells('focus-reachable')).toEqual(['failed', 'passed', 'fixed']);
+    expect(tableRows('Change between attempts')).toContainEqual(['focus-reachable', 'failed', 'passed', 'fixed']);
     expect(screen.getByTestId('verdict').textContent).toBe('Checks passed, awaiting human acceptance');
     expect(screen.getByText('# Seeded defect demo')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /accept|decline|stop|run|create/i })).toBeNull();

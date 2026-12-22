@@ -1,12 +1,12 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import type { ExecutorActivity, ExecutorUsage, TokenUsage } from './types.ts';
+import type { ExecutorActivity, ExecutorUsage, RequestedEdit, TokenUsage } from './types.ts';
 
 /**
  * Reads the `--output-format stream-json` output of Claude Code (checked against 2.1.355; a sample is in
  * `fixtures/claude-stream.jsonl`). The format belongs to the CLI and may change, so anything that is not
  * understood is ignored: it produces no activity and leaves the usage `unknown`.
  *
- * Used from the stream: `tool_use` blocks of `assistant` messages (the file actions), and the final `result`
+ * Used from the stream: `tool_use` blocks of `assistant` messages (the file actions and the requested edits), and the final `result`
  * message (`total_cost_usd`, `usage`, `result`).
  */
 
@@ -35,6 +35,13 @@ function insideWorkspace(workspaceDir: string, path: unknown): string | null {
   const inside = relative(resolve(workspaceDir), resolve(workspaceDir, path));
   if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return null;
   return inside ? inside.split(sep).join('/') : '.';
+}
+
+/** The change an `Edit` or `Write` call asked for, or `undefined` for other tools and unreadable input. */
+function requestedEdit(tool: unknown, input: Record<string, unknown>): RequestedEdit | undefined {
+  if (tool === 'Write') return typeof input.content === 'string' ? { old: null, new: input.content } : undefined;
+  if (tool !== 'Edit' || typeof input.old_string !== 'string' || typeof input.new_string !== 'string') return undefined;
+  return { old: input.old_string, new: input.new_string };
 }
 
 /** Cost and token counts of a `result` message; `unknown` when it names no cost. */
@@ -82,7 +89,10 @@ export function createStreamReader(workspaceDir: string, onActivity?: (activity:
         const action = Object.hasOwn(ACTIONS, String(block.name)) ? ACTIONS[String(block.name)] : undefined;
         if (!action) continue;
         const input = isObject(block.input) ? block.input : {};
-        onActivity?.({ action, path: insideWorkspace(workspaceDir, input.file_path ?? input.path) });
+        const path = insideWorkspace(workspaceDir, input.file_path ?? input.path);
+        // Content of a path outside the workspace is never passed on.
+        const requested = path === null ? undefined : requestedEdit(block.name, input);
+        onActivity?.({ action, path, ...(requested ? { requested } : {}) });
       }
     },
     /** What was reported so far. */

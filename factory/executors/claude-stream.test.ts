@@ -30,7 +30,7 @@ describe('Claude Code stream reader', () => {
       { action: 'search', path: null },
       { action: 'search', path: null },
       { action: 'read', path: 'src/button/button.css' },
-      { action: 'edit', path: 'src/button/button.css' },
+      { action: 'edit', path: 'src/button/button.css', requested: { old: expect.any(String), new: expect.any(String) } },
     ]);
     expect(result.usage).toEqual({ status: 'reported', costUsd: 0.0219299, tokens: { input: 8, output: 375, cacheRead: 25839, cacheWrite: 3895 } });
     expect(result.answer).toContain('background');
@@ -45,6 +45,16 @@ describe('Claude Code stream reader', () => {
     const result = read(['{"type":"assist', 'null', '42', '{"type":"assistant"}', toolUse('toString', {}), ...lines]);
     expect(result.activity).toHaveLength(4);
     expect(result.usage.status).toBe('reported');
+  });
+
+  it('passes the requested change of an edit and a write, and nothing for a read or a search', () => {
+    const result = read([
+      toolUse('Edit', { file_path: '/workspace/a', old_string: 'x', new_string: 'y' }),
+      toolUse('Write', { file_path: '/workspace/b', content: 'z' }),
+      toolUse('Read', { file_path: '/workspace/a', content: 'no' }),
+      toolUse('Edit', { file_path: '/etc/passwd', old_string: 'root', new_string: 'me' }),
+    ]);
+    expect(result.activity.map((a) => a.requested)).toEqual([{ old: 'x', new: 'y' }, { old: null, new: 'z' }, undefined, undefined]);
   });
 
   it('drops a path outside the workspace and keeps the action', () => {

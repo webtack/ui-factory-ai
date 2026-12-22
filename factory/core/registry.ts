@@ -6,6 +6,8 @@ import { join, posix } from 'node:path';
 export interface CheckInfo {
   id: string;
   title: string;
+  /** Repository path of the checker file that performs the check. */
+  file: string;
 }
 
 /** A component the checker supports. */
@@ -19,6 +21,12 @@ export interface ComponentInfo {
   /** Every check a run reports for this component, in report order: `build`, its own checks, the shared ones. */
   checks: CheckInfo[];
 }
+
+/** The file that performs the `build` check (`runBuild`); its definition lives in {@link SHARED_FILE}. */
+export const BUILD_FILE = 'checker/lib/server.mjs';
+
+/** The file of the checks every component runs. */
+export const SHARED_FILE = 'checker/lib/checks.mjs';
 
 /** Thrown when a card names a component the checker does not support, or disagrees with the requested one. */
 export class ComponentError extends Error {
@@ -50,7 +58,7 @@ const CHECK_DEFINITION = /\bid:\s*'([a-z0-9-]+)'\s*,\s*title:\s*(?:'((?:[^'\\\n]
  * readChecks("export const CHECKS = [{ id: 'one', title: 'Does one thing', async run() {} }];");
  * // [{ id: 'one', title: 'Does one thing' }]
  */
-export function readChecks(source: string): CheckInfo[] | null {
+export function readChecks(source: string): Omit<CheckInfo, 'file'>[] | null {
   const checks = [...source.matchAll(CHECK_DEFINITION)].map((m) => ({ id: m[1], title: (m[2] ?? m[3]).trim() }));
   const defined = source.match(CHECK_ID_PROPERTY)?.length ?? 0;
   return checks.length === defined && checks.every((c) => c.title !== '') ? checks : null;
@@ -84,7 +92,13 @@ export function parseComponent(folder: string, metaJson: string | null, checksSo
   if (!own || own.length === 0 || !shared) return null;
   const build = shared.filter((c) => c.id === 'build');
   if (build.length !== 1) return null;
-  return { id, label, source, checks: [...build, ...own, ...shared.filter((c) => c.id !== 'build')] };
+  const inFile = (file: string) => (check: Omit<CheckInfo, 'file'>): CheckInfo => ({ ...check, file });
+  const checks = [
+    ...build.map(inFile(BUILD_FILE)),
+    ...own.map(inFile(`checker/components/${folder}/checks.mjs`)),
+    ...shared.filter((c) => c.id !== 'build').map(inFile(SHARED_FILE)),
+  ];
+  return { id, label, source, checks };
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
-import { ProgressTable, useProgress } from './ProgressTable.tsx';
+import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
 import { ACTIVE_STATUSES, describeEvent, formatElapsed, STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link RunScreen}. */
@@ -70,8 +70,8 @@ function EventList({ events }: { events: RunEvent[] }) {
 
 /**
  * Screen 3, run: current stage with an activity indicator and the time spent in it, attempt number with its
- * limit, the cost of the attempts, a sandboxed live preview of the built component, the progress table
- * (executor activity and check results by attempt), the collapsed event log as readable lines (never the
+ * limit, the cost of the attempts, a sandboxed live preview of the built component, the step tables
+ * (executor activity and checks of each attempt), the collapsed event log as readable lines (never the
  * agent's conversation) and a stop button that shows "Stopping" until the controller reports `stopped`.
  *
  * @example
@@ -111,7 +111,7 @@ export function RunScreen({ client, run, results, events, connection, onChanged 
         : <p>The preview appears after the first build.</p>}
 
       <h3>Progress</h3>
-      <ProgressTable progress={progress} load={(n, file) => client.getEvidence(run.id, n, file)} />
+      <ProgressTable progress={progress} {...loaders(client, run.id)} />
       <EventList events={events} />
 
       {error && <p role="alert" className="error">{error}</p>}

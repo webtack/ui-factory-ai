@@ -11,9 +11,9 @@ import { assertSupportedComponent, ComponentError, listComponentsAtHead, listCom
 const checks = "export const CHECKS = [{ id: 'one', title: 'Does one thing', async run() {} }];";
 const shared = "export const BUILD_CHECK = { id: 'build', title: 'It builds' };\nexport const SHARED = [{ id: 'a11y-scan', title: 'No violations', async run() {} }];";
 const CHECKS_OF_ALPHA = [
-  { id: 'build', title: 'It builds' },
-  { id: 'one', title: 'Does one thing' },
-  { id: 'a11y-scan', title: 'No violations' },
+  { id: 'build', title: 'It builds', file: 'checker/lib/server.mjs' },
+  { id: 'one', title: 'Does one thing', file: 'checker/components/alpha/checks.mjs' },
+  { id: 'a11y-scan', title: 'No violations', file: 'checker/lib/checks.mjs' },
 ];
 const meta = (id: string) => JSON.stringify({ id, label: `Label ${id}`, source: `src/${id}.tsx` });
 const dirs: string[] = [];
@@ -49,7 +49,7 @@ describe('parseComponent', () => {
     expect(parseComponent('alpha', meta('alpha'), checks, 'export const BUILD_CHECK = { id: "build", title: oops };')).toBeNull();
   });
   it('accepts double-quoted titles', () => {
-    expect(parseComponent('alpha', meta('alpha'), `export const CHECKS = [{ id: 'one', title: "Doesn't fail", async run() {} }];`, shared)?.checks[1]).toEqual({ id: 'one', title: "Doesn't fail" });
+    expect(parseComponent('alpha', meta('alpha'), `export const CHECKS = [{ id: 'one', title: "Doesn't fail", async run() {} }];`, shared)?.checks[1]).toMatchObject({ id: 'one', title: "Doesn't fail" });
   });
 });
 
@@ -73,7 +73,7 @@ describe('listing', () => {
     expect(listComponentsAtHead(repo.dir)).toEqual([buttonComponent()]);
     expect(listComponentsAtHead(repo.dir)[0].label).toBe('Button');
     expect(listComponentsAtHead(repo.dir)[0].source).toBe('src/button/Button.tsx');
-    expect(listComponentsAtHead(repo.dir)[0].checks[0]).toEqual({ id: 'build', title: expect.any(String) });
+    expect(listComponentsAtHead(repo.dir)[0].checks[0]).toEqual({ id: 'build', title: expect.any(String), file: 'checker/lib/server.mjs' });
     // An uncommitted component is not listed; a committed one is.
     mkdirSync(join(repo.dir, 'checker', 'components', 'extra'));
     writeFileSync(join(repo.dir, 'checker', 'components', 'extra', 'component.json'), meta('extra'));
@@ -94,7 +94,7 @@ describe('listing', () => {
     execFileSync('git', ['add', '-A'], { cwd: repo.dir });
     execFileSync('git', ['commit', '-q', '-m', 'add check'], { cwd: repo.dir });
     const listed = listComponentsAtHead(repo.dir)[0].checks;
-    expect(listed).toContainEqual({ id: 'extra-check', title: 'An extra thing is verified' });
+    expect(listed).toContainEqual({ id: 'extra-check', title: 'An extra thing is verified', file: 'checker/components/button/checks.mjs' });
     expect(listed[0].id).toBe('build');
   });
 

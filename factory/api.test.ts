@@ -14,6 +14,7 @@ import { FactoryController } from './controller.ts';
 import { StubExecutor } from './executors/stub.ts';
 import { createFixtureRepo, type FixtureRepo } from './isolation/fixture.ts';
 import { createSnapshot, removeSnapshot, type Snapshot } from './isolation/snapshot.ts';
+import { appendEdit } from './core/edits.ts';
 
 const card = { component: 'button' };
 let repo: FixtureRepo;
@@ -145,6 +146,29 @@ describe('local API', () => {
       expect(check.id.trim()).not.toBe('');
       expect(check.title.trim()).not.toBe('');
     }
+  });
+
+  it('serves requested edits, and check and executor code from the base commit only', async () => {
+    const id = await approvedRun();
+    await call('POST', `/runs/${id}/start`);
+    await waitFor(id, 'passed-awaiting-human');
+    appendEdit(join(runsDir, id, 'attempts', '1'), 1, 'src/button/note.txt', { old: null, new: 'changed' });
+    expect((await call('GET', `/runs/${id}/attempts/1/edits/1`)).body).toMatchObject({ path: 'src/button/note.txt', new: 'changed', cut: false });
+    expect((await call('GET', `/runs/${id}/attempts/1/edits/2`)).status).toBe(404);
+
+    const committed = readFileSync(join(repo.dir, 'checker/components/button/checks.mjs'), 'utf8');
+    writeFileSync(join(repo.dir, 'checker/components/button/checks.mjs'), 'changed after the run');
+    const check = (await call('GET', `/runs/${id}/code/check/focus-reachable`)).body;
+    expect(check).toMatchObject({ path: 'checker/components/button/checks.mjs', content: committed });
+    expect(check.content.split('\n').slice(check.range.start - 1, check.range.end).join('\n')).toMatch(/^ *\{\n *id: 'focus-reachable',[^]*\n {2}\},$/);
+    expect((await call('GET', `/runs/${id}/code/executor`)).body.path).toBe('factory/executors/stub.ts');
+
+    for (const path of ['check/unknown', 'check/..%2F..%2Fpackage.json', 'executor/claude', 'package.json', 'check']) {
+      expect((await call('GET', `/runs/${id}/code/${path}`)).status, path).toBe(404);
+    }
+    const run = JSON.parse(readFileSync(join(runsDir, id, 'run.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(runsDir, id, 'run.json'), JSON.stringify({ ...run, baseSha: 'f'.repeat(40) }));
+    expect((await call('GET', `/runs/${id}/code/check/focus-reachable`)).status).toBe(404);
   });
 
   it('rejects an unsupported component with a message naming it and creates no run', async () => {

@@ -78,6 +78,7 @@ export function describeEvent(event: RunEvent): string {
     case 'executor-started': return `Attempt ${text(d.attempt)}: executor started`;
     case 'executor-activity': return `Attempt ${text(d.attempt)}: executor ${describeActivity(d)}`;
     case 'executor-finished': return `Attempt ${text(d.attempt)}: executor finished`;
+    case 'check-started': return `${text(d.check)} started`;
     case 'check-result': return `${text(d.check)} ${CHECK_LABEL[d.status as CheckStatus] ?? text(d.status)}${d.reason ? ` (${text(d.reason)})` : ''}`;
     case 'preview-ready': return `Attempt ${text(d.attempt)}: preview is ready`;
     case 'attempt-invalid': return `Attempt ${text(d.attempt)} is invalid: ${text(d.reason)}`;

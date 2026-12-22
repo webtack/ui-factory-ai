@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Client, Results, Run, RunEvent } from './api.ts';
 import { CostSummary } from './CostSummary.tsx';
 import { PreviewFrame } from './PreviewFrame.tsx';
-import { ProgressTable, useProgress } from './ProgressTable.tsx';
+import { loaders, ProgressTable, useProgress } from './ProgressTable.tsx';
 import { STAGE_LABEL } from './wording.ts';
 
 /** Props of {@link ResultScreen}. */
@@ -60,7 +60,7 @@ export function instructionNotice(status: Run['status']): { heading: string; tex
 }
 
 /**
- * Screen 4, result: the verdict, the progress table of all attempts with the counts of the latest one
+ * Screen 4, result: the verdict, the step table of every attempt with the counts of the latest one
  * (`passed` / `failed` / `not run`), the cost of the attempts, the verified commit SHA, the built component
  * (sandboxed preview) with the folder and files of the result, and the human accept or decline decision. A
  * diff and evidence files are shown only when the person opens them in the table. When the card has an
@@ -79,10 +79,9 @@ export function ResultScreen({ client, run, results, events, onChanged }: Result
   const attempts = results?.attempts ?? [];
   const last = attempts.length ? attempts.reduce((a, b) => (b.number > a.number ? b : a)) : null;
   const progress = useProgress(client, run, events);
-  const latest = progress.columns.findIndex((c) => c.number === last?.number);
-  const cells = latest < 0 ? [] : progress.rows.map((r) => r.cells[latest]);
-  const count = (s: 'passed' | 'failed' | 'not-run'): number => cells.filter((c) => c === s).length;
-  const checked = progress.columns[latest]?.hasResults ?? false;
+  const latest = progress.attempts.find((a) => a.number === last?.number);
+  const count = (s: 'passed' | 'failed' | 'not-run'): number => latest?.rows.filter((r) => r.kind === 'check' && r.state === s).length ?? 0;
+  const checked = latest?.hasResults ?? false;
   const handoff = handoffMessage(run);
   const instruction = instructionNotice(run.status);
   // A build exists only for a verified commit with a preview; otherwise no component is shown.
@@ -115,7 +114,7 @@ export function ResultScreen({ client, run, results, events, onChanged }: Result
       {checked
         ? <p>{count('passed')} passed, {count('failed')} failed, {count('not-run')} not run. A check that did not run is not a pass.</p>
         : <p>No checker report is available for this run.</p>}
-      {progress.columns.length > 0 && <ProgressTable progress={progress} load={(n, file) => client.getEvidence(run.id, n, file)} />}
+      {progress.attempts.length > 0 && <ProgressTable progress={progress} {...loaders(client, run.id)} />}
       <p className="notice">Automated accessibility checks cover only a subset of problems; a passing run does not prove the component is fully accessible.</p>
 
       <CostSummary run={run} />
