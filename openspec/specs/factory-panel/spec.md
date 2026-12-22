@@ -190,7 +190,7 @@ After a person presses a button that sends a request to the controller, the pane
 - **THEN** the button is disabled and shows that the run is being created
 
 ### Requirement: Executor cost is shown
-The run and result screens SHALL show the recorded cost of each attempt and the total next to the run budget, marked as an estimate. A cost that is not known SHALL be shown as unknown and never as zero.
+The run and result screens SHALL show the recorded cost of each attempt and the total, marked as an estimate, next to the run budget when that budget is greater than zero. A run with a budget of zero SHALL be shown without a budget. A cost that is not known SHALL be shown as unknown and never as zero.
 
 #### Scenario: Reported cost
 - **WHEN** two attempts reported $0.10 and $0.20 with a budget of $1
@@ -203,6 +203,10 @@ The run and result screens SHALL show the recorded cost of each attempt and the 
 #### Scenario: No model
 - **WHEN** the executor is the stub
 - **THEN** the panel says that no model was called
+
+#### Scenario: No budget to show
+- **WHEN** a run has a recorded budget of zero
+- **THEN** the cost summary names no budget amount
 
 ### Requirement: Reasons are shown only when there are any
 The checks table SHALL show the "Reason" column when at least one check in it has a reason, and SHALL NOT show the column when none has one.
