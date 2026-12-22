@@ -46,7 +46,7 @@ For every run the system SHALL persist an isolation record containing the snapsh
 - **THEN** its evidence directory contains the isolation record
 
 ### Requirement: Approved checker digest
-The system SHALL take the manifest root hash of the checker as the run's checker digest, either supplied by the caller (a digest a human approved) or, when none is supplied, computed by the controller from the snapshot of the base commit. The system SHALL record the digest source (`supplied` or `auto`) in the run record and the isolation record, SHALL refuse to start a run when the computed root hash differs from the run's digest, and SHALL NOT refresh the digest during a run. The documentation SHALL state that an `auto` digest identifies the checker version used but does not show that a human reviewed it.
+The system SHALL take the manifest root hash of the checker as the run's checker digest, either supplied by the caller (a digest a human approved) or, when none is supplied, computed by the controller from the snapshot of the base commit. The system SHALL refuse to start a run when the computed root hash differs from the run's digest, and SHALL NOT refresh the digest during a run.
 
 #### Scenario: Digest mismatch
 - **GIVEN** a supplied digest `D`
@@ -118,3 +118,15 @@ The executor workspace SHALL contain only the component folder, the demo test st
 #### Scenario: Workspace contents
 - **WHEN** the executor of a `button` run starts
 - **THEN** the workspace has `src/button/`, `demo/` and the build configuration, and no factory, panel, spec, documentation or evidence files
+
+### Requirement: Checker digest source
+The system SHALL record the digest source (`supplied` or `auto`) in the run record and the isolation record. The documentation SHALL state that an `auto` digest identifies the checker version used but does not show that a human reviewed it.
+
+#### Scenario: Supplied digest
+- **GIVEN** a run created with a checker digest
+- **WHEN** the run is created
+- **THEN** its record states the source `supplied`
+
+#### Scenario: Meaning of an automatic digest
+- **WHEN** a reader looks up the `auto` digest in the documentation
+- **THEN** it states that the digest identifies the checker version used and does not show that a human reviewed it
