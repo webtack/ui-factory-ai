@@ -52,7 +52,17 @@ Shows the current stage, an activity indicator with the time spent in that stage
 
 Shows the verdict, the checks of the latest attempt with the status `passed`, `failed` or `not run`, the [cost](#cost), the verified commit SHA, the built component, the links to the evidence and, after a green run, the human decision. A check that did not run (for example the browser checks after a failed build) is counted as "not run", never as passed.
 
-- **Instruction:** when the card has one, it is shown next to **Accept** and **Decline** with the statement that no automated check verified it. It is not a row of the checks table and is not counted as passed. Compare the component with it before you accept.
+- **Checks table:** the columns are **Check** and **Status**. A **Reason** column is added only when at least one check has a reason (it failed or did not run).
+- **Instruction:** when the card has one, it is shown above the human decision. It is not a row of the checks table and is not counted as passed. No automated check verifies it, and the heading and text follow the run status:
+
+  | Run | Heading | Text under the instruction |
+  |---|---|---|
+  | Awaiting acceptance | `Instruction, verified by you` | `No automated check verified this instruction. Compare the component with it yourself before accepting.` |
+  | Accepted | `Instruction, accepted by you` (green mark) | `You accepted the component with this instruction. No automated check verified it.` |
+  | Declined | `Instruction, declined by you` | `You declined the component. No automated check verified this instruction.` |
+  | Any other | `Instruction` | `No automated check verified this instruction.` |
+
+  "Accepted" records your decision only, not that you compared the component with the instruction.
 - **Component:** the same sandboxed preview as on the Run screen. Without a verified build there is no preview, and the screen says so.
 - **Component folder:** after a passed run, `Component folder: runs/<run-id>/component/` and the list of its files (see [factory.md](factory.md#result)). A run without a result states no folder.
 - **Evidence:** links to `report.md`, `report.json` and `checker.log` of the verified attempt. The screen shows no diff and no list of changed files; the diff of each attempt is kept in `runs/<run-id>/attempts/<n>/diff.patch`.

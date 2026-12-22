@@ -36,11 +36,33 @@ export function handoffMessage(run: Run): { text: string; tone: 'bad' | 'good' |
 }
 
 /**
+ * Heading, text and tone of the instruction section for a run status. Only the recorded decision is named: the
+ * instruction is never called verified by a check, and it is asked to be compared only while it can still be
+ * accepted.
+ *
+ * @example
+ * instructionNotice('accepted').heading // 'Instruction, accepted by you'
+ */
+export function instructionNotice(status: Run['status']): { heading: string; text: string; tone: 'good' | '' } {
+  switch (status) {
+    case 'passed-awaiting-human':
+      return { tone: '', heading: 'Instruction, verified by you', text: 'No automated check verified this instruction. Compare the component with it yourself before accepting.' };
+    case 'accepted':
+      return { tone: 'good', heading: 'Instruction, accepted by you', text: 'You accepted the component with this instruction. No automated check verified it.' };
+    case 'declined':
+      return { tone: '', heading: 'Instruction, declined by you', text: 'You declined the component. No automated check verified this instruction.' };
+    default:
+      return { tone: '', heading: 'Instruction', text: 'No automated check verified this instruction.' };
+  }
+}
+
+/**
  * Screen 4, result: the verdict, the checks table (`passed` / `failed` / `not run`), the cost of the
  * attempts, the verified commit SHA, the built component (sandboxed preview), the folder and files of the
  * result, the links to the evidence and the human accept or decline decision. It shows no source path, list
  * of changed files or diff. When the card has an instruction it is shown next to the decision, stated as not
- * checked automatically; it is never a row of the checks table.
+ * checked automatically and worded by the run status (see {@link instructionNotice}); it is never a row of the
+ * checks table, which has a "Reason" column only when some check has a reason.
  *
  * A green run reads "Checks passed, awaiting human acceptance"; neither choice is preselected, and
  * the words "accepted" and "published" appear only after a human recorded the decision.
@@ -56,6 +78,9 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
   const checks: Check[] = last?.report?.checks ?? [];
   const count = (s: Check['status']): number => checks.filter((c) => c.status === s).length;
   const handoff = handoffMessage(run);
+  const instruction = instructionNotice(run.status);
+  // Decided by the data, not by the check status, so that no reason is ever hidden.
+  const hasReasons = checks.some((c) => c.reason);
 
   // A build exists only for a verified commit with a preview; otherwise no component is shown.
   const built = Boolean(last?.sha && results?.previewUrl);
@@ -88,10 +113,10 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
         <>
           <p>{count('passed')} passed, {count('failed')} failed, {count('not-run')} not run. A check that did not run is not a pass.</p>
           <table>
-            <thead><tr><th>Check</th><th>Status</th><th>Reason</th></tr></thead>
+            <thead><tr><th>Check</th><th>Status</th>{hasReasons && <th>Reason</th>}</tr></thead>
             <tbody>
               {checks.map((c) => (
-                <tr key={c.id}><td>{c.id}</td><td className={`st-${c.status}`}>{CHECK_LABEL[c.status]}</td><td>{c.reason ?? ''}</td></tr>
+                <tr key={c.id}><td>{c.id}</td><td className={`st-${c.status}`}>{CHECK_LABEL[c.status]}</td>{hasReasons && <td>{c.reason ?? ''}</td>}</tr>
               ))}
             </tbody>
           </table>
@@ -128,9 +153,9 @@ export function ResultScreen({ client, run, results, onChanged }: ResultScreenPr
 
       {run.card.instruction && (
         <section aria-labelledby="instruction-h">
-          <h3 id="instruction-h">Instruction, verified by you</h3>
+          <h3 id="instruction-h">{instruction.heading}</h3>
           <blockquote className="instruction" data-testid="instruction">{run.card.instruction}</blockquote>
-          <p className="notice">No automated check verified this instruction. Compare the component with it yourself before accepting.</p>
+          <p className={`notice ${instruction.tone}`}>{instruction.text}</p>
         </section>
       )}
 

@@ -83,6 +83,13 @@ test('order, approve, rejected attempt, passing attempt, accept', async ({ page 
   await expect(page.getByRole('button', { name: 'Decline' })).toBeEnabled();
   await page.getByRole('button', { name: 'Accept' }).click();
   await expect(verdict).toContainText('Accepted by a human');
+
+  // The instruction is now marked with the decision, also after a reload.
+  const accepted = page.getByRole('region', { name: 'Instruction, accepted by you' });
+  await expect(accepted).toContainText('No automated check verified it.');
+  await expect(accepted).not.toContainText('before accepting');
+  await page.reload();
+  await expect(accepted).toContainText('You accepted the component with this instruction.');
 });
 
 /** When the supported components cannot be read, the panel shows an error and creates no run. */

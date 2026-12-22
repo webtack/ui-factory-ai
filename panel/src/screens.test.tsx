@@ -330,6 +330,34 @@ describe('result screen', () => {
     expect(screen.queryByRole('row', { name: /instruction/i })).toBeNull();
   });
 
+  const decided: [Status, string, string][] = [
+    ['passed-awaiting-human', 'Instruction, verified by you', 'No automated check verified this instruction. Compare the component with it yourself before accepting.'],
+    ['accepted', 'Instruction, accepted by you', 'You accepted the component with this instruction. No automated check verified it.'],
+    ['declined', 'Instruction, declined by you', 'You declined the component. No automated check verified this instruction.'],
+    ['handed-to-human', 'Instruction', 'No automated check verified this instruction.'],
+    ['stopped', 'Instruction', 'No automated check verified this instruction.'],
+  ];
+  it.each(decided)('%s words the instruction by the decision', async (status, heading, text) => {
+    await open(fakeServer(status, { run: { card: { component: 'button', instruction: 'Label it Pay' }, attempts: [attempt(1, sha)] }, checks, previewUrl: PREVIEW }));
+    const section = screen.getByRole('region', { name: heading });
+    const notice = within(section).getByText(text);
+    expect(notice.classList.contains('good')).toBe(status === 'accepted');
+  });
+
+  it('has no "Reason" column when no check has a reason', async () => {
+    await open(green());
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Check', 'Status']);
+    expect(within(screen.getByRole('row', { name: /keyboard/ })).getAllByRole('cell')).toHaveLength(2);
+  });
+
+  it('shows the "Reason" column when a check has a reason, next to its check', async () => {
+    const mixed: Check[] = [checks[0], { id: 'keyboard', status: 'failed', reason: 'no focus ring' }];
+    await open(fakeServer('handed-to-human', { run: { attempts: [attempt(1, sha, 'failed')] }, checks: mixed }));
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Check', 'Status', 'Reason']);
+    expect(within(screen.getByRole('row', { name: /keyboard/ })).getByText('no focus ring')).toBeTruthy();
+    expect(within(screen.getByRole('row', { name: /build/ })).getAllByRole('cell')).toHaveLength(3);
+  });
+
   it('says nothing about an instruction on the result when the card has none', async () => {
     await open(green());
     expect(screen.queryByTestId('instruction')).toBeNull();
