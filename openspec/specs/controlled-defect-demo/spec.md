@@ -34,12 +34,16 @@ Running the factory on the corrected version SHALL end with the checker exiting 
 - **WHEN** the demo runs the checker on the corrected SHA
 - **THEN** every check in the report is `passed` and the report contains no `visual-reference` check
 
-### Requirement: Evidence bundle
-The demo SHALL export for both runs the SHA, the exact command, the report files, the isolation record and the manifest hash into `evidence/`, in a layout that names which run is defective and which is corrected.
+### Requirement: Demo summary in the run directory
+The demo SHALL write into its run directory a summary that states the defect was seeded and, for each attempt, names the version as defective or corrected with its source SHA, verified SHA, checker command, verdict, failed checks and checker manifest hash. The demo SHALL print the path of the run directory and SHALL NOT write outside the git-ignored run and checker snapshot locations.
 
-#### Scenario: Bundle contents
-- **WHEN** the demo finishes
-- **THEN** `evidence/` contains both runs' artifacts and an index linking each SHA to its verdict
+#### Scenario: Summary contents
+- **WHEN** the demo finishes with both attempts verified
+- **THEN** the run directory contains the summary for both attempts next to their reports and isolation records, and the demo prints that directory
+
+#### Scenario: Working tree stays clean
+- **WHEN** the demo finishes in a clean checkout
+- **THEN** `git status` reports no changes and the demo can be run again without cleanup
 
 ### Requirement: Reproducibility from a clean copy
 The demo SHALL be reproducible from a fresh clone by documented commands without manual edits.
