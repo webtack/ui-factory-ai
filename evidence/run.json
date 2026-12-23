@@ -1,6 +1,6 @@
 {
   "id": "run-20261222-224124-3997e8",
-  "status": "passed-awaiting-human",
+  "status": "accepted",
   "card": {
     "component": "button"
   },
@@ -96,6 +96,11 @@
       "status": "passed-awaiting-human",
       "event": "check-passed",
       "at": "2026-12-22T22:41:27.387Z"
+    },
+    {
+      "status": "accepted",
+      "event": "accept",
+      "at": "2026-12-23T00:15:44.579Z"
     }
   ],
   "note": null

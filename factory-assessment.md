@@ -123,4 +123,4 @@ The commit SHAs, checker commands and checker manifest hash of the recorded run 
 - **The executor CLI holds its own model credential**, so "no secrets" is not absolute. The factory passes it `CLAUDE_CODE_OAUTH_TOKEN` and asks Claude Code to strip it from subprocesses. The permission and sandbox settings are enforced by Claude Code and are not verified here.
 - **Automated accessibility checks do not prove accessibility.** axe-core covers a subset of problems; Chromium only; no screen-reader, zoom or high-contrast checks.
 - **Platform.** Process-group stopping works on macOS and Linux only; Windows is not supported. One run at a time.
-- **Acceptance is human.** No run in the evidence is accepted; the demo never records a decision.
+- **Acceptance is human.** The demo never records a decision; the run in the evidence was accepted afterwards by a separate human `decide` command (`evidence/run.json`).

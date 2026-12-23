@@ -46,3 +46,4 @@
 {"seq":46,"at":"2026-12-22T22:41:27.348Z","type":"check-result","data":{"attempt":2,"check":"a11y-scan","status":"passed","reason":null}}
 {"seq":47,"at":"2026-12-22T22:41:27.367Z","type":"preview-ready","data":{"attempt":2}}
 {"seq":48,"at":"2026-12-22T22:41:27.388Z","type":"status","data":{"event":"check-passed","status":"passed-awaiting-human","attempt":2,"sha":"1d45e773066066350c46491ca9fefcd996273be0"}}
+{"seq":49,"at":"2026-12-23T00:15:44.581Z","type":"status","data":{"event":"accept","status":"accepted","decidedBy":"human"}}

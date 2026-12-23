@@ -2,7 +2,7 @@
 
 > **Seeded defect.** The defective button (a `div` with a click handler, no keyboard support) was written by hand on the branch `demo/defect` and injected by a scripted stub executor. It is not an agent mistake. The checker and its snapshot are the real ones in both attempts.
 
-Final status `passed-awaiting-human`. The demo never accepts a run: a human decides.
+Final status `passed-awaiting-human`. The demo never accepts a run: a human decides. After the demo, a human accepted this run with `npm run factory -- decide run-20261222-224124-3997e8 accept` (2026-12-23T00:15:44Z, recorded in `run.json` and `events.jsonl`); its status is now `accepted`.
 Command: `npm run demo -- --overwrite`
 
 ## Attempt 1: Defective version (div button)

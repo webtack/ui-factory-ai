@@ -33,7 +33,7 @@ The defect is **seeded**: a `div` with a click handler on the branch `demo/defec
 | Failed checks | `focus-reachable`, `focus-visible`, `activate-enter`, `activate-space` | none |
 | Path | `evidence/attempts/1/` | `evidence/attempts/2/` |
 
-Both attempts used the same checker snapshot (the same manifest hash). The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`. The run ended as `passed-awaiting-human`: it is not accepted, a human decides.
+Both attempts used the same checker snapshot (the same manifest hash). The commit SHAs, checker commands and checker manifest hash of the recorded run are in `evidence/demo.md`. The run ended as `passed-awaiting-human`; a human accepted it afterwards with `factory decide` (`evidence/run.json`).
 
 ## Evidence
 
