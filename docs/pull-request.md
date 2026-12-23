@@ -41,7 +41,7 @@ Both attempts used the same checker snapshot (the same manifest hash). The commi
 - Defective attempt: `evidence/attempts/1/` (`sha.txt`, `report/report.md`, `report/report.json`, `checker.log`, `isolation-record.json`)
 - Corrected attempt: `evidence/attempts/2/` (the same files)
 - Run record: `evidence/run.json`, `events.jsonl`, `card.json`, `approval.json` in the same directory
-- Self-assessment: `factory-assessment.md` (all 35 principles scored, with evidence and limits)
+- Self-assessment: `factory-assessment.md` (all 35 principles scored with evidence, in Ukrainian)
 
 ## How to reproduce
 
@@ -58,7 +58,7 @@ npm run demo -- --overwrite
 
 Expected: attempt 1 `failed (checker exit 1)`, attempt 2 `passed (checker exit 0)`, run status `passed-awaiting-human`, and the final line `Demo OK`. SHAs and the run id differ on your machine; the checker manifest hash is the same for both attempts.
 
-## Limits (see `factory-assessment.md`)
+## Limits
 
 - The defect is seeded. The video demo shows both executors: the scripted `stub`, including the seeded defect mode in the panel, and the real `claude`. The run in `evidence/` uses the `stub`.
 - The checker does not compare screenshots (there is no reference-image mechanism).

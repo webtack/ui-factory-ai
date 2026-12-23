@@ -13,7 +13,7 @@ The first component is an accessible **Button** (component id `button`). An orde
 - [panel.md](panel.md): the web panel: start, the four screens, status meanings, a worked example.
 - [submission-checklist.md](submission-checklist.md): what the course asks for in the submission and where each item lives.
 - [pull-request.md](pull-request.md): the draft pull request description.
-- [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence and limits.
+- [../factory-assessment.md](../factory-assessment.md): the self-assessment against the course's 35 principles, with evidence (in Ukrainian).
 - [../evidence/demo.md](../evidence/demo.md): the recorded demo run, from SHA to verdict.
 
 ## Quick start
